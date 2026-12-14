@@ -272,7 +272,7 @@
                         <span id="colArchivada" class="badge gris hidden">Archivada</span>
                     </div>
                     <div class="cab-meta">
-                        <label>🚀 Lanzamiento: <input type="date" id="colLanzamiento" aria-label="Fecha de lanzamiento"></label>
+                        <label>📦 Fecha ingreso de producto: <input type="date" id="colLanzamiento" aria-label="Fecha ingreso de producto"></label>
                         <span id="colCuenta" class="cuenta"></span>
                     </div>
                 </div>
@@ -348,7 +348,7 @@
                         <input id="nvAnio" type="number" min="2024" max="2100" value="2028" required>
                     </label>
                 </div>
-                <label class="campo">Fecha de lanzamiento <span class="ayuda">— las fechas límite se calculan hacia atrás desde aquí</span>
+                <label class="campo">Fecha ingreso de producto <span class="ayuda">— las fechas límite se calculan hacia atrás desde aquí</span>
                     <input id="nvLanzamiento" type="date">
                 </label>
                 <fieldset class="origenes">
@@ -361,7 +361,7 @@
                         <input type="radio" name="origen" value="copia">
                         <div>
                             <strong>📑 Copiar de otra colección</strong>
-                            <span>Mismas tareas y responsables. Las fechas se mueven según el nuevo lanzamiento.</span>
+                            <span>Mismas tareas y responsables. Las fechas se mueven según la nueva fecha de ingreso de producto.</span>
                             <select id="nvBase" class="select-base" aria-label="Colección base"></select>
                         </div>
                     </label>
@@ -689,12 +689,12 @@
 
             const cuenta = $('colCuenta');
             cuenta.classList.remove('pasado');
-            if (!c.fecha_lanzamiento) cuenta.textContent = 'Sin fecha de lanzamiento';
+            if (!c.fecha_lanzamiento) cuenta.textContent = 'Sin fecha de ingreso de producto';
             else {
                 const d = diasEntre(hoy, c.fecha_lanzamiento);
                 if (d > 0) cuenta.textContent = `Faltan ${plural(d, 'día', 'días')}`;
-                else if (d === 0) cuenta.textContent = '¡Se lanza hoy!';
-                else { cuenta.textContent = `Lanzada hace ${plural(-d, 'día', 'días')}`; cuenta.classList.add('pasado'); }
+                else if (d === 0) cuenta.textContent = '¡El producto ingresa hoy!';
+                else { cuenta.textContent = `Ingresó hace ${plural(-d, 'día', 'días')}`; cuenta.classList.add('pasado'); }
             }
             $('colPct').textContent = `${k.pct}%`;
             $('colBarra').style.width = `${k.pct}%`;
@@ -1000,7 +1000,7 @@
             if (repintar) { renderKpis(); renderTabla(); }
         }
 
-        // ---------- Lanzamiento ----------
+        // ---------- Fecha ingreso de producto (en BD: fecha_lanzamiento) ----------
         async function cambiarLanzamiento(input) {
             const c = colActual();
             const nueva = input.value || null;
@@ -1012,9 +1012,9 @@
             if (vieja && nueva && abiertas) {
                 const d = diasEntre(vieja, nueva);
                 mover = confirm(
-                    `El lanzamiento se mueve ${d > 0 ? '+' : ''}${plural(d, 'día', 'días')} (${fmtFecha(vieja)} → ${fmtFecha(nueva)}).\n\n` +
+                    `La fecha de ingreso de producto se mueve ${d > 0 ? '+' : ''}${plural(d, 'día', 'días')} (${fmtFecha(vieja)} → ${fmtFecha(nueva)}).\n\n` +
                     `¿Quieres mover también las fechas límite de las ${abiertas} tareas abiertas en la misma cantidad?\n\n` +
-                    `Aceptar = mover fechas · Cancelar = cambiar solo el lanzamiento`);
+                    `Aceptar = mover fechas · Cancelar = cambiar solo la fecha de ingreso`);
             }
             indicadorGuardado(+1);
             try {
@@ -1024,13 +1024,13 @@
                 await Promise.all([cargarTareas(c.id), cargarResumen()]);
                 indicadorGuardado(-1);
                 renderTodo();
-                toast(mover ? `Lanzamiento actualizado y ${plural(data, 'tarea movida', 'tareas movidas')}` : 'Lanzamiento actualizado', 'ok');
-                log.info(`Lanzamiento colección ${c.id}: ${vieja} → ${nueva}, tareas movidas: ${data}`);
+                toast(mover ? `Fecha de ingreso actualizada y ${plural(data, 'tarea movida', 'tareas movidas')}` : 'Fecha de ingreso actualizada', 'ok');
+                log.info(`Fecha ingreso de producto, colección ${c.id}: ${vieja} → ${nueva}, tareas movidas: ${data}`);
             } catch (e) {
-                log.error('Error cambiando lanzamiento', e);
+                log.error('Error cambiando fecha de ingreso de producto', e);
                 input.value = vieja || '';
                 indicadorGuardado(-1, true);
-                toast('No se pudo cambiar el lanzamiento: ' + mensajeError(e), 'error');
+                toast('No se pudo cambiar la fecha de ingreso: ' + mensajeError(e), 'error');
             }
         }
 
@@ -1116,7 +1116,7 @@
             $('nvAnio').value = $('filtroAnio').value !== 'todos' ? $('filtroAnio').value : '2028';
             $('nvError').classList.add('hidden');
             $('nvInfoPlantilla').textContent = st.plantilla.tareas
-                ? `${st.plantilla.tareas} tareas típicas en ${st.plantilla.fases} fases. Con fecha de lanzamiento, cada tarea trae su fecha límite.`
+                ? `${st.plantilla.tareas} tareas típicas en ${st.plantilla.fases} fases. Con fecha de ingreso de producto, cada tarea trae su fecha límite.`
                 : 'No se encontró la plantilla.';
             const bases = st.colecciones.filter(c => st.resumen.some(r => r.coleccion_id === c.id));
             $('nvBase').replaceChildren(...bases.map(c => el('option', { value: String(c.id) }, `${c.nombre} · ${c.anio}`)));
@@ -1141,7 +1141,7 @@
             if (lanzamiento && !esFechaISO(lanzamiento)) return mostrar('La fecha de lanzamiento no es válida.');
             if (origen === 'copia' && !base) return mostrar('Elige la colección que quieres copiar.');
             if (origen === 'plantilla' && !lanzamiento &&
-                !confirm('No pusiste fecha de lanzamiento: las tareas se crearán SIN fecha límite.\n\n¿Continuar de todas formas?')) return;
+                !confirm('No pusiste fecha de ingreso de producto: las tareas se crearán SIN fecha límite.\n\n¿Continuar de todas formas?')) return;
 
             const btn = $('nvCrear');
             btn.disabled = true; btn.textContent = '⏳ Creando…';
