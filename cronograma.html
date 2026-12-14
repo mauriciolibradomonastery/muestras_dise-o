@@ -127,7 +127,7 @@
         .fase-cab { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; white-space: nowrap; }
         .btn-toggle { background: none; padding: 2px 6px; font-size: 14px; color: var(--azul); width: 28px; justify-content: center; }
         .fase-num { background: var(--azul); color: #fff; font-weight: 700; font-size: 12px; min-width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
-        .fase-cab .in.in-fase { flex: 0 0 auto; min-width: 8ch; max-width: 340px; }
+        .fase-cab .in.in-fase { flex: 0 0 auto; min-width: 90px; max-width: 420px; }
         .in-fase { font-weight: 700; font-size: 14px; color: var(--azul); text-transform: uppercase; letter-spacing: .6px; width: auto; cursor: text; }
         .fase-cuenta { font-size: 12px; color: var(--gris); font-weight: 600; }
         .mini-prog { width: 110px; height: 6px; background: #d1d5db; border-radius: 4px; overflow: hidden; }
@@ -884,8 +884,20 @@
         }
 
         // ---------- Nivel 1: tarea principal ----------
-        /** El campo del nombre mide lo que mide el texto (no ocupa toda la fila). */
-        const anchoFase = txt => `width:${Math.min(Math.max(txt.length, 6) + 3, 36)}ch`;
+        /**
+         * El campo del nombre mide exactamente lo que mide su texto (no ocupa toda la fila).
+         * Se mide con la fuente real, en MAYÚSCULAS y con su espaciado entre letras: medir
+         * en "caracteres" se queda corto porque las mayúsculas en negrilla son más anchas.
+         */
+        const lienzo = document.createElement('canvas').getContext('2d');
+        function ajustarAnchoFase(input) {
+            const s = getComputedStyle(input);
+            lienzo.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+            const texto = (input.value || input.placeholder || 'Nombre').toUpperCase();
+            const espaciado = (parseFloat(s.letterSpacing) || 0) * texto.length;
+            const relleno = parseFloat(s.paddingLeft) + parseFloat(s.paddingRight) + parseFloat(s.borderLeftWidth) + parseFloat(s.borderRightWidth);
+            input.style.width = `${Math.ceil(lienzo.measureText(texto).width + espaciado + relleno + 6)}px`;
+        }
 
         function crearFilaFase(f, num, abierta, hoy, esPrimera, esUltima) {
             const tareas = tareasDeFase(f.id);
@@ -898,7 +910,7 @@
                 el('div', { class: 'fase-cab' },
                     el('button', { type: 'button', class: 'btn-toggle', dataset: { accion: 'fase-toggle' }, 'aria-expanded': String(abierta), title: abierta ? 'Contraer' : 'Desplegar' }, abierta ? '▾' : '▸'),
                     el('span', { class: 'fase-num' }, String(num)),
-                    el('input', { class: 'in in-fase', value: f.nombre, maxLength: LIMITES.fase, style: anchoFase(f.nombre), dataset: { campoFase: 'nombre' }, 'aria-label': 'Nombre de la tarea principal', title: 'Clic para cambiar el nombre' }),
+                    el('input', { class: 'in in-fase', value: f.nombre, maxLength: LIMITES.fase, dataset: { campoFase: 'nombre' }, 'aria-label': 'Nombre de la tarea principal', title: 'Clic para cambiar el nombre' }),
                     el('span', { class: 'fase-cuenta' }, `${comp}/${aplica.length} completadas`),
                     el('div', { class: 'mini-prog', title: `${pct}%` }, el('div', { class: 'mini-barra', style: `width:${pct}%` })),
                     r ? el('span', { class: 'fase-rango', title: 'Rango de fechas de sus subtareas' }, `📅 ${fmtFecha(r.ini)} → ${fmtFecha(r.fin)} · ${plural(r.dias, 'día', 'días')}`) : null,
@@ -1021,7 +1033,10 @@
             $('cuerpo').replaceChildren(...filas);
             $('contador').textContent = `${visibles} de ${st.tareas.length} subtareas`;
             // Se mide en el siguiente cuadro, cuando la tabla ya tiene su ancho definitivo
-            requestAnimationFrame(() => $('cuerpo').querySelectorAll('textarea.in').forEach(autoAltura));
+            requestAnimationFrame(() => {
+                $('cuerpo').querySelectorAll('textarea.in').forEach(autoAltura);
+                $('cuerpo').querySelectorAll('input.in-fase').forEach(ajustarAnchoFase);
+            });
         }
 
         /** Actualiza una subtarea en pantalla sin redibujar la tabla (no se pierde el foco). */
@@ -1047,7 +1062,9 @@
             const fases = fasesOrdenadas();
             const i = fases.findIndex(f => f.id === fid);
             const abierta = hayFiltro() || st.abiertas.fases.has(fid);
-            tr.replaceWith(crearFilaFase(fases[i], i + 1, abierta, hoyISO(), i === 0, i === fases.length - 1));
+            const nueva = crearFilaFase(fases[i], i + 1, abierta, hoyISO(), i === 0, i === fases.length - 1);
+            tr.replaceWith(nueva);
+            ajustarAnchoFase(nueva.querySelector('input.in-fase'));
         }
 
         function renderResumenes() { renderChips(); renderCabecera(); renderKpis(); }
@@ -1174,7 +1191,7 @@
             const f = st.fases.find(x => x.id === fid);
             if (!f) return;
             const v = input.value.trim();
-            const revertir = msg => { toast(msg, 'error'); input.value = f.nombre; };
+            const revertir = msg => { toast(msg, 'error'); input.value = f.nombre; ajustarAnchoFase(input); };
             if (!v) return revertir('El nombre de la tarea principal no puede quedar vacío.');
             if (v.length > LIMITES.fase) return revertir(`Máximo ${LIMITES.fase} caracteres.`);
             if (v === f.nombre) return;
@@ -1187,7 +1204,7 @@
                 }, 'Ya existe otra tarea principal con ese nombre.');
                 f.nombre = data.nombre;
                 log.info(`Tarea principal ${fid} renombrada a "${v}"`);
-            } catch { input.value = f.nombre; }
+            } catch { input.value = f.nombre; ajustarAnchoFase(input); }
         }
 
         async function crearFase(ev) {
@@ -1586,7 +1603,7 @@
                 const x = e.target;
                 if (x.tagName === 'TEXTAREA') autoAltura(x);
                 if (x.dataset.campo === 'estado') x.className = `sel-estado ${claseEstado(x.value)}`;
-                if (x.dataset.campoFase) x.setAttribute('style', anchoFase(x.value));
+                if (x.dataset.campoFase) ajustarAnchoFase(x);
             });
             cuerpo.addEventListener('keydown', e => {
                 const x = e.target;
@@ -1597,7 +1614,7 @@
                 if (e.key === 'Escape') {
                     const tr = x.closest('tr');
                     if (x.dataset.campo) { const t = st.tareas.find(y => y.id === Number(tr.dataset.id)); if (t) x.value = t[x.dataset.campo] ?? ''; }
-                    else if (x.dataset.campoFase) { const f = st.fases.find(y => y.id === Number(tr.dataset.fase)); if (f) x.value = f.nombre; }
+                    else if (x.dataset.campoFase) { const f = st.fases.find(y => y.id === Number(tr.dataset.fase)); if (f) { x.value = f.nombre; ajustarAnchoFase(x); } }
                     else if (x.dataset.campoMicro) { const m = st.micro.find(y => y.id === Number(tr.dataset.micro)); if (m) x.value = m[x.dataset.campoMicro] ?? ''; }
                     else if (x.dataset.nuevaMicro) x.value = '';
                     x.blur();
