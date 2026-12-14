@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cronograma de Colecciones - Monastery</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+
+    <!-- Librería para exportar a Excel (la misma que usa el WIP de muestras) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+    <style>
+        :root {
+            --azul: #091f5c;
+            --texto: #1f2937;
+            --gris: #6b7280;
+            --borde: #d1d5db;
+            --borde-suave: #e5e7eb;
+            --blanco-vidrio: rgba(255, 255, 255, 0.88);
+            --verde: #059669;
+            --rojo: #dc2626;
+            --naranja: #d97706;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0; padding: 25px;
+            background-image: linear-gradient(rgba(245, 247, 250, 0.9), rgba(230, 235, 242, 0.94)), url('fondo.png');
+            background-size: cover; background-position: center; background-attachment: fixed;
+            color: var(--texto); min-height: 100vh;
+        }
+        .hidden { display: none !important; }
+
+        /* ---------- ENCABEZADO ---------- */
+        .header-top { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 20px; border-bottom: 1px solid rgba(0,0,0,.1); padding-bottom: 15px; flex-wrap: wrap; }
+        .header-title-box { display: flex; align-items: center; gap: 15px; }
+        .logo-header { height: 42px; background: #fff; padding: 4px 10px; border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,.08); object-fit: contain; }
+        .header-top h2 { margin: 0; font-size: 24px; font-weight: 700; color: #111827; }
+        .subtitulo { margin: 2px 0 0; color: var(--gris); font-size: 13px; }
+        .header-right { display: flex; align-items: center; gap: 15px; }
+        .btn-back { color: #374151; text-decoration: none; font-weight: 600; font-size: 14px; background: rgba(255,255,255,.7); padding: 8px 16px; border-radius: 8px; border: 1px solid rgba(0,0,0,.15); transition: all .2s; }
+        .btn-back:hover { background: #fff; color: #111827; box-shadow: 0 4px 10px rgba(0,0,0,.08); }
+        .estado-guardado { font-size: 12px; font-weight: 600; color: var(--gris); min-width: 150px; text-align: right; }
+        .estado-guardado.ok { color: var(--verde); }
+        .estado-guardado.error { color: var(--rojo); }
+
+        /* ---------- BOTONES ---------- */
+        button { font-family: inherit; padding: 9px 16px; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; transition: all .2s ease; }
+        button:disabled { opacity: .55; cursor: not-allowed; }
+        .btn-primario { background: var(--azul); color: #fff; box-shadow: 0 4px 12px rgba(9,31,92,.25); }
+        .btn-primario:hover:not(:disabled) { background: #0d2c80; transform: translateY(-1px); }
+        .btn-sec { background: #fff; color: #374151; border: 1px solid var(--borde); }
+        .btn-sec:hover:not(:disabled) { background: #f3f4f6; border-color: #9ca3af; }
+        .btn-peligro { background: #fff1f2; color: #b91c1c; border: 1px solid #fda4af; }
+        .btn-peligro:hover:not(:disabled) { background: #ffe4e6; }
+        .btn-link { background: none; color: #2563eb; padding: 4px 8px; font-weight: 600; }
+        .btn-link:hover { text-decoration: underline; }
+        .btn-icono { background: #f3f4f6; color: #374151; padding: 4px 8px; font-size: 12px; border: 1px solid var(--borde); border-radius: 6px; }
+        .btn-icono:hover:not(:disabled) { background: #e5e7eb; }
+        .btn-icono.borrar:hover:not(:disabled) { background: #fee2e2; border-color: #fca5a5; }
+
+        /* ---------- BARRA DE COLECCIONES ---------- */
+        .barra-colecciones { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 18px; flex-wrap: wrap; }
+        .barra-izq, .barra-der { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .lbl { font-size: 12px; font-weight: 700; color: var(--gris); text-transform: uppercase; letter-spacing: .5px; }
+        select, input, textarea { font-family: inherit; }
+        .select-base { padding: 8px 12px; border: 1px solid var(--borde); border-radius: 8px; background: #fff; font-size: 13px; color: var(--texto); }
+        .lista-colecciones { display: flex; gap: 8px; flex-wrap: wrap; }
+        .chip { background: rgba(255,255,255,.6); border: 1px solid var(--borde); padding: 8px 14px; border-radius: 22px; font-size: 13px; font-weight: 600; color: #4b5563; display: inline-flex; align-items: center; gap: 8px; }
+        .chip:hover { background: #fff; color: #111827; border-color: #9ca3af; }
+        .chip.activa { background: #1f2937; color: #fff; border-color: #1f2937; box-shadow: 0 4px 10px rgba(0,0,0,.15); }
+        .chip .chip-pct { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px; background: rgba(0,0,0,.08); }
+        .chip.activa .chip-pct { background: rgba(255,255,255,.2); }
+        .chip .chip-alerta { background: var(--rojo); color: #fff; font-size: 11px; padding: 1px 7px; border-radius: 10px; }
+        .chip.archivada { opacity: .65; font-style: italic; }
+        .chk { font-size: 13px; color: #4b5563; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+        .sin-colecciones { font-size: 13px; color: var(--gris); }
+
+        /* ---------- TARJETAS ---------- */
+        .card { background: var(--blanco-vidrio); backdrop-filter: blur(12px); border: 1px solid rgba(0,0,0,.08); border-radius: 12px; padding: 18px 20px; box-shadow: 0 10px 25px rgba(0,0,0,.05); }
+        .cabecera-coleccion { display: grid; grid-template-columns: 1.3fr 1fr auto; gap: 20px; align-items: center; margin-bottom: 16px; }
+        .cab-nombre { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .cab-nombre h3 { margin: 0; font-size: 22px; letter-spacing: 1px; color: #111827; }
+        .badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 10px; background: #e0e7ff; color: #3730a3; }
+        .badge.gris { background: #f3f4f6; color: var(--gris); }
+        .cab-meta { display: flex; align-items: center; gap: 15px; margin-top: 8px; font-size: 13px; color: #374151; flex-wrap: wrap; }
+        .cab-meta input[type="date"] { padding: 5px 8px; border: 1px solid var(--borde); border-radius: 6px; font-size: 13px; }
+        .cuenta { font-weight: 700; font-size: 12px; padding: 3px 10px; border-radius: 10px; background: #eef2ff; color: #3730a3; }
+        .cuenta.pasado { background: #f3f4f6; color: var(--gris); }
+        .progreso-txt { display: flex; justify-content: space-between; font-size: 12px; color: var(--gris); font-weight: 600; margin-bottom: 6px; }
+        .progreso-txt strong { color: #111827; font-size: 16px; }
+        .progreso { height: 10px; background: var(--borde-suave); border-radius: 6px; overflow: hidden; }
+        .progreso-barra { height: 100%; width: 0; background: linear-gradient(90deg, #10b981, #059669); transition: width .5s ease; }
+        .cab-acciones { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+        /* ---------- KPIs ---------- */
+        .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
+        .kpi { background: var(--blanco-vidrio); border: 1px solid rgba(0,0,0,.08); border-left: 4px solid #9ca3af; border-radius: 10px; padding: 12px 14px; cursor: pointer; transition: all .2s; text-align: left; display: block; font-weight: normal; }
+        .kpi:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.08); }
+        .kpi.activo { outline: 2px solid var(--azul); }
+        .kpi-valor { font-size: 24px; font-weight: 700; color: #111827; line-height: 1.1; }
+        .kpi-etq { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--gris); margin-top: 4px; }
+        .kpi.total { border-left-color: var(--azul); }
+        .kpi.comp  { border-left-color: #10b981; }
+        .kpi.proc  { border-left-color: #3b82f6; }
+        .kpi.bloq  { border-left-color: #7f1d1d; }
+        .kpi.atr   { border-left-color: var(--rojo); }
+        .kpi.atr .kpi-valor { color: var(--rojo); }
+        .kpi.venc  { border-left-color: #f59e0b; }
+
+        /* ---------- FILTROS ---------- */
+        .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+        .buscador { padding: 9px 14px; border: 1px solid var(--borde); border-radius: 8px; width: 300px; font-size: 13px; background: #fff; outline: none; }
+        .buscador:focus, .select-base:focus { border-color: var(--azul); box-shadow: 0 0 0 3px rgba(9,31,92,.12); }
+        .spacer { flex: 1; }
+        .contador { font-size: 12px; color: var(--gris); font-weight: 600; }
+
+        /* ---------- TABLA ---------- */
+        .tabla-wrap { background: #fff; border-radius: 10px; border: 1px solid var(--borde); box-shadow: 0 10px 25px rgba(0,0,0,.06); overflow: auto; max-height: 64vh; }
+        table.tabla { width: 100%; border-collapse: collapse; min-width: 1340px; }
+        .tabla thead th { position: sticky; top: 0; z-index: 5; background: var(--azul); color: #fff; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; padding: 11px 8px; text-align: left; white-space: nowrap; }
+        .tabla td { border-bottom: 1px solid var(--borde-suave); padding: 6px 8px; font-size: 13px; vertical-align: top; }
+        .fila-tarea:hover td { background: #f9fafb; }
+        .fila-tarea.alerta-atrasada td { background: #fef2f2; }
+        .fila-tarea.alerta-atrasada:hover td { background: #fee2e2; }
+        .fila-tarea.alerta-na td { color: #9ca3af; }
+        .fila-tarea.alerta-na .in { color: #9ca3af; text-decoration: line-through; }
+
+        .c-num { width: 44px; text-align: center; font-weight: 700; color: var(--gris); padding-top: 12px !important; }
+        .c-desc { min-width: 230px; }
+        .c-resp { min-width: 125px; }
+        .c-estado { min-width: 140px; }
+        .c-fecha { min-width: 130px; }
+        .c-desfase { width: 75px; text-align: center; font-weight: 700; padding-top: 12px !important; }
+        .c-alerta { width: 190px; padding-top: 10px !important; }
+        .c-obs { min-width: 190px; }
+        .c-acc { width: 105px; white-space: nowrap; padding-top: 8px !important; }
+
+        .in { width: 100%; border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 5px 7px; font-size: 13px; color: var(--texto); transition: border-color .15s, background .15s; }
+        .in:hover:not(:disabled) { border-color: var(--borde-suave); background: #fff; }
+        .in:focus { outline: none; border-color: var(--azul); background: #fff; box-shadow: 0 0 0 3px rgba(9,31,92,.1); }
+        .in:disabled { color: #9ca3af; cursor: not-allowed; }
+        textarea.in { resize: none; overflow: hidden; line-height: 1.35; min-height: 30px; }
+        .in-desc { font-weight: 600; }
+        .in.guardando { border-color: #93c5fd; background: #eff6ff; }
+        .in.error { border-color: #fca5a5; background: #fef2f2; }
+
+        .sel-estado { font-weight: 700; font-size: 12px; border-radius: 14px; padding: 5px 8px; border: 1px solid transparent; cursor: pointer; width: 100%; }
+        .est-pendiente  { background: #f3f4f6; color: #374151; }
+        .est-en-proceso { background: #dbeafe; color: #1d4ed8; }
+        .est-bloqueado  { background: #fee2e2; color: #b91c1c; }
+        .est-completado { background: #d1fae5; color: #047857; }
+        .est-no-aplica  { background: #f9fafb; color: #9ca3af; }
+
+        .desfase-pos { color: var(--rojo); }
+        .desfase-neg { color: var(--verde); }
+        .desfase-cero { color: #9ca3af; }
+
+        .alerta { display: inline-block; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 8px; white-space: nowrap; }
+        .alerta.atrasada  { background: #fee2e2; color: #b91c1c; }
+        .alerta.bloqueada { background: #fde68a; color: #7c2d12; }
+        .alerta.por_vencer{ background: #ffedd5; color: #c2410c; }
+        .alerta.en_tiempo { background: #ecfdf5; color: #047857; }
+        .alerta.cumplida  { background: #d1fae5; color: #047857; }
+        .alerta.tarde     { background: #fef3c7; color: #92400e; }
+        .alerta.sin_fecha { background: #f3f4f6; color: var(--gris); }
+        .alerta.na        { color: #9ca3af; }
+
+        .fila-fase td { background: #eef2f7 !important; border-top: 2px solid #cbd5e1; padding: 9px 12px; }
+        .fase-cab { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+        .fase-nombre { font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .8px; color: var(--azul); }
+        .fase-cuenta { font-size: 12px; color: var(--gris); font-weight: 600; }
+        .mini-prog { width: 120px; height: 6px; background: #d1d5db; border-radius: 4px; overflow: hidden; }
+        .mini-barra { height: 100%; background: #10b981; }
+        .fase-atr { font-size: 12px; font-weight: 700; color: var(--rojo); }
+        .fase-cab .btn-link { margin-left: auto; font-size: 12px; }
+        .sin-resultados { text-align: center; color: var(--gris); padding: 40px !important; font-size: 14px; }
+
+        .leyenda { font-size: 12px; color: var(--gris); margin-top: 10px; line-height: 1.6; }
+
+        /* ---------- ESTADO VACÍO / CARGA ---------- */
+        .vacio { text-align: center; padding: 60px 20px; }
+        .vacio .icono-grande { font-size: 54px; }
+        .vacio h3 { margin: 10px 0 6px; font-size: 20px; }
+        .vacio p { color: var(--gris); margin: 0 0 20px; }
+        .cargando { text-align: center; padding: 60px; color: var(--gris); font-weight: 600; }
+
+        /* ---------- MODALES ---------- */
+        .modal { position: fixed; inset: 0; background: rgba(17,24,39,.55); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+        .modal-caja { background: #fff; border-radius: 14px; padding: 24px 26px; width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; box-shadow: 0 25px 60px rgba(0,0,0,.3); animation: aparecer .2s ease-out; }
+        @keyframes aparecer { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+        .modal-caja h3 { margin: 0 0 16px; font-size: 19px; color: #111827; }
+        .campo { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 700; color: #374151; margin-bottom: 14px; flex: 1; }
+        .campo input, .campo select, .campo textarea { padding: 9px 11px; border: 1px solid var(--borde); border-radius: 8px; font-size: 14px; font-weight: normal; color: var(--texto); }
+        .campo input:focus, .campo select:focus, .campo textarea:focus { outline: none; border-color: var(--azul); box-shadow: 0 0 0 3px rgba(9,31,92,.12); }
+        .campo-fila { display: flex; gap: 12px; }
+        .campo-corto { max-width: 120px; }
+        .ayuda { font-weight: normal; color: var(--gris); }
+        fieldset.origenes { border: none; padding: 0; margin: 0 0 14px; }
+        fieldset.origenes legend { font-size: 12px; font-weight: 700; color: #374151; margin-bottom: 8px; }
+        .origen { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--borde); border-radius: 10px; padding: 11px 13px; margin-bottom: 8px; cursor: pointer; transition: all .15s; }
+        .origen:hover { border-color: #9ca3af; }
+        .origen:has(input:checked) { border-color: var(--azul); background: #f5f7ff; }
+        .origen input { margin-top: 3px; }
+        .origen strong { display: block; font-size: 14px; }
+        .origen span { display: block; font-size: 12px; color: var(--gris); margin-top: 2px; }
+        .origen select { margin-top: 8px; width: 100%; }
+        .error-form { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 8px; padding: 9px 12px; font-size: 13px; margin-bottom: 12px; }
+        .modal-acciones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+
+        /* ---------- NOTIFICACIONES ---------- */
+        .toasts { position: fixed; bottom: 22px; right: 22px; display: flex; flex-direction: column; gap: 8px; z-index: 2000; }
+        .toast { background: #1f2937; color: #fff; padding: 11px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 10px 25px rgba(0,0,0,.25); max-width: 380px; transition: opacity .3s, transform .3s; }
+        .toast.ok { background: #065f46; }
+        .toast.error { background: #991b1b; }
+        .toast.fuera { opacity: 0; transform: translateX(20px); }
+
+        @media (max-width: 1100px) {
+            .cabecera-coleccion { grid-template-columns: 1fr; }
+            .cab-acciones { justify-content: flex-start; }
+            .kpis { grid-template-columns: repeat(3, 1fr); }
+        }
+    </style>
+
+    <!-- Guardián de sesión: cierra al cambiar el día o tras 4 horas sin uso -->
+    <script type="module" src="sesion.js"></script>
+</head>
+<body>
+
+    <header class="header-top">
+        <div class="header-title-box">
+            <img src="logo.png" alt="Monastery" class="logo-header">
+            <div>
+                <h2>Cronograma de Colecciones</h2>
+                <p class="subtitulo">Planeación y seguimiento de tareas por colección</p>
+            </div>
+        </div>
+        <div class="header-right">
+            <span id="estadoGuardado" class="estado-guardado" aria-live="polite"></span>
+            <a href="menu.html" class="btn-back">⬅ Volver al Menú Principal</a>
+        </div>
+    </header>
+
+    <section class="barra-colecciones">
+        <div class="barra-izq">
+            <span class="lbl">Año</span>
+            <select id="filtroAnio" class="select-base" aria-label="Filtrar colecciones por año"></select>
+            <div id="listaColecciones" class="lista-colecciones" role="tablist" aria-label="Colecciones"></div>
+        </div>
+        <div class="barra-der">
+            <label class="chk"><input type="checkbox" id="verArchivadas"> Ver archivadas</label>
+            <button id="btnNuevaColeccion" class="btn-primario" type="button">+ Nueva colección</button>
+        </div>
+    </section>
+
+    <main>
+        <div id="cargando" class="cargando">⏳ Cargando cronogramas…</div>
+
+        <div id="estadoVacio" class="card vacio hidden">
+            <div class="icono-grande">🗓️</div>
+            <h3>Aún no hay cronogramas</h3>
+            <p>Crea el primero: en un minuto tendrás todas las tareas de la colección con sus fechas límite.</p>
+            <button id="btnNuevaVacio" class="btn-primario" type="button">+ Crear mi primer cronograma</button>
+        </div>
+
+        <div id="panelColeccion" class="hidden">
+            <section class="card cabecera-coleccion">
+                <div>
+                    <div class="cab-nombre">
+                        <h3 id="colNombre"></h3>
+                        <span id="colAnio" class="badge"></span>
+                        <span id="colArchivada" class="badge gris hidden">Archivada</span>
+                    </div>
+                    <div class="cab-meta">
+                        <label>🚀 Lanzamiento: <input type="date" id="colLanzamiento" aria-label="Fecha de lanzamiento"></label>
+                        <span id="colCuenta" class="cuenta"></span>
+                    </div>
+                </div>
+                <div>
+                    <div class="progreso-txt"><span>Avance de la colección</span><strong id="colPct">0%</strong></div>
+                    <div class="progreso" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="colProgreso">
+                        <div id="colBarra" class="progreso-barra"></div>
+                    </div>
+                </div>
+                <div class="cab-acciones">
+                    <button id="btnExportar" class="btn-sec" type="button">📥 Exportar a Excel</button>
+                    <button id="btnArchivar" class="btn-sec" type="button">🗄️ Archivar</button>
+                    <button id="btnEliminarCol" class="btn-peligro" type="button">🗑️ Eliminar</button>
+                </div>
+            </section>
+
+            <section id="kpis" class="kpis"></section>
+
+            <section class="toolbar">
+                <input type="search" id="buscar" class="buscador" placeholder="🔍 Buscar tarea, responsable u observación…" aria-label="Buscar">
+                <select id="filtroEstado" class="select-base" aria-label="Filtrar por estado"></select>
+                <select id="filtroResponsable" class="select-base" aria-label="Filtrar por responsable"></select>
+                <select id="filtroAlerta" class="select-base" aria-label="Filtrar por alerta">
+                    <option value="">Todas las alertas</option>
+                    <option value="abiertas">Solo tareas abiertas</option>
+                    <option value="atrasada">🔴 Atrasadas</option>
+                    <option value="por_vencer">🟠 Por vencer</option>
+                    <option value="bloqueada">⛔ Bloqueadas</option>
+                </select>
+                <button id="btnLimpiar" class="btn-link" type="button">Limpiar filtros</button>
+                <span class="spacer"></span>
+                <span id="contador" class="contador"></span>
+                <button id="btnAgregarTarea" class="btn-primario" type="button">+ Agregar tarea</button>
+            </section>
+
+            <div class="tabla-wrap">
+                <table class="tabla">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Tarea</th>
+                            <th>Responsable</th>
+                            <th>Estado</th>
+                            <th>Fecha límite</th>
+                            <th>Fecha cumplida</th>
+                            <th>Desfase</th>
+                            <th>Alerta</th>
+                            <th>Observaciones</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cuerpo"></tbody>
+                </table>
+            </div>
+            <p class="leyenda">
+                💡 Los cambios se guardan solos al salir de cada campo. ·
+                <strong>Desfase</strong> = días de retraso frente a la fecha límite (en rojo); en verde, días de anticipación. ·
+                Al marcar una tarea como <strong>Completado</strong> se registra la fecha de hoy (puedes corregirla).
+            </p>
+        </div>
+    </main>
+
+    <!-- ========== MODAL: NUEVA COLECCIÓN ========== -->
+    <div id="modalNueva" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tituloNueva">
+        <div class="modal-caja">
+            <h3 id="tituloNueva">🗓️ Nuevo cronograma de colección</h3>
+            <form id="formNueva" novalidate>
+                <div class="campo-fila">
+                    <label class="campo">Nombre de la colección
+                        <input id="nvNombre" maxlength="80" placeholder="Ej: THE PURSUIT" autocomplete="off" required>
+                    </label>
+                    <label class="campo campo-corto">Año
+                        <input id="nvAnio" type="number" min="2024" max="2100" value="2028" required>
+                    </label>
+                </div>
+                <label class="campo">Fecha de lanzamiento <span class="ayuda">— las fechas límite se calculan hacia atrás desde aquí</span>
+                    <input id="nvLanzamiento" type="date">
+                </label>
+                <fieldset class="origenes">
+                    <legend>¿Cómo quieres construir el cronograma?</legend>
+                    <label class="origen">
+                        <input type="radio" name="origen" value="plantilla" checked>
+                        <div><strong>📋 Plantilla estándar</strong><span id="nvInfoPlantilla">Tareas típicas de una colección, organizadas por fases.</span></div>
+                    </label>
+                    <label class="origen" id="origenCopia">
+                        <input type="radio" name="origen" value="copia">
+                        <div>
+                            <strong>📑 Copiar de otra colección</strong>
+                            <span>Mismas tareas y responsables. Las fechas se mueven según el nuevo lanzamiento.</span>
+                            <select id="nvBase" class="select-base" aria-label="Colección base"></select>
+                        </div>
+                    </label>
+                    <label class="origen">
+                        <input type="radio" name="origen" value="vacia">
+                        <div><strong>📄 En blanco</strong><span>Agregas las tareas una por una.</span></div>
+                    </label>
+                </fieldset>
+                <div id="nvError" class="error-form hidden" role="alert"></div>
+                <div class="modal-acciones">
+                    <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
+                    <button type="submit" class="btn-primario" id="nvCrear">Crear cronograma</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========== MODAL: NUEVA TAREA ========== -->
+    <div id="modalTarea" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tituloTarea">
+        <div class="modal-caja">
+            <h3 id="tituloTarea">➕ Nueva tarea</h3>
+            <form id="formTarea" novalidate>
+                <label class="campo">Fase
+                    <input id="ntFase" list="dlFases" maxlength="60" placeholder="Ej: 2. Diseño" autocomplete="off" required>
+                </label>
+                <label class="campo">Descripción de la tarea
+                    <textarea id="ntDesc" rows="2" maxlength="300" placeholder="Ej: Definir el concepto de la colección" required></textarea>
+                </label>
+                <div class="campo-fila">
+                    <label class="campo">Responsable
+                        <input id="ntResp" list="dlResponsables" maxlength="80" placeholder="Ej: Felipe" autocomplete="off">
+                    </label>
+                    <label class="campo">Fecha límite
+                        <input id="ntFecha" type="date">
+                    </label>
+                </div>
+                <label class="campo">Estado
+                    <select id="ntEstado"></select>
+                </label>
+                <div id="ntError" class="error-form hidden" role="alert"></div>
+                <div class="modal-acciones">
+                    <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
+                    <button type="submit" class="btn-primario" id="ntCrear">Agregar tarea</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <datalist id="dlResponsables"></datalist>
+    <datalist id="dlFases"></datalist>
+    <div id="toasts" class="toasts"></div>
+
+    <script type="module">
+        import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+        // =====================================================================
+        // CONFIGURACIÓN
+        // La llave "publishable" es pública por diseño: la seguridad real está
+        // en las políticas RLS de Supabase (solo usuarios con sesión).
+        // =====================================================================
+        const SUPABASE_URL = 'https://emljzsxypeqecevffmwr.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_Y4Cv4QiSPSio1hO4eWvl4A_iTigJS0W';
+        const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storage: window.localStorage } });
+
+        const ESTADOS = ['Pendiente', 'En proceso', 'Bloqueado', 'Completado', 'No aplica'];
+        const DIAS_AVISO = 7;                      // "por vencer" = faltan 7 días o menos
+        const ZONA = 'America/Bogota';
+        const LLAVE_SEL = 'crono_coleccion_sel';
+        const LLAVE_ANIO = 'crono_anio_sel';
+        const LIMITES = { descripcion: 300, responsable: 80, observaciones: 2000, fase: 60 };
+
+        // ---------- Logging con prefijo (filtrable en la consola con "[cronograma]") ----------
+        const log = {
+            info:  (...a) => console.info('[cronograma]', ...a),
+            warn:  (...a) => console.warn('[cronograma]', ...a),
+            error: (...a) => console.error('[cronograma]', ...a),
+        };
+
+        // ---------- Estado de la página ----------
+        const st = {
+            colecciones: [],      // crono_colecciones
+            resumen: [],          // tareas de TODAS las colecciones (solo columnas livianas) para los chips
+            tareas: [],           // tareas completas de la colección seleccionada
+            plantilla: { tareas: 0, fases: 0 },
+            seleccion: null,
+            pendientes: 0,        // guardados en curso
+            filtro: { texto: '', estado: '', responsable: '', alerta: '' },
+        };
+
+        // =====================================================================
+        // UTILIDADES
+        // =====================================================================
+        const $ = id => document.getElementById(id);
+
+        /**
+         * Crea un elemento del DOM de forma segura: el texto SIEMPRE entra como texto,
+         * nunca como HTML (evita inyección de código si alguien escribe <script> en una tarea).
+         */
+        function el(tag, props = {}, ...hijos) {
+            const n = document.createElement(tag);
+            for (const [k, v] of Object.entries(props)) {
+                if (v === null || v === undefined || v === false) continue;
+                if (k === 'class') n.className = v;
+                else if (k === 'dataset') Object.assign(n.dataset, v);
+                else if (k === 'style' || k === 'list' || k.startsWith('aria-') || k === 'role') n.setAttribute(k, v);
+                else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2), v);
+                else if (k in n) n[k] = v;
+                else n.setAttribute(k, v === true ? '' : v);
+            }
+            for (const h of hijos.flat()) {
+                if (h === null || h === undefined || h === false) continue;
+                n.append(h instanceof Node ? h : String(h));
+            }
+            return n;
+        }
+
+        const hoyISO = () => new Date().toLocaleDateString('sv', { timeZone: ZONA });   // "2026-12-14"
+        const aUTC = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+        /** Días calendario de `desde` a `hasta` (positivo si `hasta` es posterior). */
+        const diasEntre = (desde, hasta) => Math.round((aUTC(hasta) - aUTC(desde)) / 86400000);
+        const fmtFecha = iso => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };
+        const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+        const claseEstado = e => 'est-' + String(e).toLowerCase().replace(/\s+/g, '-');
+        const esFechaISO = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(aUTC(v));
+
+        /** Traduce errores de Supabase/red a mensajes que entiende el equipo. */
+        function mensajeError(e) {
+            const msg = (e && (e.message || e.error_description)) || String(e);
+            if (e?.code === '23505') return 'Ya existe una colección con ese nombre en ese año.';
+            if (e?.code === '42501') return 'No tienes permiso para esta acción. ¿Tu sesión sigue activa?';
+            if (e?.code === 'PGRST116') return 'El registro no existe o tu sesión venció. Recarga la página.';
+            if (e?.code === '23514') return 'Algún dato no cumple las reglas (texto muy largo o vacío).';
+            if (/failed to fetch|network/i.test(msg)) return 'Sin conexión con el servidor. Revisa tu internet e intenta de nuevo.';
+            return msg;
+        }
+
+        function toast(texto, tipo = 'info') {
+            const t = el('div', { class: `toast ${tipo}`, role: tipo === 'error' ? 'alert' : 'status' }, texto);
+            $('toasts').append(t);
+            setTimeout(() => { t.classList.add('fuera'); setTimeout(() => t.remove(), 300); }, tipo === 'error' ? 6000 : 3000);
+        }
+
+        function indicadorGuardado(delta, error = false) {
+            st.pendientes = Math.max(0, st.pendientes + delta);
+            const s = $('estadoGuardado');
+            s.classList.remove('ok', 'error');
+            if (error) { s.textContent = '⚠️ No se pudo guardar'; s.classList.add('error'); return; }
+            if (st.pendientes > 0) { s.textContent = '⏳ Guardando…'; return; }
+            s.textContent = '✓ Cambios guardados'; s.classList.add('ok');
+        }
+
+        // =====================================================================
+        // REGLAS DE NEGOCIO: desfase y alertas (se calculan, NO se guardan)
+        // =====================================================================
+        /**
+         * @returns {{tipo: string, desfase: number|null, texto: string}}
+         *   tipo: atrasada | bloqueada | por_vencer | en_tiempo | cumplida | tarde | sin_fecha | na
+         */
+        function evaluar(t, hoy) {
+            if (t.estado === 'No aplica') return { tipo: 'na', desfase: null, texto: '—' };
+            if (!t.fecha_limite) return { tipo: 'sin_fecha', desfase: null, texto: '⚪ Sin fecha límite' };
+
+            if (t.estado === 'Completado') {
+                const d = t.fecha_cumplimiento ? diasEntre(t.fecha_limite, t.fecha_cumplimiento) : 0;
+                if (d > 0) return { tipo: 'tarde', desfase: d, texto: `⚠️ Cumplida con ${plural(d, 'día', 'días')} de retraso` };
+                return { tipo: 'cumplida', desfase: d, texto: d < 0 ? `✅ Cumplida ${plural(-d, 'día', 'días')} antes` : '✅ Cumplida a tiempo' };
+            }
+
+            const d = diasEntre(t.fecha_limite, hoy);   // > 0 → ya pasó la fecha límite
+            const bloq = t.estado === 'Bloqueado';
+            if (d > 0) return { tipo: 'atrasada', desfase: d, texto: `🔴 Atrasada ${plural(d, 'día', 'días')}${bloq ? ' · bloqueada' : ''}` };
+            if (bloq) return { tipo: 'bloqueada', desfase: 0, texto: d === 0 ? '⛔ Bloqueada · vence hoy' : `⛔ Bloqueada · vence en ${plural(-d, 'día', 'días')}` };
+            if (-d <= DIAS_AVISO) return { tipo: 'por_vencer', desfase: 0, texto: d === 0 ? '🟠 Vence hoy' : `🟠 Vence en ${plural(-d, 'día', 'días')}` };
+            return { tipo: 'en_tiempo', desfase: 0, texto: `🟢 En tiempo · faltan ${-d} días` };
+        }
+
+        function calcularKpis(tareas, hoy) {
+            const k = { total: tareas.length, aplica: 0, completadas: 0, proceso: 0, bloqueadas: 0, atrasadas: 0, porVencer: 0 };
+            for (const t of tareas) {
+                if (t.estado === 'No aplica') continue;
+                k.aplica++;
+                if (t.estado === 'Completado') k.completadas++;
+                if (t.estado === 'En proceso') k.proceso++;
+                if (t.estado === 'Bloqueado') k.bloqueadas++;
+                const tipo = evaluar(t, hoy).tipo;
+                if (tipo === 'atrasada') k.atrasadas++;
+                if (tipo === 'por_vencer') k.porVencer++;
+            }
+            k.pct = k.aplica ? Math.round((k.completadas / k.aplica) * 100) : 0;
+            return k;
+        }
+
+        /** Agrupa por fase respetando el orden: la fase aparece donde está su primera tarea. */
+        function agruparPorFase(tareas) {
+            const ordenadas = [...tareas].sort((a, b) => (a.orden - b.orden) || (a.id - b.id));
+            const grupos = new Map();
+            for (const t of ordenadas) {
+                if (!grupos.has(t.fase)) grupos.set(t.fase, { fase: t.fase, tareas: [] });
+                grupos.get(t.fase).tareas.push(t);
+            }
+            return [...grupos.values()];
+        }
+
+        /** Limpia y valida un valor antes de mandarlo a la base de datos. Devuelve {valor} o {error}. */
+        function prepararValor(campo, crudo) {
+            let v = typeof crudo === 'string' ? crudo.trim() : crudo;
+            if (v === '') v = null;
+            switch (campo) {
+                case 'descripcion':
+                    if (!v) return { error: 'La descripción de la tarea no puede quedar vacía.' };
+                    if (v.length > LIMITES.descripcion) return { error: `La descripción admite máximo ${LIMITES.descripcion} caracteres.` };
+                    return { valor: v };
+                case 'responsable':
+                case 'observaciones':
+                    if (v && v.length > LIMITES[campo]) return { error: `Máximo ${LIMITES[campo]} caracteres.` };
+                    return { valor: v };
+                case 'estado':
+                    if (!ESTADOS.includes(v)) return { error: 'Estado no válido.' };
+                    return { valor: v };
+                case 'fecha_limite':
+                case 'fecha_cumplimiento':
+                    if (v && !esFechaISO(v)) return { error: 'Fecha no válida.' };
+                    return { valor: v };
+                default:
+                    return { error: `Campo no editable: ${campo}` };
+            }
+        }
+
+        // =====================================================================
+        // ACCESO A DATOS
+        // =====================================================================
+        async function cargarColecciones() {
+            const { data, error } = await supabase.from('crono_colecciones')
+                .select('id, nombre, anio, fecha_lanzamiento, archivada')
+                .order('anio', { ascending: true })
+                .order('fecha_lanzamiento', { ascending: true, nullsFirst: false })
+                .order('nombre', { ascending: true });
+            if (error) throw error;
+            st.colecciones = data;
+        }
+
+        async function cargarResumen() {
+            const { data, error } = await supabase.from('crono_tareas')
+                .select('id, coleccion_id, estado, fecha_limite, fecha_cumplimiento, responsable');
+            if (error) throw error;
+            st.resumen = data;
+        }
+
+        async function cargarInfoPlantilla() {
+            const { data, error } = await supabase.from('crono_plantilla').select('fase').eq('activa', true);
+            if (error) { log.warn('No se pudo leer la plantilla:', error); return; }
+            st.plantilla = { tareas: data.length, fases: new Set(data.map(r => r.fase)).size };
+        }
+
+        async function cargarTareas(idColeccion) {
+            const { data, error } = await supabase.from('crono_tareas')
+                .select('*').eq('coleccion_id', idColeccion)
+                .order('orden', { ascending: true }).order('id', { ascending: true });
+            if (error) throw error;
+            st.tareas = data;
+        }
+
+        /** Sincroniza el resumen (chips) con una tarea recién guardada. */
+        function actualizarResumen(t, borrar = false) {
+            const i = st.resumen.findIndex(r => r.id === t.id);
+            if (borrar) { if (i >= 0) st.resumen.splice(i, 1); return; }
+            const fila = { id: t.id, coleccion_id: t.coleccion_id, estado: t.estado, fecha_limite: t.fecha_limite, fecha_cumplimiento: t.fecha_cumplimiento, responsable: t.responsable };
+            if (i >= 0) st.resumen[i] = fila; else st.resumen.push(fila);
+        }
+
+        // =====================================================================
+        // PINTAR LA PÁGINA
+        // =====================================================================
+        const colActual = () => st.colecciones.find(c => c.id === st.seleccion) || null;
+
+        function coleccionesVisibles() {
+            const anio = $('filtroAnio').value;
+            const archivadas = $('verArchivadas').checked;
+            return st.colecciones.filter(c => (anio === 'todos' || String(c.anio) === anio) && (archivadas || !c.archivada));
+        }
+
+        function prepararFiltroAnio() {
+            const anios = [...new Set(st.colecciones.map(c => c.anio))].sort((a, b) => b - a);
+            const guardado = localStorage.getItem(LLAVE_ANIO);
+            const sel = $('filtroAnio');
+            sel.replaceChildren(el('option', { value: 'todos' }, 'Todos'), ...anios.map(a => el('option', { value: String(a) }, String(a))));
+            if (guardado && (guardado === 'todos' || anios.includes(Number(guardado)))) sel.value = guardado;
+            else if (anios.includes(2028)) sel.value = '2028';
+            else sel.value = anios.length ? String(anios[0]) : 'todos';
+        }
+
+        function renderChips() {
+            const hoy = hoyISO();
+            const lista = $('listaColecciones');
+            const visibles = coleccionesVisibles();
+            if (!visibles.length) {
+                lista.replaceChildren(el('span', { class: 'sin-colecciones' }, st.colecciones.length ? 'No hay colecciones con este filtro.' : ''));
+                return;
+            }
+            lista.replaceChildren(...visibles.map(c => {
+                const k = calcularKpis(st.resumen.filter(r => r.coleccion_id === c.id), hoy);
+                return el('button', {
+                    type: 'button', role: 'tab',
+                    class: `chip${c.id === st.seleccion ? ' activa' : ''}${c.archivada ? ' archivada' : ''}`,
+                    'aria-selected': String(c.id === st.seleccion),
+                    title: `${c.nombre} ${c.anio} · ${k.completadas}/${k.aplica} tareas completadas`,
+                    onclick: () => seleccionar(c.id),
+                },
+                    `${c.nombre}`,
+                    el('span', { class: 'chip-pct' }, `${k.pct}%`),
+                    k.atrasadas ? el('span', { class: 'chip-alerta', title: `${k.atrasadas} tareas atrasadas` }, `${k.atrasadas}`) : null,
+                );
+            }));
+        }
+
+        function renderCabecera() {
+            const c = colActual();
+            const hoy = hoyISO();
+            const k = calcularKpis(st.tareas, hoy);
+            $('colNombre').textContent = c.nombre;
+            $('colAnio').textContent = String(c.anio);
+            $('colArchivada').classList.toggle('hidden', !c.archivada);
+            $('colLanzamiento').value = c.fecha_lanzamiento || '';
+            $('btnArchivar').textContent = c.archivada ? '♻️ Reactivar' : '🗄️ Archivar';
+
+            const cuenta = $('colCuenta');
+            cuenta.classList.remove('pasado');
+            if (!c.fecha_lanzamiento) cuenta.textContent = 'Sin fecha de lanzamiento';
+            else {
+                const d = diasEntre(hoy, c.fecha_lanzamiento);
+                if (d > 0) cuenta.textContent = `Faltan ${plural(d, 'día', 'días')}`;
+                else if (d === 0) cuenta.textContent = '¡Se lanza hoy!';
+                else { cuenta.textContent = `Lanzada hace ${plural(-d, 'día', 'días')}`; cuenta.classList.add('pasado'); }
+            }
+            $('colPct').textContent = `${k.pct}%`;
+            $('colBarra').style.width = `${k.pct}%`;
+            $('colProgreso').setAttribute('aria-valuenow', String(k.pct));
+        }
+
+        function renderKpis() {
+            const k = calcularKpis(st.tareas, hoyISO());
+            const tarjeta = (clase, valor, etiqueta, filtro) => el('button', {
+                type: 'button', class: `kpi ${clase}${filtro && st.filtro[filtro.campo] === filtro.valor ? ' activo' : ''}`,
+                title: filtro ? 'Clic para filtrar' : 'Clic para quitar filtros',
+                onclick: () => {
+                    if (!filtro) { limpiarFiltros(); return; }
+                    const actual = st.filtro[filtro.campo] === filtro.valor;
+                    limpiarFiltros(false);
+                    if (!actual) { st.filtro[filtro.campo] = filtro.valor; sincronizarControlesFiltro(); }
+                    renderKpis(); renderTabla();
+                },
+            }, el('div', { class: 'kpi-valor' }, String(valor)), el('div', { class: 'kpi-etq' }, etiqueta));
+
+            $('kpis').replaceChildren(
+                tarjeta('total', k.aplica, 'Tareas', null),
+                tarjeta('comp', k.completadas, 'Completadas', { campo: 'estado', valor: 'Completado' }),
+                tarjeta('proc', k.proceso, 'En proceso', { campo: 'estado', valor: 'En proceso' }),
+                tarjeta('bloq', k.bloqueadas, 'Bloqueadas', { campo: 'alerta', valor: 'bloqueada' }),
+                tarjeta('atr', k.atrasadas, 'Atrasadas', { campo: 'alerta', valor: 'atrasada' }),
+                tarjeta('venc', k.porVencer, `Vencen ≤ ${DIAS_AVISO} días`, { campo: 'alerta', valor: 'por_vencer' }),
+            );
+        }
+
+        function renderOpcionesFiltros() {
+            const resp = [...new Set(st.tareas.map(t => t.responsable).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+            $('filtroEstado').replaceChildren(el('option', { value: '' }, 'Todos los estados'), ...ESTADOS.map(e => el('option', { value: e }, e)));
+            $('filtroResponsable').replaceChildren(el('option', { value: '' }, 'Todos los responsables'), ...resp.map(r => el('option', { value: r }, r)));
+            if (st.filtro.responsable && !resp.includes(st.filtro.responsable)) st.filtro.responsable = '';
+            sincronizarControlesFiltro();
+
+            // Sugerencias al escribir (de todas las colecciones, para reutilizar nombres)
+            const todosResp = [...new Set(st.resumen.map(r => r.responsable).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+            $('dlResponsables').replaceChildren(...todosResp.map(r => el('option', { value: r })));
+            $('dlFases').replaceChildren(...agruparPorFase(st.tareas).map(g => el('option', { value: g.fase })));
+        }
+
+        function sincronizarControlesFiltro() {
+            $('buscar').value = st.filtro.texto;
+            $('filtroEstado').value = st.filtro.estado;
+            $('filtroResponsable').value = st.filtro.responsable;
+            $('filtroAlerta').value = st.filtro.alerta;
+        }
+
+        function coincide(t, ev) {
+            const f = st.filtro;
+            if (f.estado && t.estado !== f.estado) return false;
+            if (f.responsable && t.responsable !== f.responsable) return false;
+            if (f.alerta === 'abiertas' && ['Completado', 'No aplica'].includes(t.estado)) return false;
+            if (f.alerta === 'bloqueada' && t.estado !== 'Bloqueado') return false;
+            if (f.alerta && !['abiertas', 'bloqueada'].includes(f.alerta) && ev.tipo !== f.alerta) return false;
+            if (f.texto) {
+                const pajar = [t.descripcion, t.responsable, t.observaciones, t.fase].join(' ').toLowerCase();
+                if (!pajar.includes(f.texto.toLowerCase())) return false;
+            }
+            return true;
+        }
+
+        function celdaDesfase(ev) {
+            if (ev.desfase === null) return el('span', { class: 'desfase-cero' }, '—');
+            if (ev.desfase > 0) return el('span', { class: 'desfase-pos', title: 'Días de retraso' }, `+${ev.desfase}`);
+            if (ev.desfase < 0) return el('span', { class: 'desfase-neg', title: 'Días de anticipación' }, `${ev.desfase}`);
+            return el('span', { class: 'desfase-cero' }, '0');
+        }
+
+        function selectEstado(valor) {
+            return el('select', { class: `sel-estado ${claseEstado(valor)}`, dataset: { campo: 'estado' }, 'aria-label': 'Estado' },
+                ...ESTADOS.map(e => el('option', { value: e, selected: e === valor }, e)));
+        }
+
+        function crearFila(t, num, ev, esPrimera, esUltima) {
+            return el('tr', { class: `fila-tarea alerta-${ev.tipo}`, dataset: { id: String(t.id) } },
+                el('td', { class: 'c-num' }, String(num)),
+                el('td', { class: 'c-desc' }, el('textarea', { class: 'in in-desc', rows: 1, maxLength: LIMITES.descripcion, value: t.descripcion, dataset: { campo: 'descripcion' }, 'aria-label': 'Descripción de la tarea' })),
+                el('td', { class: 'c-resp' }, el('input', { class: 'in', list: 'dlResponsables', maxLength: LIMITES.responsable, value: t.responsable ?? '', placeholder: 'Asignar…', dataset: { campo: 'responsable' }, 'aria-label': 'Responsable' })),
+                el('td', { class: 'c-estado' }, selectEstado(t.estado)),
+                el('td', { class: 'c-fecha' }, el('input', { type: 'date', class: 'in', value: t.fecha_limite ?? '', dataset: { campo: 'fecha_limite' }, 'aria-label': 'Fecha límite' })),
+                el('td', { class: 'c-fecha' }, el('input', {
+                    type: 'date', class: 'in', value: t.fecha_cumplimiento ?? '', disabled: t.estado !== 'Completado',
+                    title: t.estado === 'Completado' ? 'Fecha real en que se cumplió' : 'Se llena al marcar la tarea como Completado',
+                    dataset: { campo: 'fecha_cumplimiento' }, 'aria-label': 'Fecha de cumplimiento',
+                })),
+                el('td', { class: 'c-desfase' }, celdaDesfase(ev)),
+                el('td', { class: 'c-alerta' }, el('span', { class: `alerta ${ev.tipo}` }, ev.texto)),
+                el('td', { class: 'c-obs' }, el('textarea', { class: 'in in-obs', rows: 1, maxLength: LIMITES.observaciones, value: t.observaciones ?? '', placeholder: 'Agregar observación…', dataset: { campo: 'observaciones' }, 'aria-label': 'Observaciones' })),
+                el('td', { class: 'c-acc' },
+                    el('button', { type: 'button', class: 'btn-icono', title: 'Subir', disabled: esPrimera, dataset: { accion: 'subir' } }, '↑'), ' ',
+                    el('button', { type: 'button', class: 'btn-icono', title: 'Bajar', disabled: esUltima, dataset: { accion: 'bajar' } }, '↓'), ' ',
+                    el('button', { type: 'button', class: 'btn-icono borrar', title: 'Eliminar tarea', dataset: { accion: 'borrar' } }, '🗑️')),
+            );
+        }
+
+        function crearFilaFase(g, hoy) {
+            const aplica = g.tareas.filter(t => t.estado !== 'No aplica');
+            const comp = aplica.filter(t => t.estado === 'Completado').length;
+            const atr = g.tareas.filter(t => evaluar(t, hoy).tipo === 'atrasada').length;
+            const pct = aplica.length ? Math.round((comp / aplica.length) * 100) : 0;
+            return el('tr', { class: 'fila-fase' }, el('td', { colSpan: 10 },
+                el('div', { class: 'fase-cab' },
+                    el('span', { class: 'fase-nombre' }, g.fase),
+                    el('span', { class: 'fase-cuenta' }, `${comp}/${aplica.length} completadas`),
+                    el('div', { class: 'mini-prog', title: `${pct}%` }, el('div', { class: 'mini-barra', style: `width:${pct}%` })),
+                    atr ? el('span', { class: 'fase-atr' }, `🔴 ${plural(atr, 'atrasada', 'atrasadas')}`) : null,
+                    el('button', { type: 'button', class: 'btn-link', onclick: () => abrirModalTarea(g.fase) }, '+ Tarea en esta fase'),
+                )));
+        }
+
+        function renderTabla() {
+            const hoy = hoyISO();
+            const cuerpo = $('cuerpo');
+            const filas = [];
+            let num = 0, visibles = 0;
+
+            for (const g of agruparPorFase(st.tareas)) {
+                const filasGrupo = [];
+                g.tareas.forEach((t, i) => {
+                    num++;                                   // la numeración no cambia al filtrar
+                    const ev = evaluar(t, hoy);
+                    if (!coincide(t, ev)) return;
+                    filasGrupo.push(crearFila(t, num, ev, i === 0, i === g.tareas.length - 1));
+                });
+                if (!filasGrupo.length) continue;
+                visibles += filasGrupo.length;
+                filas.push(crearFilaFase(g, hoy), ...filasGrupo);
+            }
+
+            if (!visibles) {
+                const msg = st.tareas.length
+                    ? 'Ninguna tarea coincide con los filtros.'
+                    : 'Este cronograma aún no tiene tareas. Usa «+ Agregar tarea» para empezar.';
+                filas.push(el('tr', {}, el('td', { colSpan: 10, class: 'sin-resultados' }, msg)));
+            }
+            cuerpo.replaceChildren(...filas);
+            $('contador').textContent = `${visibles} de ${st.tareas.length} tareas`;
+            cuerpo.querySelectorAll('textarea.in').forEach(autoAltura);
+        }
+
+        /** Actualiza una fila sin redibujar la tabla (así no se pierde el foco al pasar de un campo a otro). */
+        function refrescarFila(tr, t) {
+            const ev = evaluar(t, hoyISO());
+            tr.className = `fila-tarea alerta-${ev.tipo}`;
+            const sel = tr.querySelector('[data-campo="estado"]');
+            sel.className = `sel-estado ${claseEstado(t.estado)}`;
+            sel.value = t.estado;
+            const fc = tr.querySelector('[data-campo="fecha_cumplimiento"]');
+            fc.value = t.fecha_cumplimiento ?? '';
+            fc.disabled = t.estado !== 'Completado';
+            fc.title = t.estado === 'Completado' ? 'Fecha real en que se cumplió' : 'Se llena al marcar la tarea como Completado';
+            tr.querySelector('.c-desfase').replaceChildren(celdaDesfase(ev));
+            tr.querySelector('.c-alerta').replaceChildren(el('span', { class: `alerta ${ev.tipo}` }, ev.texto));
+        }
+
+        function renderResumenes() {
+            renderChips();
+            renderCabecera();
+            renderKpis();
+        }
+
+        function renderTodo() {
+            $('cargando').classList.add('hidden');
+            const hay = st.colecciones.length > 0;
+            $('estadoVacio').classList.toggle('hidden', hay);
+            renderChips();
+            if (!colActual()) { $('panelColeccion').classList.add('hidden'); return; }
+            $('panelColeccion').classList.remove('hidden');
+            renderCabecera();
+            renderKpis();
+            renderOpcionesFiltros();
+            renderTabla();
+        }
+
+        function autoAltura(ta) { ta.style.height = 'auto'; ta.style.height = `${ta.scrollHeight}px`; }
+
+        // =====================================================================
+        // ACCIONES
+        // =====================================================================
+        async function seleccionar(id) {
+            if (st.seleccion === id && st.tareas.length) return;
+            st.seleccion = id;
+            localStorage.setItem(LLAVE_SEL, String(id));
+            limpiarFiltros(false);
+            try {
+                $('cuerpo').replaceChildren(el('tr', {}, el('td', { colSpan: 10, class: 'sin-resultados' }, '⏳ Cargando tareas…')));
+                renderChips();
+                await cargarTareas(id);
+            } catch (e) {
+                log.error('Error cargando tareas de la colección', id, e);
+                toast('No se pudieron cargar las tareas: ' + mensajeError(e), 'error');
+                st.tareas = [];
+            }
+            renderTodo();
+        }
+
+        /** Guarda UN campo de UNA tarea. Solo se envía lo que cambió. */
+        async function guardarCampo(control) {
+            const tr = control.closest('tr');
+            const id = Number(tr?.dataset.id);
+            const campo = control.dataset.campo;
+            const t = st.tareas.find(x => x.id === id);
+            if (!t || !campo) return;
+
+            const { valor, error: errVal } = prepararValor(campo, control.value);
+            if (errVal) {
+                toast(errVal, 'error');
+                control.value = t[campo] ?? '';
+                if (control.tagName === 'TEXTAREA') autoAltura(control);
+                return;
+            }
+            if ((t[campo] ?? null) === valor) return;    // nada cambió → no se llama al servidor
+
+            const anterior = t[campo];
+            control.classList.add('guardando');
+            control.classList.remove('error');
+            indicadorGuardado(+1);
+            try {
+                const { data, error } = await supabase.from('crono_tareas')
+                    .update({ [campo]: valor }).eq('id', id).select().single();
+                if (error) throw error;
+                Object.assign(t, data);                  // trae lo que calculó el trigger (fecha_cumplimiento)
+                actualizarResumen(t);
+                refrescarFila(tr, t);
+                renderResumenes();
+                if (campo === 'responsable') renderOpcionesFiltros();
+                indicadorGuardado(-1);
+                log.info(`Tarea ${id}: ${campo} → ${valor === null ? '(vacío)' : valor}`);
+            } catch (e) {
+                log.error(`Error guardando ${campo} de la tarea ${id}`, e);
+                control.value = anterior ?? '';
+                control.classList.add('error');
+                if (campo === 'estado') control.className = `sel-estado ${claseEstado(anterior)}`;
+                indicadorGuardado(-1, true);
+                toast('No se guardó el cambio: ' + mensajeError(e), 'error');
+            } finally {
+                control.classList.remove('guardando');
+            }
+        }
+
+        async function moverTarea(id, direccion) {
+            const grupo = agruparPorFase(st.tareas).find(g => g.tareas.some(t => t.id === id));
+            if (!grupo) return;
+            const i = grupo.tareas.findIndex(t => t.id === id);
+            const j = i + direccion;
+            if (j < 0 || j >= grupo.tareas.length) return;
+            const a = grupo.tareas[i], b = grupo.tareas[j];
+            let nuevoA = b.orden, nuevoB = a.orden;
+            if (nuevoA === nuevoB) nuevoA = b.orden + direccion;     // si tenían el mismo orden, se desempata
+
+            indicadorGuardado(+1);
+            try {
+                const [ra, rb] = await Promise.all([
+                    supabase.from('crono_tareas').update({ orden: nuevoA }).eq('id', a.id).select('orden').single(),
+                    supabase.from('crono_tareas').update({ orden: nuevoB }).eq('id', b.id).select('orden').single(),
+                ]);
+                if (ra.error) throw ra.error;
+                if (rb.error) throw rb.error;
+                a.orden = ra.data.orden; b.orden = rb.data.orden;
+                indicadorGuardado(-1);
+                renderTabla();
+            } catch (e) {
+                log.error('Error moviendo la tarea', id, e);
+                indicadorGuardado(-1, true);
+                toast('No se pudo mover la tarea: ' + mensajeError(e), 'error');
+                await recargarColeccionActual();
+            }
+        }
+
+        async function borrarTarea(id) {
+            const t = st.tareas.find(x => x.id === id);
+            if (!t || !confirm(`¿Eliminar la tarea "${t.descripcion}"?\n\nEsta acción no se puede deshacer.`)) return;
+            indicadorGuardado(+1);
+            try {
+                const { data, error } = await supabase.from('crono_tareas').delete().eq('id', id).select('id');
+                if (error) throw error;
+                if (!data.length) throw new Error('No se eliminó (¿sesión vencida?)');
+                st.tareas = st.tareas.filter(x => x.id !== id);
+                actualizarResumen(t, true);
+                indicadorGuardado(-1);
+                renderTodo();
+                toast('Tarea eliminada', 'ok');
+                log.info('Tarea eliminada', id);
+            } catch (e) {
+                log.error('Error eliminando la tarea', id, e);
+                indicadorGuardado(-1, true);
+                toast('No se pudo eliminar: ' + mensajeError(e), 'error');
+            }
+        }
+
+        async function recargarColeccionActual() {
+            if (!st.seleccion) return;
+            try { await cargarTareas(st.seleccion); renderTodo(); }
+            catch (e) { log.error('Error recargando', e); }
+        }
+
+        function limpiarFiltros(repintar = true) {
+            st.filtro = { texto: '', estado: '', responsable: '', alerta: '' };
+            sincronizarControlesFiltro();
+            if (repintar) { renderKpis(); renderTabla(); }
+        }
+
+        // ---------- Lanzamiento ----------
+        async function cambiarLanzamiento(input) {
+            const c = colActual();
+            const nueva = input.value || null;
+            const vieja = c.fecha_lanzamiento;
+            if (nueva === vieja) return;
+
+            let mover = false;
+            const abiertas = st.tareas.filter(t => t.fecha_limite && !['Completado', 'No aplica'].includes(t.estado)).length;
+            if (vieja && nueva && abiertas) {
+                const d = diasEntre(vieja, nueva);
+                mover = confirm(
+                    `El lanzamiento se mueve ${d > 0 ? '+' : ''}${plural(d, 'día', 'días')} (${fmtFecha(vieja)} → ${fmtFecha(nueva)}).\n\n` +
+                    `¿Quieres mover también las fechas límite de las ${abiertas} tareas abiertas en la misma cantidad?\n\n` +
+                    `Aceptar = mover fechas · Cancelar = cambiar solo el lanzamiento`);
+            }
+            indicadorGuardado(+1);
+            try {
+                const { data, error } = await supabase.rpc('crono_cambiar_lanzamiento', { p_coleccion: c.id, p_fecha: nueva, p_mover_tareas: mover });
+                if (error) throw error;
+                c.fecha_lanzamiento = nueva;
+                await Promise.all([cargarTareas(c.id), cargarResumen()]);
+                indicadorGuardado(-1);
+                renderTodo();
+                toast(mover ? `Lanzamiento actualizado y ${plural(data, 'tarea movida', 'tareas movidas')}` : 'Lanzamiento actualizado', 'ok');
+                log.info(`Lanzamiento colección ${c.id}: ${vieja} → ${nueva}, tareas movidas: ${data}`);
+            } catch (e) {
+                log.error('Error cambiando lanzamiento', e);
+                input.value = vieja || '';
+                indicadorGuardado(-1, true);
+                toast('No se pudo cambiar el lanzamiento: ' + mensajeError(e), 'error');
+            }
+        }
+
+        async function alternarArchivo() {
+            const c = colActual();
+            const nuevo = !c.archivada;
+            if (nuevo && !confirm(`¿Archivar "${c.nombre}"?\n\nDejará de verse en la lista (puedes verla con "Ver archivadas").`)) return;
+            try {
+                const { error } = await supabase.from('crono_colecciones').update({ archivada: nuevo }).eq('id', c.id).select('id').single();
+                if (error) throw error;
+                c.archivada = nuevo;
+                if (nuevo && !$('verArchivadas').checked) {
+                    st.seleccion = null; st.tareas = [];
+                    const sig = coleccionesVisibles()[0];
+                    if (sig) { await seleccionar(sig.id); } else renderTodo();
+                } else renderTodo();
+                toast(nuevo ? 'Colección archivada' : 'Colección reactivada', 'ok');
+            } catch (e) {
+                log.error('Error archivando', e);
+                toast('No se pudo actualizar: ' + mensajeError(e), 'error');
+            }
+        }
+
+        async function eliminarColeccion() {
+            const c = colActual();
+            const escrito = prompt(
+                `⚠️ Vas a ELIMINAR la colección "${c.nombre}" y sus ${st.tareas.length} tareas.\n` +
+                `Esta acción NO se puede deshacer. Si solo ya terminó, mejor usa "Archivar".\n\n` +
+                `Para confirmar, escribe el nombre de la colección:`);
+            if (escrito === null) return;
+            if (escrito.trim().toUpperCase() !== c.nombre.toUpperCase()) { toast('El nombre no coincide. No se eliminó nada.', 'error'); return; }
+            try {
+                const { data, error } = await supabase.from('crono_colecciones').delete().eq('id', c.id).select('id');
+                if (error) throw error;
+                if (!data.length) throw new Error('No se eliminó (¿sesión vencida?)');
+                st.colecciones = st.colecciones.filter(x => x.id !== c.id);
+                st.resumen = st.resumen.filter(r => r.coleccion_id !== c.id);
+                st.seleccion = null; st.tareas = [];
+                localStorage.removeItem(LLAVE_SEL);
+                prepararFiltroAnio();
+                const sig = coleccionesVisibles()[0];
+                if (sig) await seleccionar(sig.id); else renderTodo();
+                toast('Colección eliminada', 'ok');
+                log.info('Colección eliminada', c.id, c.nombre);
+            } catch (e) {
+                log.error('Error eliminando colección', e);
+                toast('No se pudo eliminar: ' + mensajeError(e), 'error');
+            }
+        }
+
+        function exportarExcel() {
+            const c = colActual();
+            if (!c) return;
+            if (typeof XLSX === 'undefined') { toast('No cargó la librería de Excel. Revisa tu conexión.', 'error'); return; }
+            const hoy = hoyISO();
+            const filas = [['#', 'Fase', 'Tarea', 'Responsable', 'Estado', 'Fecha límite', 'Fecha cumplida', 'Días de desfase', 'Alerta', 'Observaciones']];
+            let num = 0;
+            for (const g of agruparPorFase(st.tareas)) {
+                for (const t of g.tareas) {
+                    num++;
+                    const ev = evaluar(t, hoy);
+                    filas.push([num, t.fase, t.descripcion, t.responsable ?? '', t.estado, fmtFecha(t.fecha_limite), fmtFecha(t.fecha_cumplimiento),
+                        ev.desfase ?? '', ev.texto.replace(/^[^\p{L}\d]+/u, ''), t.observaciones ?? '']);
+                }
+            }
+            const hoja = XLSX.utils.aoa_to_sheet(filas);
+            hoja['!cols'] = [{ wch: 5 }, { wch: 26 }, { wch: 55 }, { wch: 18 }, { wch: 13 }, { wch: 13 }, { wch: 14 }, { wch: 14 }, { wch: 32 }, { wch: 50 }];
+            const libro = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(libro, hoja, 'Cronograma');
+            const nombreArchivo = `Cronograma_${c.nombre}_${c.anio}`.replace(/[^\p{L}\d_-]+/gu, '_');
+            XLSX.writeFile(libro, `${nombreArchivo}.xlsx`);
+            log.info('Exportado a Excel', c.nombre);
+        }
+
+        // =====================================================================
+        // MODALES
+        // =====================================================================
+        function abrirModal(id) { $(id).classList.remove('hidden'); }
+        function cerrarModal(id) { $(id).classList.add('hidden'); }
+
+        function abrirModalNueva() {
+            $('formNueva').reset();
+            $('nvAnio').value = $('filtroAnio').value !== 'todos' ? $('filtroAnio').value : '2028';
+            $('nvError').classList.add('hidden');
+            $('nvInfoPlantilla').textContent = st.plantilla.tareas
+                ? `${st.plantilla.tareas} tareas típicas en ${st.plantilla.fases} fases. Con fecha de lanzamiento, cada tarea trae su fecha límite.`
+                : 'No se encontró la plantilla.';
+            const bases = st.colecciones.filter(c => st.resumen.some(r => r.coleccion_id === c.id));
+            $('nvBase').replaceChildren(...bases.map(c => el('option', { value: String(c.id) }, `${c.nombre} · ${c.anio}`)));
+            $('origenCopia').classList.toggle('hidden', !bases.length);
+            abrirModal('modalNueva');
+            $('nvNombre').focus();
+        }
+
+        async function crearColeccion(ev) {
+            ev.preventDefault();
+            const errBox = $('nvError');
+            const mostrar = msg => { errBox.textContent = msg; errBox.classList.remove('hidden'); };
+            const nombre = $('nvNombre').value.trim();
+            const anio = Number($('nvAnio').value);
+            const lanzamiento = $('nvLanzamiento').value || null;
+            const origen = new FormData($('formNueva')).get('origen');
+            const base = origen === 'copia' ? Number($('nvBase').value) : null;
+
+            if (!nombre) return mostrar('Escribe el nombre de la colección.');
+            if (nombre.length > 80) return mostrar('El nombre admite máximo 80 caracteres.');
+            if (!Number.isInteger(anio) || anio < 2024 || anio > 2100) return mostrar('El año no es válido.');
+            if (lanzamiento && !esFechaISO(lanzamiento)) return mostrar('La fecha de lanzamiento no es válida.');
+            if (origen === 'copia' && !base) return mostrar('Elige la colección que quieres copiar.');
+            if (origen === 'plantilla' && !lanzamiento &&
+                !confirm('No pusiste fecha de lanzamiento: las tareas se crearán SIN fecha límite.\n\n¿Continuar de todas formas?')) return;
+
+            const btn = $('nvCrear');
+            btn.disabled = true; btn.textContent = '⏳ Creando…';
+            try {
+                const { data: idNueva, error } = await supabase.rpc('crono_crear_coleccion', {
+                    p_nombre: nombre, p_anio: anio, p_fecha_lanzamiento: lanzamiento, p_origen: origen, p_coleccion_base: base,
+                });
+                if (error) throw error;
+                log.info(`Colección creada: ${nombre} ${anio} (id ${idNueva}, origen ${origen})`);
+                await Promise.all([cargarColecciones(), cargarResumen()]);
+                localStorage.setItem(LLAVE_ANIO, String(anio));
+                prepararFiltroAnio();
+                $('verArchivadas').checked = false;
+                cerrarModal('modalNueva');
+                st.seleccion = null;
+                await seleccionar(idNueva);
+                toast(`Cronograma "${nombre.toUpperCase()}" creado`, 'ok');
+            } catch (e) {
+                log.error('Error creando colección', e);
+                mostrar(mensajeError(e));
+            } finally {
+                btn.disabled = false; btn.textContent = 'Crear cronograma';
+            }
+        }
+
+        function abrirModalTarea(fase = '') {
+            $('formTarea').reset();
+            $('ntError').classList.add('hidden');
+            $('ntEstado').replaceChildren(...ESTADOS.filter(e => e !== 'Completado').map(e => el('option', { value: e }, e)));
+            $('ntFase').value = fase || (agruparPorFase(st.tareas).at(-1)?.fase ?? '');
+            abrirModal('modalTarea');
+            (fase ? $('ntDesc') : $('ntFase')).focus();
+        }
+
+        async function crearTarea(ev) {
+            ev.preventDefault();
+            const errBox = $('ntError');
+            const mostrar = msg => { errBox.textContent = msg; errBox.classList.remove('hidden'); };
+            const fase = $('ntFase').value.trim();
+            const descripcion = $('ntDesc').value.trim();
+            const responsable = $('ntResp').value.trim() || null;
+            const fecha_limite = $('ntFecha').value || null;
+            const estado = $('ntEstado').value;
+
+            if (!fase) return mostrar('Indica la fase (puede ser una existente o una nueva).');
+            if (fase.length > LIMITES.fase) return mostrar(`La fase admite máximo ${LIMITES.fase} caracteres.`);
+            if (!descripcion) return mostrar('Escribe la descripción de la tarea.');
+            if (descripcion.length > LIMITES.descripcion) return mostrar(`La descripción admite máximo ${LIMITES.descripcion} caracteres.`);
+            if (responsable && responsable.length > LIMITES.responsable) return mostrar(`El responsable admite máximo ${LIMITES.responsable} caracteres.`);
+            if (fecha_limite && !esFechaISO(fecha_limite)) return mostrar('La fecha límite no es válida.');
+            if (!ESTADOS.includes(estado)) return mostrar('Estado no válido.');
+
+            // La tarea nueva va al final de su fase (o al final de todo si la fase es nueva)
+            const enFase = st.tareas.filter(t => t.fase === fase);
+            const orden = enFase.length
+                ? Math.max(...enFase.map(t => t.orden)) + 1
+                : (st.tareas.length ? Math.max(...st.tareas.map(t => t.orden)) + 10 : 10);
+
+            const btn = $('ntCrear');
+            btn.disabled = true; btn.textContent = '⏳ Agregando…';
+            try {
+                const { data, error } = await supabase.from('crono_tareas')
+                    .insert({ coleccion_id: st.seleccion, orden, fase, descripcion, responsable, fecha_limite, estado })
+                    .select().single();
+                if (error) throw error;
+                st.tareas.push(data);
+                actualizarResumen(data);
+                cerrarModal('modalTarea');
+                renderTodo();
+                toast('Tarea agregada', 'ok');
+                log.info('Tarea creada', data.id);
+                document.querySelector(`tr[data-id="${data.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } catch (e) {
+                log.error('Error creando tarea', e);
+                mostrar(mensajeError(e));
+            } finally {
+                btn.disabled = false; btn.textContent = 'Agregar tarea';
+            }
+        }
+
+        // =====================================================================
+        // EVENTOS
+        // =====================================================================
+        function conectarEventos() {
+            const cuerpo = $('cuerpo');
+            // "change" se dispara al salir del campo → un guardado por campo editado
+            cuerpo.addEventListener('change', e => { if (e.target.dataset.campo) guardarCampo(e.target); });
+            cuerpo.addEventListener('input', e => {
+                if (e.target.tagName === 'TEXTAREA') autoAltura(e.target);
+                if (e.target.dataset.campo === 'estado') e.target.className = `sel-estado ${claseEstado(e.target.value)}`;
+            });
+            cuerpo.addEventListener('keydown', e => {
+                // En la descripción, Enter guarda (no hace salto de línea). En observaciones, Shift+Enter = nueva línea.
+                if (e.key === 'Enter' && e.target.classList.contains('in-desc')) { e.preventDefault(); e.target.blur(); }
+                if (e.key === 'Escape' && e.target.dataset.campo) {
+                    const t = st.tareas.find(x => x.id === Number(e.target.closest('tr').dataset.id));
+                    if (t) { e.target.value = t[e.target.dataset.campo] ?? ''; e.target.blur(); }
+                }
+            });
+            cuerpo.addEventListener('click', e => {
+                const btn = e.target.closest('button[data-accion]');
+                if (!btn) return;
+                const id = Number(btn.closest('tr').dataset.id);
+                if (btn.dataset.accion === 'subir') moverTarea(id, -1);
+                if (btn.dataset.accion === 'bajar') moverTarea(id, +1);
+                if (btn.dataset.accion === 'borrar') borrarTarea(id);
+            });
+
+            let espera;
+            $('buscar').addEventListener('input', e => {
+                clearTimeout(espera);
+                espera = setTimeout(() => { st.filtro.texto = e.target.value.trim(); renderTabla(); }, 200);
+            });
+            $('filtroEstado').addEventListener('change', e => { st.filtro.estado = e.target.value; renderKpis(); renderTabla(); });
+            $('filtroResponsable').addEventListener('change', e => { st.filtro.responsable = e.target.value; renderTabla(); });
+            $('filtroAlerta').addEventListener('change', e => { st.filtro.alerta = e.target.value; renderKpis(); renderTabla(); });
+            $('btnLimpiar').addEventListener('click', () => limpiarFiltros());
+
+            $('filtroAnio').addEventListener('change', async e => {
+                localStorage.setItem(LLAVE_ANIO, e.target.value);
+                await asegurarSeleccionVisible();
+            });
+            $('verArchivadas').addEventListener('change', () => asegurarSeleccionVisible());
+
+            $('btnNuevaColeccion').addEventListener('click', abrirModalNueva);
+            $('btnNuevaVacio').addEventListener('click', abrirModalNueva);
+            $('formNueva').addEventListener('submit', crearColeccion);
+            $('btnAgregarTarea').addEventListener('click', () => abrirModalTarea());
+            $('formTarea').addEventListener('submit', crearTarea);
+            $('colLanzamiento').addEventListener('change', e => cambiarLanzamiento(e.target));
+            $('btnArchivar').addEventListener('click', alternarArchivo);
+            $('btnEliminarCol').addEventListener('click', eliminarColeccion);
+            $('btnExportar').addEventListener('click', exportarExcel);
+
+            document.querySelectorAll('.modal').forEach(m => {
+                m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-cerrar]')) cerrarModal(m.id); });
+            });
+            document.addEventListener('keydown', e => {
+                if (e.key === 'Escape') document.querySelectorAll('.modal:not(.hidden)').forEach(m => cerrarModal(m.id));
+            });
+
+            window.addEventListener('beforeunload', e => { if (st.pendientes > 0) { e.preventDefault(); e.returnValue = ''; } });
+            window.addEventListener('unhandledrejection', e => {
+                log.error('Error no controlado:', e.reason);
+                toast('Ocurrió un error inesperado: ' + mensajeError(e.reason), 'error');
+            });
+        }
+
+        async function asegurarSeleccionVisible() {
+            const visibles = coleccionesVisibles();
+            if (visibles.some(c => c.id === st.seleccion)) { renderChips(); return; }
+            st.tareas = [];
+            if (visibles.length) await seleccionar(visibles[0].id);
+            else { st.seleccion = null; renderTodo(); }
+        }
+
+        // =====================================================================
+        // INICIO
+        // =====================================================================
+        async function iniciar() {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) { location.replace('index.html'); return; }
+
+            conectarEventos();
+            try {
+                await Promise.all([cargarColecciones(), cargarResumen(), cargarInfoPlantilla()]);
+            } catch (e) {
+                log.error('Error en la carga inicial', e);
+                $('cargando').textContent = '⚠️ No se pudieron cargar los cronogramas: ' + mensajeError(e);
+                return;
+            }
+            prepararFiltroAnio();
+
+            const guardada = Number(localStorage.getItem(LLAVE_SEL));
+            const visibles = coleccionesVisibles();
+            const inicial = visibles.find(c => c.id === guardada) || visibles[0];
+            if (inicial) await seleccionar(inicial.id);
+            else renderTodo();
+            log.info(`Listo: ${st.colecciones.length} colecciones, ${st.resumen.length} tareas en total`);
+        }
+
+        iniciar();
+    </script>
+</body>
+</html>
