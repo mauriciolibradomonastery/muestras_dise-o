@@ -1634,7 +1634,14 @@
                     if (x.dataset.campo) { const t = st.tareas.find(y => y.id === Number(tr.dataset.id)); if (t) x.value = t[x.dataset.campo] ?? ''; }
                     else if (x.dataset.campoFase) { const f = st.fases.find(y => y.id === Number(tr.dataset.fase)); if (f) { x.value = f.nombre; ajustarAnchoFase(x); } }
                     else if (x.dataset.campoMicro) { const m = st.micro.find(y => y.id === Number(tr.dataset.micro)); if (m) x.value = m[x.dataset.campoMicro] ?? ''; }
-                    else if (x.dataset.nuevaMicro || x.dataset.nuevaResp) x.value = '';
+                    else if (x.dataset.nuevaMicro || x.dataset.nuevaResp) {
+                        // Escape cancela: se cierra la fila para agregar (y el check list de esa subtarea)
+                        const tid = Number(tr.dataset.nuevaDe);
+                        st.abiertas.tareas.delete(tid);
+                        renderTabla();
+                        document.querySelector(`tr[data-id="${tid}"] [data-accion="micro-toggle"]`)?.focus();
+                        return;
+                    }
                     x.blur();
                 }
             });
