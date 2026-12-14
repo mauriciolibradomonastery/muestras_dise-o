@@ -19,7 +19,6 @@
             --blanco-vidrio: rgba(255, 255, 255, 0.88);
             --verde: #059669;
             --rojo: #dc2626;
-            --naranja: #d97706;
         }
         * { box-sizing: border-box; }
         body {
@@ -30,6 +29,7 @@
             color: var(--texto); min-height: 100vh;
         }
         .hidden { display: none !important; }
+        select, input, textarea { font-family: inherit; }
 
         /* ---------- ENCABEZADO ---------- */
         .header-top { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 20px; border-bottom: 1px solid rgba(0,0,0,.1); padding-bottom: 15px; flex-wrap: wrap; }
@@ -46,7 +46,7 @@
 
         /* ---------- BOTONES ---------- */
         button { font-family: inherit; padding: 9px 16px; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; transition: all .2s ease; }
-        button:disabled { opacity: .55; cursor: not-allowed; }
+        button:disabled { opacity: .45; cursor: not-allowed; }
         .btn-primario { background: var(--azul); color: #fff; box-shadow: 0 4px 12px rgba(9,31,92,.25); }
         .btn-primario:hover:not(:disabled) { background: #0d2c80; transform: translateY(-1px); }
         .btn-sec { background: #fff; color: #374151; border: 1px solid var(--borde); }
@@ -63,7 +63,6 @@
         .barra-colecciones { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 18px; flex-wrap: wrap; }
         .barra-izq, .barra-der { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
         .lbl { font-size: 12px; font-weight: 700; color: var(--gris); text-transform: uppercase; letter-spacing: .5px; }
-        select, input, textarea { font-family: inherit; }
         .select-base { padding: 8px 12px; border: 1px solid var(--borde); border-radius: 8px; background: #fff; font-size: 13px; color: var(--texto); }
         .lista-colecciones { display: flex; gap: 8px; flex-wrap: wrap; }
         .chip { background: rgba(255,255,255,.6); border: 1px solid var(--borde); padding: 8px 14px; border-radius: 22px; font-size: 13px; font-weight: 600; color: #4b5563; display: inline-flex; align-items: center; gap: 8px; }
@@ -76,17 +75,18 @@
         .chk { font-size: 13px; color: #4b5563; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
         .sin-colecciones { font-size: 13px; color: var(--gris); }
 
-        /* ---------- TARJETAS ---------- */
+        /* ---------- CABECERA DE LA COLECCIÓN ---------- */
         .card { background: var(--blanco-vidrio); backdrop-filter: blur(12px); border: 1px solid rgba(0,0,0,.08); border-radius: 12px; padding: 18px 20px; box-shadow: 0 10px 25px rgba(0,0,0,.05); }
-        .cabecera-coleccion { display: grid; grid-template-columns: 1.3fr 1fr auto; gap: 20px; align-items: center; margin-bottom: 16px; }
+        .cabecera-coleccion { display: grid; grid-template-columns: 1.5fr 1fr auto; gap: 20px; align-items: center; margin-bottom: 16px; }
         .cab-nombre { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
         .cab-nombre h3 { margin: 0; font-size: 22px; letter-spacing: 1px; color: #111827; }
         .badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 10px; background: #e0e7ff; color: #3730a3; }
         .badge.gris { background: #f3f4f6; color: var(--gris); }
-        .cab-meta { display: flex; align-items: center; gap: 15px; margin-top: 8px; font-size: 13px; color: #374151; flex-wrap: wrap; }
+        .cab-meta { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; color: #374151; flex-wrap: wrap; }
         .cab-meta input[type="date"] { padding: 5px 8px; border: 1px solid var(--borde); border-radius: 6px; font-size: 13px; }
-        .cuenta { font-weight: 700; font-size: 12px; padding: 3px 10px; border-radius: 10px; background: #eef2ff; color: #3730a3; }
+        .cuenta { font-weight: 700; font-size: 12px; padding: 4px 10px; border-radius: 10px; background: #eef2ff; color: #3730a3; white-space: nowrap; }
         .cuenta.pasado { background: #f3f4f6; color: var(--gris); }
+        .cuenta.lead { background: #ecfeff; color: #0e7490; }
         .progreso-txt { display: flex; justify-content: space-between; font-size: 12px; color: var(--gris); font-weight: 600; margin-bottom: 6px; }
         .progreso-txt strong { color: #111827; font-size: 16px; }
         .progreso { height: 10px; background: var(--borde-suave); border-radius: 6px; overflow: hidden; }
@@ -110,40 +110,75 @@
 
         /* ---------- FILTROS ---------- */
         .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
-        .buscador { padding: 9px 14px; border: 1px solid var(--borde); border-radius: 8px; width: 300px; font-size: 13px; background: #fff; outline: none; }
+        .buscador { padding: 9px 14px; border: 1px solid var(--borde); border-radius: 8px; width: 280px; font-size: 13px; background: #fff; outline: none; }
         .buscador:focus, .select-base:focus { border-color: var(--azul); box-shadow: 0 0 0 3px rgba(9,31,92,.12); }
         .spacer { flex: 1; }
         .contador { font-size: 12px; color: var(--gris); font-weight: 600; }
 
         /* ---------- TABLA ---------- */
-        .tabla-wrap { background: #fff; border-radius: 10px; border: 1px solid var(--borde); box-shadow: 0 10px 25px rgba(0,0,0,.06); overflow: auto; max-height: 64vh; }
-        table.tabla { width: 100%; border-collapse: collapse; min-width: 1340px; }
+        .tabla-wrap { background: #fff; border-radius: 10px; border: 1px solid var(--borde); box-shadow: 0 10px 25px rgba(0,0,0,.06); overflow: auto; max-height: 66vh; }
+        table.tabla { width: 100%; border-collapse: collapse; min-width: 1480px; }
         .tabla thead th { position: sticky; top: 0; z-index: 5; background: var(--azul); color: #fff; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; padding: 11px 8px; text-align: left; white-space: nowrap; }
         .tabla td { border-bottom: 1px solid var(--borde-suave); padding: 6px 8px; font-size: 13px; vertical-align: top; }
+
+        /* Nivel 1: tarea principal */
+        .fila-fase td { background: #eef2f7; border-top: 2px solid #cbd5e1; padding: 8px 10px; cursor: pointer; }
+        .fila-fase:hover td { background: #e6ebf3; }
+        .fase-cab { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .btn-toggle { background: none; padding: 2px 6px; font-size: 14px; color: var(--azul); width: 28px; justify-content: center; }
+        .fase-num { background: var(--azul); color: #fff; font-weight: 700; font-size: 12px; min-width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+        .in-fase { font-weight: 700; font-size: 14px; color: var(--azul); text-transform: uppercase; letter-spacing: .6px; width: auto; cursor: text; }
+        .fase-cuenta { font-size: 12px; color: var(--gris); font-weight: 600; }
+        .mini-prog { width: 110px; height: 6px; background: #d1d5db; border-radius: 4px; overflow: hidden; }
+        .mini-barra { height: 100%; background: #10b981; }
+        .fase-rango { font-size: 12px; color: #0e7490; font-weight: 600; }
+        .fase-atr { font-size: 12px; font-weight: 700; color: var(--rojo); }
+        .fase-acciones { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
+
+        /* Nivel 2: subtarea */
         .fila-tarea:hover td { background: #f9fafb; }
         .fila-tarea.alerta-atrasada td { background: #fef2f2; }
         .fila-tarea.alerta-atrasada:hover td { background: #fee2e2; }
         .fila-tarea.alerta-na td { color: #9ca3af; }
         .fila-tarea.alerta-na .in { color: #9ca3af; text-decoration: line-through; }
 
-        .c-num { width: 44px; text-align: center; font-weight: 700; color: var(--gris); padding-top: 12px !important; }
-        .c-desc { min-width: 230px; }
-        .c-resp { min-width: 125px; }
-        .c-estado { min-width: 140px; }
-        .c-fecha { min-width: 130px; }
-        .c-desfase { width: 75px; text-align: center; font-weight: 700; padding-top: 12px !important; }
+        /* Nivel 3: micro tarea */
+        .fila-micro td { background: #fbfcfe; border-bottom: 1px dashed var(--borde-suave); padding-top: 3px; padding-bottom: 3px; }
+        .micro-cont { display: flex; align-items: center; gap: 10px; padding-left: 26px; border-left: 3px solid #c7d2fe; margin-left: 6px; }
+        .micro-num { color: #6366f1 !important; font-size: 12px; padding-top: 9px !important; }
+        .chk-micro { width: 17px; height: 17px; accent-color: var(--verde); cursor: pointer; flex: none; }
+        .in-micro { max-width: 720px; }
+        .fila-micro.hecha .in-micro { text-decoration: line-through; color: #9ca3af; }
+        .micro-fecha { font-size: 11px; color: var(--verde); font-weight: 600; white-space: nowrap; }
+        .fila-micro.nueva td { border-bottom: 1px solid var(--borde-suave); }
+        .fila-micro.nueva .mas { color: #6366f1; font-weight: 700; width: 17px; text-align: center; }
+        .in-micro-nueva { border: 1px dashed #c7d2fe !important; background: #fff !important; max-width: 720px; }
+
+        .c-num { width: 52px; text-align: center; font-weight: 700; color: var(--gris); padding-top: 12px !important; }
+        .c-desc { min-width: 250px; }
+        .c-resp { min-width: 120px; }
+        .c-estado { min-width: 130px; }
+        .c-fecha { min-width: 128px; }
+        .c-dias { width: 55px; text-align: center; font-weight: 700; color: #0e7490; padding-top: 12px !important; }
+        .c-desfase { width: 70px; text-align: center; font-weight: 700; padding-top: 12px !important; }
         .c-alerta { width: 190px; padding-top: 10px !important; }
-        .c-obs { min-width: 190px; }
+        .c-obs { min-width: 180px; }
         .c-acc { width: 105px; white-space: nowrap; padding-top: 8px !important; }
 
         .in { width: 100%; border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 5px 7px; font-size: 13px; color: var(--texto); transition: border-color .15s, background .15s; }
         .in:hover:not(:disabled) { border-color: var(--borde-suave); background: #fff; }
-        .in:focus { outline: none; border-color: var(--azul); background: #fff; box-shadow: 0 0 0 3px rgba(9,31,92,.1); }
+        .in:focus { outline: none; border-color: var(--azul); background: #fff; box-shadow: 0 0 0 3px rgba(9,31,92,.1); text-transform: none; }
         .in:disabled { color: #9ca3af; cursor: not-allowed; }
         textarea.in { resize: none; overflow: hidden; line-height: 1.35; min-height: 30px; }
         .in-desc { font-weight: 600; }
         .in.guardando { border-color: #93c5fd; background: #eff6ff; }
         .in.error { border-color: #fca5a5; background: #fef2f2; }
+
+        .micro-chip { background: #eef2ff; color: #4338ca; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 10px; margin: 3px 0 0 7px; }
+        .micro-chip:hover { background: #e0e7ff; }
+        .micro-chip.vacio { background: none; color: #9ca3af; font-weight: 600; }
+        .micro-chip.vacio:hover { color: #4338ca; background: #f5f7ff; }
+        .micro-chip.completo { background: #d1fae5; color: #047857; }
 
         .sel-estado { font-weight: 700; font-size: 12px; border-radius: 14px; padding: 5px 8px; border: 1px solid transparent; cursor: pointer; width: 100%; }
         .est-pendiente  { background: #f3f4f6; color: #374151; }
@@ -157,25 +192,18 @@
         .desfase-cero { color: #9ca3af; }
 
         .alerta { display: inline-block; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 8px; white-space: nowrap; }
-        .alerta.atrasada  { background: #fee2e2; color: #b91c1c; }
-        .alerta.bloqueada { background: #fde68a; color: #7c2d12; }
-        .alerta.por_vencer{ background: #ffedd5; color: #c2410c; }
-        .alerta.en_tiempo { background: #ecfdf5; color: #047857; }
-        .alerta.cumplida  { background: #d1fae5; color: #047857; }
-        .alerta.tarde     { background: #fef3c7; color: #92400e; }
-        .alerta.sin_fecha { background: #f3f4f6; color: var(--gris); }
-        .alerta.na        { color: #9ca3af; }
+        .alerta.atrasada    { background: #fee2e2; color: #b91c1c; }
+        .alerta.bloqueada   { background: #fde68a; color: #7c2d12; }
+        .alerta.sin_iniciar { background: #fef9c3; color: #854d0e; }
+        .alerta.por_vencer  { background: #ffedd5; color: #c2410c; }
+        .alerta.en_tiempo   { background: #ecfdf5; color: #047857; }
+        .alerta.cumplida    { background: #d1fae5; color: #047857; }
+        .alerta.tarde       { background: #fef3c7; color: #92400e; }
+        .alerta.sin_fecha   { background: #f3f4f6; color: var(--gris); }
+        .alerta.na          { color: #9ca3af; }
 
-        .fila-fase td { background: #eef2f7 !important; border-top: 2px solid #cbd5e1; padding: 9px 12px; }
-        .fase-cab { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-        .fase-nombre { font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .8px; color: var(--azul); }
-        .fase-cuenta { font-size: 12px; color: var(--gris); font-weight: 600; }
-        .mini-prog { width: 120px; height: 6px; background: #d1d5db; border-radius: 4px; overflow: hidden; }
-        .mini-barra { height: 100%; background: #10b981; }
-        .fase-atr { font-size: 12px; font-weight: 700; color: var(--rojo); }
-        .fase-cab .btn-link { margin-left: auto; font-size: 12px; }
         .sin-resultados { text-align: center; color: var(--gris); padding: 40px !important; font-size: 14px; }
-
+        .fase-vacia td { color: var(--gris); font-size: 13px; padding: 12px 20px 12px 60px; }
         .leyenda { font-size: 12px; color: var(--gris); margin-top: 10px; line-height: 1.6; }
 
         /* ---------- ESTADO VACÍO / CARGA ---------- */
@@ -215,7 +243,7 @@
         .toast.error { background: #991b1b; }
         .toast.fuera { opacity: 0; transform: translateX(20px); }
 
-        @media (max-width: 1100px) {
+        @media (max-width: 1200px) {
             .cabecera-coleccion { grid-template-columns: 1fr; }
             .cab-acciones { justify-content: flex-start; }
             .kpis { grid-template-columns: repeat(3, 1fr); }
@@ -259,7 +287,7 @@
         <div id="estadoVacio" class="card vacio hidden">
             <div class="icono-grande">🗓️</div>
             <h3>Aún no hay cronogramas</h3>
-            <p>Crea el primero: en un minuto tendrás todas las tareas de la colección con sus fechas límite.</p>
+            <p>Crea el primero: en un minuto tendrás todas las tareas de la colección con sus fechas.</p>
             <button id="btnNuevaVacio" class="btn-primario" type="button">+ Crear mi primer cronograma</button>
         </div>
 
@@ -274,6 +302,7 @@
                     <div class="cab-meta">
                         <label>📦 Fecha ingreso de producto: <input type="date" id="colLanzamiento" aria-label="Fecha ingreso de producto"></label>
                         <span id="colCuenta" class="cuenta"></span>
+                        <span id="colLead" class="cuenta lead"></span>
                     </div>
                 </div>
                 <div>
@@ -292,20 +321,24 @@
             <section id="kpis" class="kpis"></section>
 
             <section class="toolbar">
-                <input type="search" id="buscar" class="buscador" placeholder="🔍 Buscar tarea, responsable u observación…" aria-label="Buscar">
+                <input type="search" id="buscar" class="buscador" placeholder="🔍 Buscar tarea, micro tarea, responsable…" aria-label="Buscar">
                 <select id="filtroEstado" class="select-base" aria-label="Filtrar por estado"></select>
                 <select id="filtroResponsable" class="select-base" aria-label="Filtrar por responsable"></select>
                 <select id="filtroAlerta" class="select-base" aria-label="Filtrar por alerta">
                     <option value="">Todas las alertas</option>
                     <option value="abiertas">Solo tareas abiertas</option>
                     <option value="atrasada">🔴 Atrasadas</option>
+                    <option value="sin_iniciar">🟡 Debieron iniciar</option>
                     <option value="por_vencer">🟠 Por vencer</option>
                     <option value="bloqueada">⛔ Bloqueadas</option>
                 </select>
                 <button id="btnLimpiar" class="btn-link" type="button">Limpiar filtros</button>
                 <span class="spacer"></span>
+                <button id="btnExpandir" class="btn-link" type="button">⊞ Desplegar todo</button>
+                <button id="btnContraer" class="btn-link" type="button">⊟ Contraer todo</button>
                 <span id="contador" class="contador"></span>
-                <button id="btnAgregarTarea" class="btn-primario" type="button">+ Agregar tarea</button>
+                <button id="btnAgregarFase" class="btn-sec" type="button">+ Tarea principal</button>
+                <button id="btnAgregarTarea" class="btn-primario" type="button">+ Subtarea</button>
             </section>
 
             <div class="tabla-wrap">
@@ -316,7 +349,9 @@
                             <th>Tarea</th>
                             <th>Responsable</th>
                             <th>Estado</th>
-                            <th>Fecha límite</th>
+                            <th>Fecha inicial</th>
+                            <th>Fecha final</th>
+                            <th title="Duración en días calendario">Días</th>
                             <th>Fecha cumplida</th>
                             <th>Desfase</th>
                             <th>Alerta</th>
@@ -328,9 +363,10 @@
                 </table>
             </div>
             <p class="leyenda">
-                💡 Los cambios se guardan solos al salir de cada campo. ·
-                <strong>Desfase</strong> = días de retraso frente a la fecha límite (en rojo); en verde, días de anticipación. ·
-                Al marcar una tarea como <strong>Completado</strong> se registra la fecha de hoy (puedes corregirla).
+                💡 Los cambios se guardan solos al salir de cada campo. Haz clic en el nombre de una tarea principal para cambiarlo. ·
+                <strong>Días</strong> = duración de la subtarea de la fecha inicial a la final, contando ambos días. ·
+                <strong>Lead time</strong> = desde la primera fecha inicial hasta la última fecha final de la colección. ·
+                <strong>Desfase</strong> = días calendario de retraso frente a la fecha final (en rojo); en verde, días de anticipación.
             </p>
         </div>
     </main>
@@ -348,26 +384,26 @@
                         <input id="nvAnio" type="number" min="2024" max="2100" value="2028" required>
                     </label>
                 </div>
-                <label class="campo">Fecha ingreso de producto <span class="ayuda">— las fechas límite se calculan hacia atrás desde aquí</span>
+                <label class="campo">Fecha ingreso de producto <span class="ayuda">— las fechas se calculan a partir de aquí</span>
                     <input id="nvLanzamiento" type="date">
                 </label>
                 <fieldset class="origenes">
                     <legend>¿Cómo quieres construir el cronograma?</legend>
                     <label class="origen">
                         <input type="radio" name="origen" value="plantilla" checked>
-                        <div><strong>📋 Plantilla estándar</strong><span id="nvInfoPlantilla">Tareas típicas de una colección, organizadas por fases.</span></div>
+                        <div><strong>📋 Plantilla estándar</strong><span id="nvInfoPlantilla">Tareas típicas de una colección.</span></div>
                     </label>
                     <label class="origen" id="origenCopia">
                         <input type="radio" name="origen" value="copia">
                         <div>
                             <strong>📑 Copiar de otra colección</strong>
-                            <span>Mismas tareas y responsables. Las fechas se mueven según la nueva fecha de ingreso de producto.</span>
+                            <span>Mismas tareas principales, subtareas, micro tareas y responsables. Las fechas se mueven según la nueva fecha de ingreso.</span>
                             <select id="nvBase" class="select-base" aria-label="Colección base"></select>
                         </div>
                     </label>
                     <label class="origen">
                         <input type="radio" name="origen" value="vacia">
-                        <div><strong>📄 En blanco</strong><span>Agregas las tareas una por una.</span></div>
+                        <div><strong>📄 En blanco</strong><span>Creas las tareas principales y subtareas una por una.</span></div>
                     </label>
                 </fieldset>
                 <div id="nvError" class="error-form hidden" role="alert"></div>
@@ -379,39 +415,60 @@
         </div>
     </div>
 
-    <!-- ========== MODAL: NUEVA TAREA ========== -->
+    <!-- ========== MODAL: NUEVA TAREA PRINCIPAL ========== -->
+    <div id="modalFase" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tituloFase">
+        <div class="modal-caja">
+            <h3 id="tituloFase">➕ Nueva tarea principal</h3>
+            <form id="formFase" novalidate>
+                <label class="campo">Nombre
+                    <input id="nfNombre" maxlength="60" placeholder="Ej: Mercadeo" autocomplete="off" required>
+                </label>
+                <div id="nfError" class="error-form hidden" role="alert"></div>
+                <div class="modal-acciones">
+                    <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
+                    <button type="submit" class="btn-primario" id="nfCrear">Crear tarea principal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========== MODAL: NUEVA SUBTAREA ========== -->
     <div id="modalTarea" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tituloTarea">
         <div class="modal-caja">
-            <h3 id="tituloTarea">➕ Nueva tarea</h3>
+            <h3 id="tituloTarea">➕ Nueva subtarea</h3>
             <form id="formTarea" novalidate>
-                <label class="campo">Fase
-                    <input id="ntFase" list="dlFases" maxlength="60" placeholder="Ej: 2. Diseño" autocomplete="off" required>
+                <label class="campo">Tarea principal
+                    <select id="ntFase" required></select>
                 </label>
-                <label class="campo">Descripción de la tarea
-                    <textarea id="ntDesc" rows="2" maxlength="300" placeholder="Ej: Definir el concepto de la colección" required></textarea>
+                <label class="campo">Descripción de la subtarea
+                    <textarea id="ntDesc" rows="2" maxlength="300" placeholder="Ej: Plan de mercadeo y campaña de la colección" required></textarea>
                 </label>
                 <div class="campo-fila">
                     <label class="campo">Responsable
                         <input id="ntResp" list="dlResponsables" maxlength="80" placeholder="Ej: Felipe" autocomplete="off">
                     </label>
-                    <label class="campo">Fecha límite
+                    <label class="campo">Estado
+                        <select id="ntEstado"></select>
+                    </label>
+                </div>
+                <div class="campo-fila">
+                    <label class="campo">Fecha inicial
+                        <input id="ntInicio" type="date">
+                    </label>
+                    <label class="campo">Fecha final
                         <input id="ntFecha" type="date">
                     </label>
                 </div>
-                <label class="campo">Estado
-                    <select id="ntEstado"></select>
-                </label>
                 <div id="ntError" class="error-form hidden" role="alert"></div>
                 <div class="modal-acciones">
                     <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
-                    <button type="submit" class="btn-primario" id="ntCrear">Agregar tarea</button>
+                    <button type="submit" class="btn-primario" id="ntCrear">Agregar subtarea</button>
                 </div>
             </form>
         </div>
     </div>
 
     <datalist id="dlResponsables"></datalist>
-    <datalist id="dlFases"></datalist>
     <div id="toasts" class="toasts"></div>
 
     <script type="module">
@@ -431,7 +488,7 @@
         const ZONA = 'America/Bogota';
         const LLAVE_SEL = 'crono_coleccion_sel';
         const LLAVE_ANIO = 'crono_anio_sel';
-        const LIMITES = { descripcion: 300, responsable: 80, observaciones: 2000, fase: 60 };
+        const LIMITES = { descripcion: 300, responsable: 80, observaciones: 2000, fase: 60, micro: 300 };
 
         // ---------- Logging con prefijo (filtrable en la consola con "[cronograma]") ----------
         const log = {
@@ -441,13 +498,18 @@
         };
 
         // ---------- Estado de la página ----------
+        // Jerarquía: colección → fases (tareas principales) → tareas (subtareas) → micro tareas
         const st = {
-            colecciones: [],      // crono_colecciones
-            resumen: [],          // tareas de TODAS las colecciones (solo columnas livianas) para los chips
-            tareas: [],           // tareas completas de la colección seleccionada
+            colecciones: [],
+            resumen: [],          // subtareas de TODAS las colecciones (columnas livianas) para los chips
+            fases: [],            // de la colección seleccionada
+            tareas: [],
+            micro: [],
             plantilla: { tareas: 0, fases: 0 },
             seleccion: null,
-            pendientes: 0,        // guardados en curso
+            pendientes: 0,
+            // Lo desplegado NO se guarda: al volver a entrar todo aparece agrupado por tarea principal
+            abiertas: { fases: new Set(), tareas: new Set() },
             filtro: { texto: '', estado: '', responsable: '', alerta: '' },
         };
 
@@ -482,18 +544,22 @@
         const aUTC = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); };
         /** Días calendario de `desde` a `hasta` (positivo si `hasta` es posterior). */
         const diasEntre = (desde, hasta) => Math.round((aUTC(hasta) - aUTC(desde)) / 86400000);
+        /** Duración contando ambos extremos: del 1 al 15 = 15 días. */
+        const duracion = (ini, fin) => (ini && fin) ? diasEntre(ini, fin) + 1 : null;
         const fmtFecha = iso => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };
+        const fmtCorta = ts => new Date(ts).toLocaleDateString('es-CO', { timeZone: ZONA, day: '2-digit', month: '2-digit' });
         const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
         const claseEstado = e => 'est-' + String(e).toLowerCase().replace(/\s+/g, '-');
         const esFechaISO = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(aUTC(v));
+        const porOrden = (a, b) => (a.orden - b.orden) || (a.id - b.id);
 
         /** Traduce errores de Supabase/red a mensajes que entiende el equipo. */
-        function mensajeError(e) {
+        function mensajeError(e, duplicado = 'Ya existe un registro con ese nombre.') {
             const msg = (e && (e.message || e.error_description)) || String(e);
-            if (e?.code === '23505') return 'Ya existe una colección con ese nombre en ese año.';
+            if (e?.code === '23505') return duplicado;
             if (e?.code === '42501') return 'No tienes permiso para esta acción. ¿Tu sesión sigue activa?';
             if (e?.code === 'PGRST116') return 'El registro no existe o tu sesión venció. Recarga la página.';
-            if (e?.code === '23514') return 'Algún dato no cumple las reglas (texto muy largo o vacío).';
+            if (e?.code === '23514') return 'Algún dato no cumple las reglas (texto muy largo o vacío, o fecha inicial posterior a la final).';
             if (/failed to fetch|network/i.test(msg)) return 'Sin conexión con el servidor. Revisa tu internet e intenta de nuevo.';
             return msg;
         }
@@ -513,27 +579,68 @@
             s.textContent = '✓ Cambios guardados'; s.classList.add('ok');
         }
 
+        /** Envuelve una operación de guardado: indicador, logging y mensaje de error uniformes. */
+        async function conGuardado(descripcion, fn, duplicado) {
+            indicadorGuardado(+1);
+            try {
+                const r = await fn();
+                indicadorGuardado(-1);
+                return r;
+            } catch (e) {
+                log.error(`Error: ${descripcion}`, e);
+                indicadorGuardado(-1, true);
+                toast(`No se pudo ${descripcion}: ${mensajeError(e, duplicado)}`, 'error');
+                throw e;
+            }
+        }
+
+        // =====================================================================
+        // CONSULTAS SOBRE EL ESTADO LOCAL
+        // =====================================================================
+        const colActual = () => st.colecciones.find(c => c.id === st.seleccion) || null;
+        const fasesOrdenadas = () => [...st.fases].sort(porOrden);
+        const tareasDeFase = fid => st.tareas.filter(t => t.fase_id === fid).sort(porOrden);
+        const microDeTarea = tid => st.micro.filter(m => m.tarea_id === tid).sort(porOrden);
+
+        /** Rango de fechas (inicio más temprano → fin más tardío) de un grupo de subtareas. */
+        function rango(tareas) {
+            let ini = null, fin = null;
+            for (const t of tareas) {
+                if (t.estado === 'No aplica') continue;
+                const a = t.fecha_inicio || t.fecha_limite;
+                const b = t.fecha_limite || t.fecha_inicio;
+                if (a && (!ini || a < ini)) ini = a;
+                if (b && (!fin || b > fin)) fin = b;
+            }
+            return ini && fin ? { ini, fin, dias: duracion(ini, fin) } : null;
+        }
+
         // =====================================================================
         // REGLAS DE NEGOCIO: desfase y alertas (se calculan, NO se guardan)
         // =====================================================================
         /**
          * @returns {{tipo: string, desfase: number|null, texto: string}}
-         *   tipo: atrasada | bloqueada | por_vencer | en_tiempo | cumplida | tarde | sin_fecha | na
+         *   tipo: atrasada | bloqueada | sin_iniciar | por_vencer | en_tiempo | cumplida | tarde | sin_fecha | na
          */
         function evaluar(t, hoy) {
             if (t.estado === 'No aplica') return { tipo: 'na', desfase: null, texto: '—' };
-            if (!t.fecha_limite) return { tipo: 'sin_fecha', desfase: null, texto: '⚪ Sin fecha límite' };
 
             if (t.estado === 'Completado') {
+                if (!t.fecha_limite) return { tipo: 'cumplida', desfase: null, texto: '✅ Completada' };
                 const d = t.fecha_cumplimiento ? diasEntre(t.fecha_limite, t.fecha_cumplimiento) : 0;
                 if (d > 0) return { tipo: 'tarde', desfase: d, texto: `⚠️ Cumplida con ${plural(d, 'día', 'días')} de retraso` };
                 return { tipo: 'cumplida', desfase: d, texto: d < 0 ? `✅ Cumplida ${plural(-d, 'día', 'días')} antes` : '✅ Cumplida a tiempo' };
             }
+            if (!t.fecha_limite) return { tipo: 'sin_fecha', desfase: null, texto: '⚪ Sin fecha final' };
 
-            const d = diasEntre(t.fecha_limite, hoy);   // > 0 → ya pasó la fecha límite
+            const d = diasEntre(t.fecha_limite, hoy);    // > 0 → ya pasó la fecha final
             const bloq = t.estado === 'Bloqueado';
             if (d > 0) return { tipo: 'atrasada', desfase: d, texto: `🔴 Atrasada ${plural(d, 'día', 'días')}${bloq ? ' · bloqueada' : ''}` };
             if (bloq) return { tipo: 'bloqueada', desfase: 0, texto: d === 0 ? '⛔ Bloqueada · vence hoy' : `⛔ Bloqueada · vence en ${plural(-d, 'día', 'días')}` };
+            if (t.estado === 'Pendiente' && t.fecha_inicio) {
+                const di = diasEntre(t.fecha_inicio, hoy);
+                if (di > 0) return { tipo: 'sin_iniciar', desfase: 0, texto: `🟡 Debió iniciar hace ${plural(di, 'día', 'días')}` };
+            }
             if (-d <= DIAS_AVISO) return { tipo: 'por_vencer', desfase: 0, texto: d === 0 ? '🟠 Vence hoy' : `🟠 Vence en ${plural(-d, 'día', 'días')}` };
             return { tipo: 'en_tiempo', desfase: 0, texto: `🟢 En tiempo · faltan ${-d} días` };
         }
@@ -554,24 +661,13 @@
             return k;
         }
 
-        /** Agrupa por fase respetando el orden: la fase aparece donde está su primera tarea. */
-        function agruparPorFase(tareas) {
-            const ordenadas = [...tareas].sort((a, b) => (a.orden - b.orden) || (a.id - b.id));
-            const grupos = new Map();
-            for (const t of ordenadas) {
-                if (!grupos.has(t.fase)) grupos.set(t.fase, { fase: t.fase, tareas: [] });
-                grupos.get(t.fase).tareas.push(t);
-            }
-            return [...grupos.values()];
-        }
-
-        /** Limpia y valida un valor antes de mandarlo a la base de datos. Devuelve {valor} o {error}. */
-        function prepararValor(campo, crudo) {
+        /** Limpia y valida un campo de subtarea antes de mandarlo a la base de datos. */
+        function prepararValor(campo, crudo, t) {
             let v = typeof crudo === 'string' ? crudo.trim() : crudo;
             if (v === '') v = null;
             switch (campo) {
                 case 'descripcion':
-                    if (!v) return { error: 'La descripción de la tarea no puede quedar vacía.' };
+                    if (!v) return { error: 'La descripción no puede quedar vacía.' };
                     if (v.length > LIMITES.descripcion) return { error: `La descripción admite máximo ${LIMITES.descripcion} caracteres.` };
                     return { valor: v };
                 case 'responsable':
@@ -581,7 +677,14 @@
                 case 'estado':
                     if (!ESTADOS.includes(v)) return { error: 'Estado no válido.' };
                     return { valor: v };
+                case 'fecha_inicio':
+                    if (v && !esFechaISO(v)) return { error: 'Fecha no válida.' };
+                    if (v && t.fecha_limite && v > t.fecha_limite) return { error: 'La fecha inicial no puede ser posterior a la fecha final.' };
+                    return { valor: v };
                 case 'fecha_limite':
+                    if (v && !esFechaISO(v)) return { error: 'Fecha no válida.' };
+                    if (v && t.fecha_inicio && v < t.fecha_inicio) return { error: 'La fecha final no puede ser anterior a la fecha inicial.' };
+                    return { valor: v };
                 case 'fecha_cumplimiento':
                     if (v && !esFechaISO(v)) return { error: 'Fecha no válida.' };
                     return { valor: v };
@@ -616,15 +719,23 @@
             st.plantilla = { tareas: data.length, fases: new Set(data.map(r => r.fase)).size };
         }
 
-        async function cargarTareas(idColeccion) {
-            const { data, error } = await supabase.from('crono_tareas')
-                .select('*').eq('coleccion_id', idColeccion)
-                .order('orden', { ascending: true }).order('id', { ascending: true });
-            if (error) throw error;
-            st.tareas = data;
+        /** Trae las 3 capas de la colección: fases, subtareas y micro tareas. */
+        async function cargarDetalle(idColeccion) {
+            const [f, t] = await Promise.all([
+                supabase.from('crono_fases').select('*').eq('coleccion_id', idColeccion),
+                supabase.from('crono_tareas').select('*').eq('coleccion_id', idColeccion),
+            ]);
+            if (f.error) throw f.error;
+            if (t.error) throw t.error;
+            let micro = [];
+            if (t.data.length) {
+                const m = await supabase.from('crono_microtareas').select('*').in('tarea_id', t.data.map(x => x.id));
+                if (m.error) throw m.error;
+                micro = m.data;
+            }
+            st.fases = f.data; st.tareas = t.data; st.micro = micro;
         }
 
-        /** Sincroniza el resumen (chips) con una tarea recién guardada. */
         function actualizarResumen(t, borrar = false) {
             const i = st.resumen.findIndex(r => r.id === t.id);
             if (borrar) { if (i >= 0) st.resumen.splice(i, 1); return; }
@@ -635,8 +746,6 @@
         // =====================================================================
         // PINTAR LA PÁGINA
         // =====================================================================
-        const colActual = () => st.colecciones.find(c => c.id === st.seleccion) || null;
-
         function coleccionesVisibles() {
             const anio = $('filtroAnio').value;
             const archivadas = $('verArchivadas').checked;
@@ -667,12 +776,12 @@
                     type: 'button', role: 'tab',
                     class: `chip${c.id === st.seleccion ? ' activa' : ''}${c.archivada ? ' archivada' : ''}`,
                     'aria-selected': String(c.id === st.seleccion),
-                    title: `${c.nombre} ${c.anio} · ${k.completadas}/${k.aplica} tareas completadas`,
+                    title: `${c.nombre} ${c.anio} · ${k.completadas}/${k.aplica} subtareas completadas`,
                     onclick: () => seleccionar(c.id),
                 },
-                    `${c.nombre}`,
+                    c.nombre,
                     el('span', { class: 'chip-pct' }, `${k.pct}%`),
-                    k.atrasadas ? el('span', { class: 'chip-alerta', title: `${k.atrasadas} tareas atrasadas` }, `${k.atrasadas}`) : null,
+                    k.atrasadas ? el('span', { class: 'chip-alerta', title: `${k.atrasadas} subtareas atrasadas` }, `${k.atrasadas}`) : null,
                 );
             }));
         }
@@ -692,10 +801,17 @@
             if (!c.fecha_lanzamiento) cuenta.textContent = 'Sin fecha de ingreso de producto';
             else {
                 const d = diasEntre(hoy, c.fecha_lanzamiento);
-                if (d > 0) cuenta.textContent = `Faltan ${plural(d, 'día', 'días')}`;
+                if (d > 0) cuenta.textContent = `⏳ Faltan ${plural(d, 'día', 'días')} para el ingreso`;
                 else if (d === 0) cuenta.textContent = '¡El producto ingresa hoy!';
                 else { cuenta.textContent = `Ingresó hace ${plural(-d, 'día', 'días')}`; cuenta.classList.add('pasado'); }
             }
+
+            const r = rango(st.tareas);
+            $('colLead').textContent = r
+                ? `⏱ Lead time total: ${plural(r.dias, 'día', 'días')} (${fmtFecha(r.ini)} → ${fmtFecha(r.fin)})`
+                : '⏱ Lead time: sin fechas todavía';
+            $('colLead').title = 'Desde la primera fecha inicial hasta la última fecha final de las subtareas';
+
             $('colPct').textContent = `${k.pct}%`;
             $('colBarra').style.width = `${k.pct}%`;
             $('colProgreso').setAttribute('aria-valuenow', String(k.pct));
@@ -716,7 +832,7 @@
             }, el('div', { class: 'kpi-valor' }, String(valor)), el('div', { class: 'kpi-etq' }, etiqueta));
 
             $('kpis').replaceChildren(
-                tarjeta('total', k.aplica, 'Tareas', null),
+                tarjeta('total', k.aplica, 'Subtareas', null),
                 tarjeta('comp', k.completadas, 'Completadas', { campo: 'estado', valor: 'Completado' }),
                 tarjeta('proc', k.proceso, 'En proceso', { campo: 'estado', valor: 'En proceso' }),
                 tarjeta('bloq', k.bloqueadas, 'Bloqueadas', { campo: 'alerta', valor: 'bloqueada' }),
@@ -731,11 +847,8 @@
             $('filtroResponsable').replaceChildren(el('option', { value: '' }, 'Todos los responsables'), ...resp.map(r => el('option', { value: r }, r)));
             if (st.filtro.responsable && !resp.includes(st.filtro.responsable)) st.filtro.responsable = '';
             sincronizarControlesFiltro();
-
-            // Sugerencias al escribir (de todas las colecciones, para reutilizar nombres)
             const todosResp = [...new Set(st.resumen.map(r => r.responsable).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
             $('dlResponsables').replaceChildren(...todosResp.map(r => el('option', { value: r })));
-            $('dlFases').replaceChildren(...agruparPorFase(st.tareas).map(g => el('option', { value: g.fase })));
         }
 
         function sincronizarControlesFiltro() {
@@ -745,15 +858,18 @@
             $('filtroAlerta').value = st.filtro.alerta;
         }
 
-        function coincide(t, ev) {
+        const hayFiltro = () => Object.values(st.filtro).some(Boolean);
+
+        /** ¿La subtarea pasa los filtros? `textoYaCumple` = el texto coincide con su fase o sus micro tareas. */
+        function coincide(t, ev, textoYaCumple) {
             const f = st.filtro;
             if (f.estado && t.estado !== f.estado) return false;
             if (f.responsable && t.responsable !== f.responsable) return false;
             if (f.alerta === 'abiertas' && ['Completado', 'No aplica'].includes(t.estado)) return false;
             if (f.alerta === 'bloqueada' && t.estado !== 'Bloqueado') return false;
             if (f.alerta && !['abiertas', 'bloqueada'].includes(f.alerta) && ev.tipo !== f.alerta) return false;
-            if (f.texto) {
-                const pajar = [t.descripcion, t.responsable, t.observaciones, t.fase].join(' ').toLowerCase();
+            if (f.texto && !textoYaCumple) {
+                const pajar = [t.descripcion, t.responsable, t.observaciones].join(' ').toLowerCase();
                 if (!pajar.includes(f.texto.toLowerCase())) return false;
             }
             return true;
@@ -771,17 +887,54 @@
                 ...ESTADOS.map(e => el('option', { value: e, selected: e === valor }, e)));
         }
 
-        function crearFila(t, num, ev, esPrimera, esUltima) {
+        // ---------- Nivel 1: tarea principal ----------
+        function crearFilaFase(f, num, abierta, hoy, esPrimera, esUltima) {
+            const tareas = tareasDeFase(f.id);
+            const aplica = tareas.filter(t => t.estado !== 'No aplica');
+            const comp = aplica.filter(t => t.estado === 'Completado').length;
+            const atr = tareas.filter(t => evaluar(t, hoy).tipo === 'atrasada').length;
+            const pct = aplica.length ? Math.round((comp / aplica.length) * 100) : 0;
+            const r = rango(tareas);
+            return el('tr', { class: 'fila-fase', dataset: { fase: String(f.id) } }, el('td', { colSpan: 12 },
+                el('div', { class: 'fase-cab' },
+                    el('button', { type: 'button', class: 'btn-toggle', dataset: { accion: 'fase-toggle' }, 'aria-expanded': String(abierta), title: abierta ? 'Contraer' : 'Desplegar' }, abierta ? '▾' : '▸'),
+                    el('span', { class: 'fase-num' }, String(num)),
+                    el('input', { class: 'in in-fase', value: f.nombre, maxLength: LIMITES.fase, size: Math.max(8, f.nombre.length + 1), dataset: { campoFase: 'nombre' }, 'aria-label': 'Nombre de la tarea principal', title: 'Clic para cambiar el nombre' }),
+                    el('span', { class: 'fase-cuenta' }, `${comp}/${aplica.length} completadas`),
+                    el('div', { class: 'mini-prog', title: `${pct}%` }, el('div', { class: 'mini-barra', style: `width:${pct}%` })),
+                    r ? el('span', { class: 'fase-rango', title: 'Rango de fechas de sus subtareas' }, `📅 ${fmtFecha(r.ini)} → ${fmtFecha(r.fin)} · ${plural(r.dias, 'día', 'días')}`) : null,
+                    atr ? el('span', { class: 'fase-atr' }, `🔴 ${plural(atr, 'atrasada', 'atrasadas')}`) : null,
+                    el('span', { class: 'fase-acciones' },
+                        el('button', { type: 'button', class: 'btn-link', dataset: { accion: 'fase-agregar' } }, '+ Subtarea'),
+                        el('button', { type: 'button', class: 'btn-icono', title: 'Subir tarea principal', disabled: esPrimera, dataset: { accion: 'fase-subir' } }, '↑'),
+                        el('button', { type: 'button', class: 'btn-icono', title: 'Bajar tarea principal', disabled: esUltima, dataset: { accion: 'fase-bajar' } }, '↓'),
+                        el('button', { type: 'button', class: 'btn-icono borrar', title: 'Eliminar tarea principal', dataset: { accion: 'fase-borrar' } }, '🗑️')),
+                )));
+        }
+
+        // ---------- Nivel 2: subtarea ----------
+        function crearFila(t, num, ev, esPrimera, esUltima, micros, abierta) {
+            const hechas = micros.filter(m => m.hecha).length;
+            const chip = micros.length
+                ? el('button', { type: 'button', class: `micro-chip${hechas === micros.length ? ' completo' : ''}`, dataset: { accion: 'micro-toggle' }, 'aria-expanded': String(abierta), title: 'Ver micro tareas' },
+                    `${abierta ? '▾' : '▸'} ☑ ${hechas}/${micros.length} micro tareas`)
+                : el('button', { type: 'button', class: 'micro-chip vacio', dataset: { accion: 'micro-toggle' }, title: 'Agregar micro tareas (check list)' }, '＋ micro tareas');
+            const dias = duracion(t.fecha_inicio, t.fecha_limite);
+
             return el('tr', { class: `fila-tarea alerta-${ev.tipo}`, dataset: { id: String(t.id) } },
                 el('td', { class: 'c-num' }, String(num)),
-                el('td', { class: 'c-desc' }, el('textarea', { class: 'in in-desc', rows: 1, maxLength: LIMITES.descripcion, value: t.descripcion, dataset: { campo: 'descripcion' }, 'aria-label': 'Descripción de la tarea' })),
+                el('td', { class: 'c-desc' },
+                    el('textarea', { class: 'in in-desc', rows: 1, maxLength: LIMITES.descripcion, value: t.descripcion, dataset: { campo: 'descripcion' }, 'aria-label': 'Descripción de la subtarea' }),
+                    chip),
                 el('td', { class: 'c-resp' }, el('input', { class: 'in', list: 'dlResponsables', maxLength: LIMITES.responsable, value: t.responsable ?? '', placeholder: 'Asignar…', dataset: { campo: 'responsable' }, 'aria-label': 'Responsable' })),
                 el('td', { class: 'c-estado' }, selectEstado(t.estado)),
-                el('td', { class: 'c-fecha' }, el('input', { type: 'date', class: 'in', value: t.fecha_limite ?? '', dataset: { campo: 'fecha_limite' }, 'aria-label': 'Fecha límite' })),
+                el('td', { class: 'c-fecha' }, el('input', { type: 'date', class: 'in', value: t.fecha_inicio ?? '', dataset: { campo: 'fecha_inicio' }, 'aria-label': 'Fecha inicial' })),
+                el('td', { class: 'c-fecha' }, el('input', { type: 'date', class: 'in', value: t.fecha_limite ?? '', dataset: { campo: 'fecha_limite' }, 'aria-label': 'Fecha final' })),
+                el('td', { class: 'c-dias', title: 'Duración en días calendario' }, dias ?? '—'),
                 el('td', { class: 'c-fecha' }, el('input', {
                     type: 'date', class: 'in', value: t.fecha_cumplimiento ?? '', disabled: t.estado !== 'Completado',
-                    title: t.estado === 'Completado' ? 'Fecha real en que se cumplió' : 'Se llena al marcar la tarea como Completado',
-                    dataset: { campo: 'fecha_cumplimiento' }, 'aria-label': 'Fecha de cumplimiento',
+                    title: t.estado === 'Completado' ? 'Fecha real en que se cumplió' : 'Se llena al marcar la subtarea como Completado',
+                    dataset: { campo: 'fecha_cumplimiento' }, 'aria-label': 'Fecha cumplida',
                 })),
                 el('td', { class: 'c-desfase' }, celdaDesfase(ev)),
                 el('td', { class: 'c-alerta' }, el('span', { class: `alerta ${ev.tipo}` }, ev.texto)),
@@ -789,56 +942,86 @@
                 el('td', { class: 'c-acc' },
                     el('button', { type: 'button', class: 'btn-icono', title: 'Subir', disabled: esPrimera, dataset: { accion: 'subir' } }, '↑'), ' ',
                     el('button', { type: 'button', class: 'btn-icono', title: 'Bajar', disabled: esUltima, dataset: { accion: 'bajar' } }, '↓'), ' ',
-                    el('button', { type: 'button', class: 'btn-icono borrar', title: 'Eliminar tarea', dataset: { accion: 'borrar' } }, '🗑️')),
+                    el('button', { type: 'button', class: 'btn-icono borrar', title: 'Eliminar subtarea', dataset: { accion: 'borrar' } }, '🗑️')),
             );
         }
 
-        function crearFilaFase(g, hoy) {
-            const aplica = g.tareas.filter(t => t.estado !== 'No aplica');
-            const comp = aplica.filter(t => t.estado === 'Completado').length;
-            const atr = g.tareas.filter(t => evaluar(t, hoy).tipo === 'atrasada').length;
-            const pct = aplica.length ? Math.round((comp / aplica.length) * 100) : 0;
-            return el('tr', { class: 'fila-fase' }, el('td', { colSpan: 10 },
-                el('div', { class: 'fase-cab' },
-                    el('span', { class: 'fase-nombre' }, g.fase),
-                    el('span', { class: 'fase-cuenta' }, `${comp}/${aplica.length} completadas`),
-                    el('div', { class: 'mini-prog', title: `${pct}%` }, el('div', { class: 'mini-barra', style: `width:${pct}%` })),
-                    atr ? el('span', { class: 'fase-atr' }, `🔴 ${plural(atr, 'atrasada', 'atrasadas')}`) : null,
-                    el('button', { type: 'button', class: 'btn-link', onclick: () => abrirModalTarea(g.fase) }, '+ Tarea en esta fase'),
-                )));
+        // ---------- Nivel 3: micro tarea (check list) ----------
+        function crearFilaMicro(m, numTxt, esPrimera, esUltima) {
+            return el('tr', { class: `fila-micro${m.hecha ? ' hecha' : ''}`, dataset: { micro: String(m.id), tarea: String(m.tarea_id) } },
+                el('td', { class: 'c-num micro-num' }, numTxt),
+                el('td', { colSpan: 10 }, el('div', { class: 'micro-cont' },
+                    el('input', { type: 'checkbox', class: 'chk-micro', checked: m.hecha, 'aria-label': 'Marcar micro tarea como hecha' }),
+                    el('input', { class: 'in in-micro', value: m.descripcion, maxLength: LIMITES.micro, dataset: { campoMicro: 'descripcion' }, 'aria-label': 'Micro tarea' }),
+                    m.hecha && m.hecha_en ? el('span', { class: 'micro-fecha', title: 'Fecha en que se marcó' }, `✔ ${fmtCorta(m.hecha_en)}`) : null)),
+                el('td', { class: 'c-acc' },
+                    el('button', { type: 'button', class: 'btn-icono', title: 'Subir', disabled: esPrimera, dataset: { accion: 'micro-subir' } }, '↑'), ' ',
+                    el('button', { type: 'button', class: 'btn-icono', title: 'Bajar', disabled: esUltima, dataset: { accion: 'micro-bajar' } }, '↓'), ' ',
+                    el('button', { type: 'button', class: 'btn-icono borrar', title: 'Eliminar micro tarea', dataset: { accion: 'micro-borrar' } }, '✕')),
+            );
+        }
+
+        function crearFilaMicroNueva(tid, numTxt) {
+            return el('tr', { class: 'fila-micro nueva' },
+                el('td', { class: 'c-num micro-num' }, numTxt),
+                el('td', { colSpan: 11 }, el('div', { class: 'micro-cont' },
+                    el('span', { class: 'mas' }, '＋'),
+                    el('input', { class: 'in in-micro-nueva', maxLength: LIMITES.micro, placeholder: 'Escribe una micro tarea y presiona Enter…', dataset: { nuevaMicro: String(tid) }, 'aria-label': 'Nueva micro tarea' }))));
         }
 
         function renderTabla() {
             const hoy = hoyISO();
-            const cuerpo = $('cuerpo');
+            const filtrando = hayFiltro();
+            const txt = st.filtro.texto.toLowerCase();
+            const fases = fasesOrdenadas();
             const filas = [];
-            let num = 0, visibles = 0;
+            let numT = 0, visibles = 0;
 
-            for (const g of agruparPorFase(st.tareas)) {
-                const filasGrupo = [];
-                g.tareas.forEach((t, i) => {
-                    num++;                                   // la numeración no cambia al filtrar
+            fases.forEach((f, fi) => {
+                const tareas = tareasDeFase(f.id);
+                const faseTxt = !!txt && f.nombre.toLowerCase().includes(txt);
+                const items = tareas.map(t => {
+                    numT++;                                       // numeración global: no cambia al filtrar
                     const ev = evaluar(t, hoy);
-                    if (!coincide(t, ev)) return;
-                    filasGrupo.push(crearFila(t, num, ev, i === 0, i === g.tareas.length - 1));
+                    const micros = microDeTarea(t.id);
+                    const microTxt = !!txt && micros.some(m => m.descripcion.toLowerCase().includes(txt));
+                    return { t, num: numT, ev, micros, microTxt, ok: coincide(t, ev, faseTxt || microTxt) };
                 });
-                if (!filasGrupo.length) continue;
-                visibles += filasGrupo.length;
-                filas.push(crearFilaFase(g, hoy), ...filasGrupo);
-            }
+                const mostrar = filtrando ? items.filter(i => i.ok) : items;
+                if (filtrando && !mostrar.length) return;
 
-            if (!visibles) {
-                const msg = st.tareas.length
-                    ? 'Ninguna tarea coincide con los filtros.'
-                    : 'Este cronograma aún no tiene tareas. Usa «+ Agregar tarea» para empezar.';
-                filas.push(el('tr', {}, el('td', { colSpan: 10, class: 'sin-resultados' }, msg)));
+                const abierta = filtrando || st.abiertas.fases.has(f.id);
+                filas.push(crearFilaFase(f, fi + 1, abierta, hoy, fi === 0, fi === fases.length - 1));
+                visibles += mostrar.length;
+                if (!abierta) return;
+
+                if (!items.length) {
+                    filas.push(el('tr', { class: 'fase-vacia' }, el('td', { colSpan: 12 }, 'Esta tarea principal aún no tiene subtareas. Usa «+ Subtarea» en su fila.')));
+                    return;
+                }
+                for (const it of mostrar) {
+                    const idx = items.indexOf(it);
+                    const abiertaT = (filtrando && it.microTxt) || st.abiertas.tareas.has(it.t.id);
+                    filas.push(crearFila(it.t, it.num, it.ev, idx === 0, idx === items.length - 1, it.micros, abiertaT));
+                    if (abiertaT) {
+                        it.micros.forEach((m, j) => filas.push(crearFilaMicro(m, `${it.num}.${j + 1}`, j === 0, j === it.micros.length - 1)));
+                        filas.push(crearFilaMicroNueva(it.t.id, `${it.num}.${it.micros.length + 1}`));
+                    }
+                }
+            });
+
+            if (!filas.length) {
+                const msg = !st.fases.length
+                    ? 'Este cronograma aún no tiene tareas. Empieza con «+ Tarea principal».'
+                    : 'Ninguna tarea coincide con los filtros.';
+                filas.push(el('tr', {}, el('td', { colSpan: 12, class: 'sin-resultados' }, msg)));
             }
-            cuerpo.replaceChildren(...filas);
-            $('contador').textContent = `${visibles} de ${st.tareas.length} tareas`;
-            cuerpo.querySelectorAll('textarea.in').forEach(autoAltura);
+            $('cuerpo').replaceChildren(...filas);
+            $('contador').textContent = `${visibles} de ${st.tareas.length} subtareas`;
+            $('cuerpo').querySelectorAll('textarea.in').forEach(autoAltura);
         }
 
-        /** Actualiza una fila sin redibujar la tabla (así no se pierde el foco al pasar de un campo a otro). */
+        /** Actualiza una subtarea en pantalla sin redibujar la tabla (no se pierde el foco). */
         function refrescarFila(tr, t) {
             const ev = evaluar(t, hoyISO());
             tr.className = `fila-tarea alerta-${ev.tipo}`;
@@ -848,21 +1031,27 @@
             const fc = tr.querySelector('[data-campo="fecha_cumplimiento"]');
             fc.value = t.fecha_cumplimiento ?? '';
             fc.disabled = t.estado !== 'Completado';
-            fc.title = t.estado === 'Completado' ? 'Fecha real en que se cumplió' : 'Se llena al marcar la tarea como Completado';
+            fc.title = t.estado === 'Completado' ? 'Fecha real en que se cumplió' : 'Se llena al marcar la subtarea como Completado';
+            tr.querySelector('.c-dias').textContent = duracion(t.fecha_inicio, t.fecha_limite) ?? '—';
             tr.querySelector('.c-desfase').replaceChildren(celdaDesfase(ev));
             tr.querySelector('.c-alerta').replaceChildren(el('span', { class: `alerta ${ev.tipo}` }, ev.texto));
+            refrescarFilaFase(t.fase_id);
         }
 
-        function renderResumenes() {
-            renderChips();
-            renderCabecera();
-            renderKpis();
+        function refrescarFilaFase(fid) {
+            const tr = document.querySelector(`tr.fila-fase[data-fase="${fid}"]`);
+            if (!tr) return;
+            const fases = fasesOrdenadas();
+            const i = fases.findIndex(f => f.id === fid);
+            const abierta = hayFiltro() || st.abiertas.fases.has(fid);
+            tr.replaceWith(crearFilaFase(fases[i], i + 1, abierta, hoyISO(), i === 0, i === fases.length - 1));
         }
+
+        function renderResumenes() { renderChips(); renderCabecera(); renderKpis(); }
 
         function renderTodo() {
             $('cargando').classList.add('hidden');
-            const hay = st.colecciones.length > 0;
-            $('estadoVacio').classList.toggle('hidden', hay);
+            $('estadoVacio').classList.toggle('hidden', st.colecciones.length > 0);
             renderChips();
             if (!colActual()) { $('panelColeccion').classList.add('hidden'); return; }
             $('panelColeccion').classList.remove('hidden');
@@ -875,26 +1064,181 @@
         function autoAltura(ta) { ta.style.height = 'auto'; ta.style.height = `${ta.scrollHeight}px`; }
 
         // =====================================================================
-        // ACCIONES
+        // ACCIONES: COLECCIÓN
         // =====================================================================
         async function seleccionar(id) {
-            if (st.seleccion === id && st.tareas.length) return;
             st.seleccion = id;
             localStorage.setItem(LLAVE_SEL, String(id));
+            st.abiertas = { fases: new Set(), tareas: new Set() };     // siempre arranca agrupado
             limpiarFiltros(false);
             try {
-                $('cuerpo').replaceChildren(el('tr', {}, el('td', { colSpan: 10, class: 'sin-resultados' }, '⏳ Cargando tareas…')));
+                $('cuerpo').replaceChildren(el('tr', {}, el('td', { colSpan: 12, class: 'sin-resultados' }, '⏳ Cargando tareas…')));
                 renderChips();
-                await cargarTareas(id);
+                await cargarDetalle(id);
             } catch (e) {
-                log.error('Error cargando tareas de la colección', id, e);
+                log.error('Error cargando la colección', id, e);
                 toast('No se pudieron cargar las tareas: ' + mensajeError(e), 'error');
-                st.tareas = [];
+                st.fases = []; st.tareas = []; st.micro = [];
             }
             renderTodo();
         }
 
-        /** Guarda UN campo de UNA tarea. Solo se envía lo que cambió. */
+        async function recargarColeccionActual() {
+            if (!st.seleccion) return;
+            try { await cargarDetalle(st.seleccion); renderTodo(); }
+            catch (e) { log.error('Error recargando', e); }
+        }
+
+        function limpiarFiltros(repintar = true) {
+            st.filtro = { texto: '', estado: '', responsable: '', alerta: '' };
+            sincronizarControlesFiltro();
+            if (repintar) { renderKpis(); renderTabla(); }
+        }
+
+        async function cambiarLanzamiento(input) {
+            const c = colActual();
+            const nueva = input.value || null;
+            const vieja = c.fecha_lanzamiento;
+            if (nueva === vieja) return;
+
+            let mover = false;
+            const abiertas = st.tareas.filter(t => (t.fecha_limite || t.fecha_inicio) && !['Completado', 'No aplica'].includes(t.estado)).length;
+            if (vieja && nueva && abiertas) {
+                const d = diasEntre(vieja, nueva);
+                mover = confirm(
+                    `La fecha de ingreso de producto se mueve ${d > 0 ? '+' : ''}${plural(d, 'día', 'días')} (${fmtFecha(vieja)} → ${fmtFecha(nueva)}).\n\n` +
+                    `¿Quieres mover también las fechas inicial y final de las ${abiertas} subtareas abiertas en la misma cantidad?\n\n` +
+                    `Aceptar = mover fechas · Cancelar = cambiar solo la fecha de ingreso`);
+            }
+            try {
+                const movidas = await conGuardado('cambiar la fecha de ingreso', async () => {
+                    const { data, error } = await supabase.rpc('crono_cambiar_lanzamiento', { p_coleccion: c.id, p_fecha: nueva, p_mover_tareas: mover });
+                    if (error) throw error;
+                    return data;
+                });
+                c.fecha_lanzamiento = nueva;
+                await Promise.all([cargarDetalle(c.id), cargarResumen()]);
+                renderTodo();
+                toast(mover ? `Fecha de ingreso actualizada y ${plural(movidas, 'subtarea movida', 'subtareas movidas')}` : 'Fecha de ingreso actualizada', 'ok');
+                log.info(`Fecha ingreso de producto, colección ${c.id}: ${vieja} → ${nueva}, movidas: ${movidas}`);
+            } catch { input.value = vieja || ''; }
+        }
+
+        async function alternarArchivo() {
+            const c = colActual();
+            const nuevo = !c.archivada;
+            if (nuevo && !confirm(`¿Archivar "${c.nombre}"?\n\nDejará de verse en la lista (puedes verla con "Ver archivadas").`)) return;
+            try {
+                await conGuardado('actualizar la colección', async () => {
+                    const { error } = await supabase.from('crono_colecciones').update({ archivada: nuevo }).eq('id', c.id).select('id').single();
+                    if (error) throw error;
+                });
+                c.archivada = nuevo;
+                toast(nuevo ? 'Colección archivada' : 'Colección reactivada', 'ok');
+                await asegurarSeleccionVisible(true);
+            } catch { /* el mensaje ya se mostró */ }
+        }
+
+        async function eliminarColeccion() {
+            const c = colActual();
+            const escrito = prompt(
+                `⚠️ Vas a ELIMINAR la colección "${c.nombre}" con sus ${st.fases.length} tareas principales, ${st.tareas.length} subtareas y ${st.micro.length} micro tareas.\n` +
+                `Esta acción NO se puede deshacer.\n\nPara confirmar, escribe el nombre de la colección:`);
+            if (escrito === null) return;
+            if (escrito.trim().toUpperCase() !== c.nombre.toUpperCase()) { toast('El nombre no coincide. No se eliminó nada.', 'error'); return; }
+            try {
+                await conGuardado('eliminar la colección', async () => {
+                    const { data, error } = await supabase.from('crono_colecciones').delete().eq('id', c.id).select('id');
+                    if (error) throw error;
+                    if (!data.length) throw new Error('No se eliminó (¿sesión vencida?)');
+                });
+                st.colecciones = st.colecciones.filter(x => x.id !== c.id);
+                st.resumen = st.resumen.filter(r => r.coleccion_id !== c.id);
+                st.seleccion = null;
+                localStorage.removeItem(LLAVE_SEL);
+                prepararFiltroAnio();
+                toast('Colección eliminada', 'ok');
+                log.info('Colección eliminada', c.id, c.nombre);
+                await asegurarSeleccionVisible(true);
+            } catch { /* el mensaje ya se mostró */ }
+        }
+
+        // =====================================================================
+        // ACCIONES: TAREA PRINCIPAL (FASE)
+        // =====================================================================
+        async function guardarNombreFase(input) {
+            const fid = Number(input.closest('tr').dataset.fase);
+            const f = st.fases.find(x => x.id === fid);
+            if (!f) return;
+            const v = input.value.trim();
+            const revertir = msg => { toast(msg, 'error'); input.value = f.nombre; };
+            if (!v) return revertir('El nombre de la tarea principal no puede quedar vacío.');
+            if (v.length > LIMITES.fase) return revertir(`Máximo ${LIMITES.fase} caracteres.`);
+            if (v === f.nombre) return;
+            if (st.fases.some(x => x.id !== fid && x.nombre.toUpperCase() === v.toUpperCase())) return revertir('Ya existe otra tarea principal con ese nombre.');
+            try {
+                const data = await conGuardado('renombrar la tarea principal', async () => {
+                    const { data, error } = await supabase.from('crono_fases').update({ nombre: v }).eq('id', fid).select().single();
+                    if (error) throw error;
+                    return data;
+                }, 'Ya existe otra tarea principal con ese nombre.');
+                f.nombre = data.nombre;
+                log.info(`Tarea principal ${fid} renombrada a "${v}"`);
+            } catch { input.value = f.nombre; }
+        }
+
+        async function crearFase(ev) {
+            ev.preventDefault();
+            const errBox = $('nfError');
+            const mostrar = msg => { errBox.textContent = msg; errBox.classList.remove('hidden'); };
+            const nombre = $('nfNombre').value.trim();
+            if (!nombre) return mostrar('Escribe el nombre.');
+            if (nombre.length > LIMITES.fase) return mostrar(`Máximo ${LIMITES.fase} caracteres.`);
+            if (st.fases.some(f => f.nombre.toUpperCase() === nombre.toUpperCase())) return mostrar('Ya existe una tarea principal con ese nombre.');
+            const orden = st.fases.length ? Math.max(...st.fases.map(f => f.orden)) + 10 : 10;
+            const btn = $('nfCrear'); btn.disabled = true;
+            try {
+                const { data, error } = await supabase.from('crono_fases').insert({ coleccion_id: st.seleccion, orden, nombre }).select().single();
+                if (error) throw error;
+                st.fases.push(data);
+                st.abiertas.fases.add(data.id);
+                cerrarModal('modalFase');
+                renderTabla();
+                toast(`Tarea principal "${nombre}" creada. Ahora agrégale subtareas.`, 'ok');
+                log.info('Tarea principal creada', data.id);
+                document.querySelector(`tr.fila-fase[data-fase="${data.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } catch (e) {
+                log.error('Error creando tarea principal', e);
+                mostrar(mensajeError(e, 'Ya existe una tarea principal con ese nombre.'));
+            } finally { btn.disabled = false; }
+        }
+
+        async function borrarFase(fid) {
+            const f = st.fases.find(x => x.id === fid);
+            const tareas = tareasDeFase(fid);
+            const nMicro = st.micro.filter(m => tareas.some(t => t.id === m.tarea_id)).length;
+            if (!f || !confirm(`¿Eliminar la tarea principal "${f.nombre}"` +
+                (tareas.length ? ` con sus ${plural(tareas.length, 'subtarea', 'subtareas')} y ${plural(nMicro, 'micro tarea', 'micro tareas')}?` : '?') +
+                `\n\nEsta acción no se puede deshacer.`)) return;
+            try {
+                await conGuardado('eliminar la tarea principal', async () => {
+                    const { data, error } = await supabase.from('crono_fases').delete().eq('id', fid).select('id');
+                    if (error) throw error;
+                    if (!data.length) throw new Error('No se eliminó (¿sesión vencida?)');
+                });
+                const ids = new Set(tareas.map(t => t.id));
+                st.fases = st.fases.filter(x => x.id !== fid);
+                st.tareas = st.tareas.filter(t => !ids.has(t.id));
+                st.micro = st.micro.filter(m => !ids.has(m.tarea_id));
+                tareas.forEach(t => actualizarResumen(t, true));
+                renderTodo();
+                toast('Tarea principal eliminada', 'ok');
+            } catch { /* el mensaje ya se mostró */ }
+        }
+
+        // =====================================================================
+        // ACCIONES: SUBTAREA
+        // =====================================================================
         async function guardarCampo(control) {
             const tr = control.closest('tr');
             const id = Number(tr?.dataset.id);
@@ -902,7 +1246,7 @@
             const t = st.tareas.find(x => x.id === id);
             if (!t || !campo) return;
 
-            const { valor, error: errVal } = prepararValor(campo, control.value);
+            const { valor, error: errVal } = prepararValor(campo, control.value, t);
             if (errVal) {
                 toast(errVal, 'error');
                 control.value = t[campo] ?? '';
@@ -914,194 +1258,223 @@
             const anterior = t[campo];
             control.classList.add('guardando');
             control.classList.remove('error');
-            indicadorGuardado(+1);
             try {
-                const { data, error } = await supabase.from('crono_tareas')
-                    .update({ [campo]: valor }).eq('id', id).select().single();
-                if (error) throw error;
-                Object.assign(t, data);                  // trae lo que calculó el trigger (fecha_cumplimiento)
+                const data = await conGuardado('guardar el cambio', async () => {
+                    const { data, error } = await supabase.from('crono_tareas').update({ [campo]: valor }).eq('id', id).select().single();
+                    if (error) throw error;
+                    return data;
+                });
+                Object.assign(t, data);                  // trae lo que calculó el trigger (fecha cumplida)
                 actualizarResumen(t);
                 refrescarFila(tr, t);
                 renderResumenes();
                 if (campo === 'responsable') renderOpcionesFiltros();
-                indicadorGuardado(-1);
-                log.info(`Tarea ${id}: ${campo} → ${valor === null ? '(vacío)' : valor}`);
-            } catch (e) {
-                log.error(`Error guardando ${campo} de la tarea ${id}`, e);
+                log.info(`Subtarea ${id}: ${campo} → ${valor === null ? '(vacío)' : valor}`);
+            } catch {
                 control.value = anterior ?? '';
                 control.classList.add('error');
-                if (campo === 'estado') control.className = `sel-estado ${claseEstado(anterior)}`;
-                indicadorGuardado(-1, true);
-                toast('No se guardó el cambio: ' + mensajeError(e), 'error');
+                if (campo === 'estado') control.className = `sel-estado ${claseEstado(anterior)} error`;
             } finally {
                 control.classList.remove('guardando');
             }
         }
 
-        async function moverTarea(id, direccion) {
-            const grupo = agruparPorFase(st.tareas).find(g => g.tareas.some(t => t.id === id));
-            if (!grupo) return;
-            const i = grupo.tareas.findIndex(t => t.id === id);
+        /** Intercambia el orden de dos elementos vecinos (sirve para fases, subtareas y micro tareas). */
+        async function intercambiar(tabla, lista, id, direccion, etiqueta) {
+            const i = lista.findIndex(x => x.id === id);
             const j = i + direccion;
-            if (j < 0 || j >= grupo.tareas.length) return;
-            const a = grupo.tareas[i], b = grupo.tareas[j];
+            if (i < 0 || j < 0 || j >= lista.length) return;
+            const a = lista[i], b = lista[j];
             let nuevoA = b.orden, nuevoB = a.orden;
             if (nuevoA === nuevoB) nuevoA = b.orden + direccion;     // si tenían el mismo orden, se desempata
-
-            indicadorGuardado(+1);
             try {
-                const [ra, rb] = await Promise.all([
-                    supabase.from('crono_tareas').update({ orden: nuevoA }).eq('id', a.id).select('orden').single(),
-                    supabase.from('crono_tareas').update({ orden: nuevoB }).eq('id', b.id).select('orden').single(),
-                ]);
-                if (ra.error) throw ra.error;
-                if (rb.error) throw rb.error;
-                a.orden = ra.data.orden; b.orden = rb.data.orden;
-                indicadorGuardado(-1);
+                await conGuardado(`mover la ${etiqueta}`, async () => {
+                    const [ra, rb] = await Promise.all([
+                        supabase.from(tabla).update({ orden: nuevoA }).eq('id', a.id).select('orden').single(),
+                        supabase.from(tabla).update({ orden: nuevoB }).eq('id', b.id).select('orden').single(),
+                    ]);
+                    if (ra.error) throw ra.error;
+                    if (rb.error) throw rb.error;
+                    a.orden = ra.data.orden; b.orden = rb.data.orden;
+                });
                 renderTabla();
-            } catch (e) {
-                log.error('Error moviendo la tarea', id, e);
-                indicadorGuardado(-1, true);
-                toast('No se pudo mover la tarea: ' + mensajeError(e), 'error');
-                await recargarColeccionActual();
-            }
+            } catch { await recargarColeccionActual(); }
         }
 
         async function borrarTarea(id) {
             const t = st.tareas.find(x => x.id === id);
-            if (!t || !confirm(`¿Eliminar la tarea "${t.descripcion}"?\n\nEsta acción no se puede deshacer.`)) return;
-            indicadorGuardado(+1);
+            const nMicro = microDeTarea(id).length;
+            if (!t || !confirm(`¿Eliminar la subtarea "${t.descripcion}"${nMicro ? ` y sus ${plural(nMicro, 'micro tarea', 'micro tareas')}` : ''}?\n\nEsta acción no se puede deshacer.`)) return;
             try {
-                const { data, error } = await supabase.from('crono_tareas').delete().eq('id', id).select('id');
-                if (error) throw error;
-                if (!data.length) throw new Error('No se eliminó (¿sesión vencida?)');
+                await conGuardado('eliminar la subtarea', async () => {
+                    const { data, error } = await supabase.from('crono_tareas').delete().eq('id', id).select('id');
+                    if (error) throw error;
+                    if (!data.length) throw new Error('No se eliminó (¿sesión vencida?)');
+                });
                 st.tareas = st.tareas.filter(x => x.id !== id);
+                st.micro = st.micro.filter(m => m.tarea_id !== id);
                 actualizarResumen(t, true);
-                indicadorGuardado(-1);
+                renderResumenes(); renderTabla();
+                toast('Subtarea eliminada', 'ok');
+            } catch { /* el mensaje ya se mostró */ }
+        }
+
+        async function crearTarea(ev) {
+            ev.preventDefault();
+            const errBox = $('ntError');
+            const mostrar = msg => { errBox.textContent = msg; errBox.classList.remove('hidden'); };
+            const fase_id = Number($('ntFase').value);
+            const descripcion = $('ntDesc').value.trim();
+            const responsable = $('ntResp').value.trim() || null;
+            const fecha_inicio = $('ntInicio').value || null;
+            const fecha_limite = $('ntFecha').value || null;
+            const estado = $('ntEstado').value;
+
+            if (!st.fases.some(f => f.id === fase_id)) return mostrar('Elige la tarea principal.');
+            if (!descripcion) return mostrar('Escribe la descripción de la subtarea.');
+            if (descripcion.length > LIMITES.descripcion) return mostrar(`La descripción admite máximo ${LIMITES.descripcion} caracteres.`);
+            if (responsable && responsable.length > LIMITES.responsable) return mostrar(`El responsable admite máximo ${LIMITES.responsable} caracteres.`);
+            if ((fecha_inicio && !esFechaISO(fecha_inicio)) || (fecha_limite && !esFechaISO(fecha_limite))) return mostrar('Alguna fecha no es válida.');
+            if (fecha_inicio && fecha_limite && fecha_inicio > fecha_limite) return mostrar('La fecha inicial no puede ser posterior a la fecha final.');
+            if (!ESTADOS.includes(estado)) return mostrar('Estado no válido.');
+
+            const enFase = tareasDeFase(fase_id);
+            const orden = enFase.length ? Math.max(...enFase.map(t => t.orden)) + 1 : 10;
+            const btn = $('ntCrear'); btn.disabled = true;
+            try {
+                const { data, error } = await supabase.from('crono_tareas')
+                    .insert({ coleccion_id: st.seleccion, fase_id, orden, descripcion, responsable, fecha_inicio, fecha_limite, estado })
+                    .select().single();
+                if (error) throw error;
+                st.tareas.push(data);
+                actualizarResumen(data);
+                st.abiertas.fases.add(fase_id);
+                cerrarModal('modalTarea');
                 renderTodo();
-                toast('Tarea eliminada', 'ok');
-                log.info('Tarea eliminada', id);
+                toast('Subtarea agregada', 'ok');
+                log.info('Subtarea creada', data.id);
+                document.querySelector(`tr[data-id="${data.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             } catch (e) {
-                log.error('Error eliminando la tarea', id, e);
-                indicadorGuardado(-1, true);
-                toast('No se pudo eliminar: ' + mensajeError(e), 'error');
-            }
+                log.error('Error creando subtarea', e);
+                mostrar(mensajeError(e));
+            } finally { btn.disabled = false; }
         }
 
-        async function recargarColeccionActual() {
-            if (!st.seleccion) return;
-            try { await cargarTareas(st.seleccion); renderTodo(); }
-            catch (e) { log.error('Error recargando', e); }
+        // =====================================================================
+        // ACCIONES: MICRO TAREAS
+        // =====================================================================
+        function enfocarNuevaMicro(tid) {
+            const inp = document.querySelector(`input[data-nueva-micro="${tid}"]`);
+            if (inp) { inp.focus(); inp.scrollIntoView({ block: 'nearest' }); }
         }
 
-        function limpiarFiltros(repintar = true) {
-            st.filtro = { texto: '', estado: '', responsable: '', alerta: '' };
-            sincronizarControlesFiltro();
-            if (repintar) { renderKpis(); renderTabla(); }
-        }
-
-        // ---------- Fecha ingreso de producto (en BD: fecha_lanzamiento) ----------
-        async function cambiarLanzamiento(input) {
-            const c = colActual();
-            const nueva = input.value || null;
-            const vieja = c.fecha_lanzamiento;
-            if (nueva === vieja) return;
-
-            let mover = false;
-            const abiertas = st.tareas.filter(t => t.fecha_limite && !['Completado', 'No aplica'].includes(t.estado)).length;
-            if (vieja && nueva && abiertas) {
-                const d = diasEntre(vieja, nueva);
-                mover = confirm(
-                    `La fecha de ingreso de producto se mueve ${d > 0 ? '+' : ''}${plural(d, 'día', 'días')} (${fmtFecha(vieja)} → ${fmtFecha(nueva)}).\n\n` +
-                    `¿Quieres mover también las fechas límite de las ${abiertas} tareas abiertas en la misma cantidad?\n\n` +
-                    `Aceptar = mover fechas · Cancelar = cambiar solo la fecha de ingreso`);
-            }
-            indicadorGuardado(+1);
+        async function crearMicro(input) {
+            const tid = Number(input.dataset.nuevaMicro);
+            const descripcion = input.value.trim();
+            if (!descripcion) return;
+            if (descripcion.length > LIMITES.micro) { toast(`Máximo ${LIMITES.micro} caracteres.`, 'error'); return; }
+            const existentes = microDeTarea(tid);
+            const orden = existentes.length ? Math.max(...existentes.map(m => m.orden)) + 1 : 1;
+            input.disabled = true;
             try {
-                const { data, error } = await supabase.rpc('crono_cambiar_lanzamiento', { p_coleccion: c.id, p_fecha: nueva, p_mover_tareas: mover });
-                if (error) throw error;
-                c.fecha_lanzamiento = nueva;
-                await Promise.all([cargarTareas(c.id), cargarResumen()]);
-                indicadorGuardado(-1);
-                renderTodo();
-                toast(mover ? `Fecha de ingreso actualizada y ${plural(data, 'tarea movida', 'tareas movidas')}` : 'Fecha de ingreso actualizada', 'ok');
-                log.info(`Fecha ingreso de producto, colección ${c.id}: ${vieja} → ${nueva}, tareas movidas: ${data}`);
-            } catch (e) {
-                log.error('Error cambiando fecha de ingreso de producto', e);
-                input.value = vieja || '';
-                indicadorGuardado(-1, true);
-                toast('No se pudo cambiar la fecha de ingreso: ' + mensajeError(e), 'error');
-            }
+                const data = await conGuardado('agregar la micro tarea', async () => {
+                    const { data, error } = await supabase.from('crono_microtareas').insert({ tarea_id: tid, orden, descripcion }).select().single();
+                    if (error) throw error;
+                    return data;
+                });
+                st.micro.push(data);
+                renderTabla();
+                enfocarNuevaMicro(tid);                 // listo para escribir la siguiente
+            } catch { input.disabled = false; }
         }
 
-        async function alternarArchivo() {
-            const c = colActual();
-            const nuevo = !c.archivada;
-            if (nuevo && !confirm(`¿Archivar "${c.nombre}"?\n\nDejará de verse en la lista (puedes verla con "Ver archivadas").`)) return;
+        async function guardarTextoMicro(input) {
+            const mid = Number(input.closest('tr').dataset.micro);
+            const m = st.micro.find(x => x.id === mid);
+            if (!m) return;
+            const v = input.value.trim();
+            if (!v) { toast('La micro tarea no puede quedar vacía. Usa ✕ para eliminarla.', 'error'); input.value = m.descripcion; return; }
+            if (v.length > LIMITES.micro) { toast(`Máximo ${LIMITES.micro} caracteres.`, 'error'); input.value = m.descripcion; return; }
+            if (v === m.descripcion) return;
             try {
-                const { error } = await supabase.from('crono_colecciones').update({ archivada: nuevo }).eq('id', c.id).select('id').single();
-                if (error) throw error;
-                c.archivada = nuevo;
-                if (nuevo && !$('verArchivadas').checked) {
-                    st.seleccion = null; st.tareas = [];
-                    const sig = coleccionesVisibles()[0];
-                    if (sig) { await seleccionar(sig.id); } else renderTodo();
-                } else renderTodo();
-                toast(nuevo ? 'Colección archivada' : 'Colección reactivada', 'ok');
-            } catch (e) {
-                log.error('Error archivando', e);
-                toast('No se pudo actualizar: ' + mensajeError(e), 'error');
-            }
+                const data = await conGuardado('guardar la micro tarea', async () => {
+                    const { data, error } = await supabase.from('crono_microtareas').update({ descripcion: v }).eq('id', mid).select().single();
+                    if (error) throw error;
+                    return data;
+                });
+                Object.assign(m, data);
+            } catch { input.value = m.descripcion; }
         }
 
-        async function eliminarColeccion() {
-            const c = colActual();
-            const escrito = prompt(
-                `⚠️ Vas a ELIMINAR la colección "${c.nombre}" y sus ${st.tareas.length} tareas.\n` +
-                `Esta acción NO se puede deshacer. Si solo ya terminó, mejor usa "Archivar".\n\n` +
-                `Para confirmar, escribe el nombre de la colección:`);
-            if (escrito === null) return;
-            if (escrito.trim().toUpperCase() !== c.nombre.toUpperCase()) { toast('El nombre no coincide. No se eliminó nada.', 'error'); return; }
+        async function marcarMicro(chk) {
+            const mid = Number(chk.closest('tr').dataset.micro);
+            const m = st.micro.find(x => x.id === mid);
+            if (!m) return;
+            const hecha = chk.checked;
             try {
-                const { data, error } = await supabase.from('crono_colecciones').delete().eq('id', c.id).select('id');
-                if (error) throw error;
-                if (!data.length) throw new Error('No se eliminó (¿sesión vencida?)');
-                st.colecciones = st.colecciones.filter(x => x.id !== c.id);
-                st.resumen = st.resumen.filter(r => r.coleccion_id !== c.id);
-                st.seleccion = null; st.tareas = [];
-                localStorage.removeItem(LLAVE_SEL);
-                prepararFiltroAnio();
-                const sig = coleccionesVisibles()[0];
-                if (sig) await seleccionar(sig.id); else renderTodo();
-                toast('Colección eliminada', 'ok');
-                log.info('Colección eliminada', c.id, c.nombre);
-            } catch (e) {
-                log.error('Error eliminando colección', e);
-                toast('No se pudo eliminar: ' + mensajeError(e), 'error');
-            }
+                const data = await conGuardado('marcar la micro tarea', async () => {
+                    const { data, error } = await supabase.from('crono_microtareas').update({ hecha }).eq('id', mid).select().single();
+                    if (error) throw error;
+                    return data;
+                });
+                Object.assign(m, data);
+                renderTabla();
+                const hermanas = microDeTarea(m.tarea_id);
+                const t = st.tareas.find(x => x.id === m.tarea_id);
+                if (hecha && hermanas.every(x => x.hecha) && t && t.estado !== 'Completado') {
+                    toast(`☑ Todas las micro tareas de "${t.descripcion}" están hechas. Si aplica, márcala como Completado.`, 'ok');
+                }
+            } catch { chk.checked = !hecha; }
         }
 
+        async function borrarMicro(mid) {
+            const m = st.micro.find(x => x.id === mid);
+            if (!m || !confirm(`¿Eliminar la micro tarea "${m.descripcion}"?`)) return;
+            try {
+                await conGuardado('eliminar la micro tarea', async () => {
+                    const { data, error } = await supabase.from('crono_microtareas').delete().eq('id', mid).select('id');
+                    if (error) throw error;
+                    if (!data.length) throw new Error('No se eliminó (¿sesión vencida?)');
+                });
+                st.micro = st.micro.filter(x => x.id !== mid);
+                renderTabla();
+            } catch { /* el mensaje ya se mostró */ }
+        }
+
+        // =====================================================================
+        // EXPORTAR
+        // =====================================================================
         function exportarExcel() {
             const c = colActual();
             if (!c) return;
             if (typeof XLSX === 'undefined') { toast('No cargó la librería de Excel. Revisa tu conexión.', 'error'); return; }
             const hoy = hoyISO();
-            const filas = [['#', 'Fase', 'Tarea', 'Responsable', 'Estado', 'Fecha límite', 'Fecha cumplida', 'Días de desfase', 'Alerta', 'Observaciones']];
-            let num = 0;
-            for (const g of agruparPorFase(st.tareas)) {
-                for (const t of g.tareas) {
-                    num++;
+            const limpiar = s => s.replace(/^[^\p{L}\d]+/u, '');
+            const filas = [['#', 'Nivel', 'Descripción', 'Responsable', 'Estado', 'Fecha inicial', 'Fecha final', 'Días', 'Fecha cumplida', 'Días de desfase', 'Alerta', 'Observaciones']];
+            let numT = 0;
+            fasesOrdenadas().forEach((f, fi) => {
+                const tareas = tareasDeFase(f.id);
+                const r = rango(tareas);
+                filas.push([String(fi + 1), 'Tarea principal', f.nombre.toUpperCase(), '', '', fmtFecha(r?.ini), fmtFecha(r?.fin), r?.dias ?? '', '', '', '', '']);
+                for (const t of tareas) {
+                    numT++;
                     const ev = evaluar(t, hoy);
-                    filas.push([num, t.fase, t.descripcion, t.responsable ?? '', t.estado, fmtFecha(t.fecha_limite), fmtFecha(t.fecha_cumplimiento),
-                        ev.desfase ?? '', ev.texto.replace(/^[^\p{L}\d]+/u, ''), t.observaciones ?? '']);
+                    filas.push([String(numT), 'Subtarea', t.descripcion, t.responsable ?? '', t.estado, fmtFecha(t.fecha_inicio), fmtFecha(t.fecha_limite),
+                        duracion(t.fecha_inicio, t.fecha_limite) ?? '', fmtFecha(t.fecha_cumplimiento), ev.desfase ?? '', limpiar(ev.texto), t.observaciones ?? '']);
+                    microDeTarea(t.id).forEach((m, j) => {
+                        filas.push([`${numT}.${j + 1}`, 'Micro tarea', `${m.hecha ? '☑' : '☐'} ${m.descripcion}`, '', m.hecha ? 'Hecha' : 'Pendiente', '', '', '', m.hecha_en ? fmtCorta(m.hecha_en) : '', '', '', '']);
+                    });
                 }
-            }
+            });
+            const r = rango(st.tareas);
+            filas.push([], ['', 'Lead time total', r ? `${r.dias} días (${fmtFecha(r.ini)} → ${fmtFecha(r.fin)})` : 'Sin fechas']);
+            filas.push(['', 'Fecha ingreso de producto', fmtFecha(c.fecha_lanzamiento)]);
+
             const hoja = XLSX.utils.aoa_to_sheet(filas);
-            hoja['!cols'] = [{ wch: 5 }, { wch: 26 }, { wch: 55 }, { wch: 18 }, { wch: 13 }, { wch: 13 }, { wch: 14 }, { wch: 14 }, { wch: 32 }, { wch: 50 }];
+            hoja['!cols'] = [{ wch: 7 }, { wch: 16 }, { wch: 60 }, { wch: 18 }, { wch: 13 }, { wch: 13 }, { wch: 13 }, { wch: 7 }, { wch: 14 }, { wch: 14 }, { wch: 32 }, { wch: 50 }];
             const libro = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(libro, hoja, 'Cronograma');
-            const nombreArchivo = `Cronograma_${c.nombre}_${c.anio}`.replace(/[^\p{L}\d_-]+/gu, '_');
-            XLSX.writeFile(libro, `${nombreArchivo}.xlsx`);
+            XLSX.writeFile(libro, `${`Cronograma_${c.nombre}_${c.anio}`.replace(/[^\p{L}\d_-]+/gu, '_')}.xlsx`);
             log.info('Exportado a Excel', c.nombre);
         }
 
@@ -1116,7 +1489,7 @@
             $('nvAnio').value = $('filtroAnio').value !== 'todos' ? $('filtroAnio').value : '2028';
             $('nvError').classList.add('hidden');
             $('nvInfoPlantilla').textContent = st.plantilla.tareas
-                ? `${st.plantilla.tareas} tareas típicas en ${st.plantilla.fases} fases. Con fecha de ingreso de producto, cada tarea trae su fecha límite.`
+                ? `${st.plantilla.tareas} subtareas en ${st.plantilla.fases} tareas principales. Con fecha de ingreso de producto, cada una trae su fecha final.`
                 : 'No se encontró la plantilla.';
             const bases = st.colecciones.filter(c => st.resumen.some(r => r.coleccion_id === c.id));
             $('nvBase').replaceChildren(...bases.map(c => el('option', { value: String(c.id) }, `${c.nombre} · ${c.anio}`)));
@@ -1131,23 +1504,23 @@
             const mostrar = msg => { errBox.textContent = msg; errBox.classList.remove('hidden'); };
             const nombre = $('nvNombre').value.trim();
             const anio = Number($('nvAnio').value);
-            const lanzamiento = $('nvLanzamiento').value || null;
+            const ingreso = $('nvLanzamiento').value || null;
             const origen = new FormData($('formNueva')).get('origen');
             const base = origen === 'copia' ? Number($('nvBase').value) : null;
 
             if (!nombre) return mostrar('Escribe el nombre de la colección.');
             if (nombre.length > 80) return mostrar('El nombre admite máximo 80 caracteres.');
             if (!Number.isInteger(anio) || anio < 2024 || anio > 2100) return mostrar('El año no es válido.');
-            if (lanzamiento && !esFechaISO(lanzamiento)) return mostrar('La fecha de lanzamiento no es válida.');
+            if (ingreso && !esFechaISO(ingreso)) return mostrar('La fecha de ingreso de producto no es válida.');
             if (origen === 'copia' && !base) return mostrar('Elige la colección que quieres copiar.');
-            if (origen === 'plantilla' && !lanzamiento &&
-                !confirm('No pusiste fecha de ingreso de producto: las tareas se crearán SIN fecha límite.\n\n¿Continuar de todas formas?')) return;
+            if (origen === 'plantilla' && !ingreso &&
+                !confirm('No pusiste fecha de ingreso de producto: las subtareas se crearán SIN fechas.\n\n¿Continuar de todas formas?')) return;
 
             const btn = $('nvCrear');
             btn.disabled = true; btn.textContent = '⏳ Creando…';
             try {
                 const { data: idNueva, error } = await supabase.rpc('crono_crear_coleccion', {
-                    p_nombre: nombre, p_anio: anio, p_fecha_lanzamiento: lanzamiento, p_origen: origen, p_coleccion_base: base,
+                    p_nombre: nombre, p_anio: anio, p_fecha_lanzamiento: ingreso, p_origen: origen, p_coleccion_base: base,
                 });
                 if (error) throw error;
                 log.info(`Colección creada: ${nombre} ${anio} (id ${idNueva}, origen ${origen})`);
@@ -1156,98 +1529,107 @@
                 prepararFiltroAnio();
                 $('verArchivadas').checked = false;
                 cerrarModal('modalNueva');
-                st.seleccion = null;
                 await seleccionar(idNueva);
                 toast(`Cronograma "${nombre.toUpperCase()}" creado`, 'ok');
             } catch (e) {
                 log.error('Error creando colección', e);
-                mostrar(mensajeError(e));
+                mostrar(mensajeError(e, 'Ya existe una colección con ese nombre en ese año.'));
             } finally {
                 btn.disabled = false; btn.textContent = 'Crear cronograma';
             }
         }
 
-        function abrirModalTarea(fase = '') {
-            $('formTarea').reset();
-            $('ntError').classList.add('hidden');
-            $('ntEstado').replaceChildren(...ESTADOS.filter(e => e !== 'Completado').map(e => el('option', { value: e }, e)));
-            $('ntFase').value = fase || (agruparPorFase(st.tareas).at(-1)?.fase ?? '');
-            abrirModal('modalTarea');
-            (fase ? $('ntDesc') : $('ntFase')).focus();
+        function abrirModalFase() {
+            $('formFase').reset();
+            $('nfError').classList.add('hidden');
+            abrirModal('modalFase');
+            $('nfNombre').focus();
         }
 
-        async function crearTarea(ev) {
-            ev.preventDefault();
-            const errBox = $('ntError');
-            const mostrar = msg => { errBox.textContent = msg; errBox.classList.remove('hidden'); };
-            const fase = $('ntFase').value.trim();
-            const descripcion = $('ntDesc').value.trim();
-            const responsable = $('ntResp').value.trim() || null;
-            const fecha_limite = $('ntFecha').value || null;
-            const estado = $('ntEstado').value;
-
-            if (!fase) return mostrar('Indica la fase (puede ser una existente o una nueva).');
-            if (fase.length > LIMITES.fase) return mostrar(`La fase admite máximo ${LIMITES.fase} caracteres.`);
-            if (!descripcion) return mostrar('Escribe la descripción de la tarea.');
-            if (descripcion.length > LIMITES.descripcion) return mostrar(`La descripción admite máximo ${LIMITES.descripcion} caracteres.`);
-            if (responsable && responsable.length > LIMITES.responsable) return mostrar(`El responsable admite máximo ${LIMITES.responsable} caracteres.`);
-            if (fecha_limite && !esFechaISO(fecha_limite)) return mostrar('La fecha límite no es válida.');
-            if (!ESTADOS.includes(estado)) return mostrar('Estado no válido.');
-
-            // La tarea nueva va al final de su fase (o al final de todo si la fase es nueva)
-            const enFase = st.tareas.filter(t => t.fase === fase);
-            const orden = enFase.length
-                ? Math.max(...enFase.map(t => t.orden)) + 1
-                : (st.tareas.length ? Math.max(...st.tareas.map(t => t.orden)) + 10 : 10);
-
-            const btn = $('ntCrear');
-            btn.disabled = true; btn.textContent = '⏳ Agregando…';
-            try {
-                const { data, error } = await supabase.from('crono_tareas')
-                    .insert({ coleccion_id: st.seleccion, orden, fase, descripcion, responsable, fecha_limite, estado })
-                    .select().single();
-                if (error) throw error;
-                st.tareas.push(data);
-                actualizarResumen(data);
-                cerrarModal('modalTarea');
-                renderTodo();
-                toast('Tarea agregada', 'ok');
-                log.info('Tarea creada', data.id);
-                document.querySelector(`tr[data-id="${data.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            } catch (e) {
-                log.error('Error creando tarea', e);
-                mostrar(mensajeError(e));
-            } finally {
-                btn.disabled = false; btn.textContent = 'Agregar tarea';
-            }
+        function abrirModalTarea(faseId = null) {
+            if (!st.fases.length) { toast('Primero crea una tarea principal.', 'error'); abrirModalFase(); return; }
+            $('formTarea').reset();
+            $('ntError').classList.add('hidden');
+            $('ntFase').replaceChildren(...fasesOrdenadas().map((f, i) => el('option', { value: String(f.id) }, `${i + 1}. ${f.nombre}`)));
+            if (faseId) $('ntFase').value = String(faseId);
+            $('ntEstado').replaceChildren(...ESTADOS.filter(e => e !== 'Completado').map(e => el('option', { value: e }, e)));
+            abrirModal('modalTarea');
+            (faseId ? $('ntDesc') : $('ntFase')).focus();
         }
 
         // =====================================================================
         // EVENTOS
         // =====================================================================
+        function alternar(conjunto, id) { conjunto.has(id) ? conjunto.delete(id) : conjunto.add(id); renderTabla(); }
+
         function conectarEventos() {
             const cuerpo = $('cuerpo');
+
             // "change" se dispara al salir del campo → un guardado por campo editado
-            cuerpo.addEventListener('change', e => { if (e.target.dataset.campo) guardarCampo(e.target); });
+            cuerpo.addEventListener('change', e => {
+                const x = e.target;
+                if (x.dataset.campo) guardarCampo(x);
+                else if (x.dataset.campoFase) guardarNombreFase(x);
+                else if (x.dataset.campoMicro) guardarTextoMicro(x);
+                else if (x.classList.contains('chk-micro')) marcarMicro(x);
+            });
             cuerpo.addEventListener('input', e => {
-                if (e.target.tagName === 'TEXTAREA') autoAltura(e.target);
-                if (e.target.dataset.campo === 'estado') e.target.className = `sel-estado ${claseEstado(e.target.value)}`;
+                const x = e.target;
+                if (x.tagName === 'TEXTAREA') autoAltura(x);
+                if (x.dataset.campo === 'estado') x.className = `sel-estado ${claseEstado(x.value)}`;
+                if (x.dataset.campoFase) x.size = Math.max(8, x.value.length + 1);
             });
             cuerpo.addEventListener('keydown', e => {
-                // En la descripción, Enter guarda (no hace salto de línea). En observaciones, Shift+Enter = nueva línea.
-                if (e.key === 'Enter' && e.target.classList.contains('in-desc')) { e.preventDefault(); e.target.blur(); }
-                if (e.key === 'Escape' && e.target.dataset.campo) {
-                    const t = st.tareas.find(x => x.id === Number(e.target.closest('tr').dataset.id));
-                    if (t) { e.target.value = t[e.target.dataset.campo] ?? ''; e.target.blur(); }
+                const x = e.target;
+                if (e.key === 'Enter') {
+                    if (x.dataset.nuevaMicro) { e.preventDefault(); crearMicro(x); return; }
+                    if (x.classList.contains('in-desc') || x.dataset.campoFase || x.dataset.campoMicro) { e.preventDefault(); x.blur(); }
+                }
+                if (e.key === 'Escape') {
+                    const tr = x.closest('tr');
+                    if (x.dataset.campo) { const t = st.tareas.find(y => y.id === Number(tr.dataset.id)); if (t) x.value = t[x.dataset.campo] ?? ''; }
+                    else if (x.dataset.campoFase) { const f = st.fases.find(y => y.id === Number(tr.dataset.fase)); if (f) x.value = f.nombre; }
+                    else if (x.dataset.campoMicro) { const m = st.micro.find(y => y.id === Number(tr.dataset.micro)); if (m) x.value = m.descripcion; }
+                    else if (x.dataset.nuevaMicro) x.value = '';
+                    x.blur();
                 }
             });
             cuerpo.addEventListener('click', e => {
                 const btn = e.target.closest('button[data-accion]');
-                if (!btn) return;
-                const id = Number(btn.closest('tr').dataset.id);
-                if (btn.dataset.accion === 'subir') moverTarea(id, -1);
-                if (btn.dataset.accion === 'bajar') moverTarea(id, +1);
-                if (btn.dataset.accion === 'borrar') borrarTarea(id);
+                const tr = e.target.closest('tr');
+                if (!tr) return;
+                if (!btn) {
+                    // Clic en el fondo de la fila de una tarea principal = desplegar/contraer
+                    if (tr.classList.contains('fila-fase') && !e.target.closest('input')) alternar(st.abiertas.fases, Number(tr.dataset.fase));
+                    return;
+                }
+                const acc = btn.dataset.accion;
+                const fid = Number(tr.dataset.fase), tid = Number(tr.dataset.id), mid = Number(tr.dataset.micro);
+                switch (acc) {
+                    case 'fase-toggle':  alternar(st.abiertas.fases, fid); break;
+                    case 'fase-agregar': abrirModalTarea(fid); break;
+                    case 'fase-subir':   intercambiar('crono_fases', fasesOrdenadas(), fid, -1, 'tarea principal'); break;
+                    case 'fase-bajar':   intercambiar('crono_fases', fasesOrdenadas(), fid, +1, 'tarea principal'); break;
+                    case 'fase-borrar':  borrarFase(fid); break;
+                    case 'subir': case 'bajar': {
+                        const t = st.tareas.find(x => x.id === tid);
+                        if (t) intercambiar('crono_tareas', tareasDeFase(t.fase_id), tid, acc === 'subir' ? -1 : +1, 'subtarea');
+                        break;
+                    }
+                    case 'borrar':       borrarTarea(tid); break;
+                    case 'micro-toggle': {
+                        const abrir = !st.abiertas.tareas.has(tid);
+                        alternar(st.abiertas.tareas, tid);
+                        if (abrir) enfocarNuevaMicro(tid);
+                        break;
+                    }
+                    case 'micro-subir': case 'micro-bajar': {
+                        const m = st.micro.find(x => x.id === mid);
+                        if (m) intercambiar('crono_microtareas', microDeTarea(m.tarea_id), mid, acc === 'micro-subir' ? -1 : +1, 'micro tarea');
+                        break;
+                    }
+                    case 'micro-borrar': borrarMicro(mid); break;
+                }
             });
 
             let espera;
@@ -1259,16 +1641,21 @@
             $('filtroResponsable').addEventListener('change', e => { st.filtro.responsable = e.target.value; renderTabla(); });
             $('filtroAlerta').addEventListener('change', e => { st.filtro.alerta = e.target.value; renderKpis(); renderTabla(); });
             $('btnLimpiar').addEventListener('click', () => limpiarFiltros());
-
-            $('filtroAnio').addEventListener('change', async e => {
-                localStorage.setItem(LLAVE_ANIO, e.target.value);
-                await asegurarSeleccionVisible();
+            $('btnExpandir').addEventListener('click', () => {
+                st.abiertas.fases = new Set(st.fases.map(f => f.id));
+                st.abiertas.tareas = new Set(st.micro.map(m => m.tarea_id));
+                renderTabla();
             });
+            $('btnContraer').addEventListener('click', () => { st.abiertas = { fases: new Set(), tareas: new Set() }; renderTabla(); });
+
+            $('filtroAnio').addEventListener('change', async e => { localStorage.setItem(LLAVE_ANIO, e.target.value); await asegurarSeleccionVisible(); });
             $('verArchivadas').addEventListener('change', () => asegurarSeleccionVisible());
 
             $('btnNuevaColeccion').addEventListener('click', abrirModalNueva);
             $('btnNuevaVacio').addEventListener('click', abrirModalNueva);
             $('formNueva').addEventListener('submit', crearColeccion);
+            $('btnAgregarFase').addEventListener('click', abrirModalFase);
+            $('formFase').addEventListener('submit', crearFase);
             $('btnAgregarTarea').addEventListener('click', () => abrirModalTarea());
             $('formTarea').addEventListener('submit', crearTarea);
             $('colLanzamiento').addEventListener('change', e => cambiarLanzamiento(e.target));
@@ -1290,12 +1677,13 @@
             });
         }
 
-        async function asegurarSeleccionVisible() {
+        async function asegurarSeleccionVisible(forzar = false) {
             const visibles = coleccionesVisibles();
-            if (visibles.some(c => c.id === st.seleccion)) { renderChips(); return; }
-            st.tareas = [];
+            if (!forzar && visibles.some(c => c.id === st.seleccion)) { renderChips(); return; }
+            const actual = visibles.find(c => c.id === st.seleccion);
+            if (actual) { renderTodo(); return; }
             if (visibles.length) await seleccionar(visibles[0].id);
-            else { st.seleccion = null; renderTodo(); }
+            else { st.seleccion = null; st.fases = []; st.tareas = []; st.micro = []; renderTodo(); }
         }
 
         // =====================================================================
@@ -1320,7 +1708,7 @@
             const inicial = visibles.find(c => c.id === guardada) || visibles[0];
             if (inicial) await seleccionar(inicial.id);
             else renderTodo();
-            log.info(`Listo: ${st.colecciones.length} colecciones, ${st.resumen.length} tareas en total`);
+            log.info(`Listo: ${st.colecciones.length} colecciones, ${st.resumen.length} subtareas en total`);
         }
 
         iniciar();
