@@ -117,7 +117,7 @@
 
         /* ---------- TABLA ---------- */
         .tabla-wrap { background: #fff; border-radius: 10px; border: 1px solid var(--borde); box-shadow: 0 10px 25px rgba(0,0,0,.06); overflow: auto; max-height: 66vh; }
-        table.tabla { width: 100%; border-collapse: collapse; min-width: 1400px; }
+        table.tabla { width: 100%; border-collapse: collapse; min-width: 1460px; }
         .tabla thead th { position: sticky; top: 0; z-index: 5; background: var(--azul); color: #fff; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; padding: 11px 8px; text-align: left; white-space: nowrap; }
         .tabla td { border-bottom: 1px solid var(--borde-suave); padding: 6px 8px; font-size: 13px; vertical-align: top; }
 
@@ -148,15 +148,19 @@
         .micro-cont { display: flex; align-items: center; gap: 10px; padding-left: 30px; border-left: 3px solid #c7d2fe; margin-left: 6px; }
         .micro-num { color: #6366f1 !important; font-size: 12px; padding-top: 9px !important; }
         .chk-micro { width: 17px; height: 17px; accent-color: var(--verde); cursor: pointer; flex: none; }
-        .in-micro { max-width: 720px; }
+        .micro-cont { align-items: flex-start !important; }
+        .micro-cont .chk-micro { margin-top: 7px; }
+        .micro-cont .mas { margin-top: 6px; }
+        textarea.in-micro, textarea.in-micro-nueva { flex: 1; display: block; }
         .fila-micro.hecha .in-micro { text-decoration: line-through; color: #9ca3af; }
         .micro-fecha { font-size: 11px; color: var(--verde); font-weight: 600; white-space: nowrap; }
         .fila-micro.nueva td { border-bottom: 1px solid var(--borde-suave); }
         .fila-micro.nueva .mas { color: #6366f1; font-weight: 700; width: 17px; text-align: center; }
-        .in-micro-nueva { border: 1px dashed #c7d2fe !important; background: #fff !important; max-width: 720px; }
+        .in-micro-nueva, .in-resp-nueva { border: 1px dashed #c7d2fe !important; background: #fff !important; }
+        .ayuda-nueva { font-size: 11px; color: #9ca3af; padding-top: 9px !important; }
 
         .c-num { width: 52px; text-align: center; font-weight: 700; color: var(--gris); padding-top: 12px !important; }
-        .c-desc { min-width: 230px; }
+        .c-desc { min-width: 290px; }
         .c-resp { min-width: 110px; }
         .c-estado { min-width: 132px; }
         .c-fecha { min-width: 120px; }
@@ -964,7 +968,7 @@
                 el('td', { class: 'c-num micro-num' }, numTxt),
                 el('td', { class: 'c-desc' }, el('div', { class: 'micro-cont' },
                     el('input', { type: 'checkbox', class: 'chk-micro', checked: m.hecha, 'aria-label': 'Marcar como hecha' }),
-                    el('input', { class: 'in in-micro', value: m.descripcion, maxLength: LIMITES.micro, dataset: { campoMicro: 'descripcion' }, 'aria-label': 'Descripción' }))),
+                    el('textarea', { class: 'in in-micro', rows: 1, value: m.descripcion, maxLength: LIMITES.micro, dataset: { campoMicro: 'descripcion' }, 'aria-label': 'Descripción' }))),
                 el('td', { class: 'c-resp' }, el('input', { class: 'in', list: 'dlResponsables', maxLength: LIMITES.responsable, value: m.responsable ?? '', placeholder: 'Asignar…', dataset: { campoMicro: 'responsable' }, 'aria-label': 'Responsable' })),
                 el('td', { colSpan: 8 }, m.hecha && m.hecha_en ? el('span', { class: 'micro-fecha', title: 'Fecha en que se marcó' }, `✔ Hecha el ${fmtCorta(m.hecha_en)}`) : null),
                 el('td', { class: 'c-acc' },
@@ -974,12 +978,16 @@
             );
         }
 
+        /** Fila para agregar un ítem: se escribe la descripción y (opcional) el responsable, y Enter lo guarda. */
         function crearFilaMicroNueva(tid, numTxt) {
-            return el('tr', { class: 'fila-micro nueva' },
+            return el('tr', { class: 'fila-micro nueva', dataset: { nuevaDe: String(tid) } },
                 el('td', { class: 'c-num micro-num' }, numTxt),
-                el('td', { colSpan: 11 }, el('div', { class: 'micro-cont' },
+                el('td', { class: 'c-desc' }, el('div', { class: 'micro-cont' },
                     el('span', { class: 'mas' }, '＋'),
-                    el('input', { class: 'in in-micro-nueva', maxLength: LIMITES.micro, placeholder: 'Escribe y presiona Enter…', dataset: { nuevaMicro: String(tid) }, 'aria-label': 'Agregar' }))));
+                    el('textarea', { class: 'in in-micro-nueva', rows: 1, maxLength: LIMITES.micro, placeholder: 'Escribe el ítem…', dataset: { nuevaMicro: String(tid) }, 'aria-label': 'Nuevo ítem' }))),
+                el('td', { class: 'c-resp' }, el('input', { class: 'in in-resp-nueva', list: 'dlResponsables', maxLength: LIMITES.responsable, placeholder: 'Responsable…', dataset: { nuevaResp: String(tid) }, 'aria-label': 'Responsable del nuevo ítem' })),
+                el('td', { colSpan: 9, class: 'ayuda-nueva' }, 'Enter para agregar'),
+            );
         }
 
         function renderTabla() {
@@ -1384,28 +1392,37 @@
         // ACCIONES: MICRO TAREAS
         // =====================================================================
         function enfocarNuevaMicro(tid) {
-            const inp = document.querySelector(`input[data-nueva-micro="${tid}"]`);
+            const inp = document.querySelector(`textarea[data-nueva-micro="${tid}"]`);
             if (inp) { inp.focus(); inp.scrollIntoView({ block: 'nearest' }); }
         }
 
-        async function crearMicro(input) {
-            const tid = Number(input.dataset.nuevaMicro);
-            const descripcion = input.value.trim();
-            if (!descripcion) return;
+        /** Crea el ítem con lo escrito en su fila (descripción obligatoria, responsable opcional). */
+        async function crearMicro(control) {
+            const tr = control.closest('tr');
+            const tid = Number(tr.dataset.nuevaDe);
+            const campoDesc = tr.querySelector('[data-nueva-micro]');
+            const campoResp = tr.querySelector('[data-nueva-resp]');
+            const descripcion = campoDesc.value.trim();
+            const responsable = campoResp.value.trim() || null;
+            if (!descripcion) { toast('Escribe primero el ítem; el responsable es opcional.', 'error'); campoDesc.focus(); return; }
             if (descripcion.length > LIMITES.micro) { toast(`Máximo ${LIMITES.micro} caracteres.`, 'error'); return; }
+            if (responsable && responsable.length > LIMITES.responsable) { toast(`El responsable admite máximo ${LIMITES.responsable} caracteres.`, 'error'); return; }
             const existentes = microDeTarea(tid);
             const orden = existentes.length ? Math.max(...existentes.map(m => m.orden)) + 1 : 1;
-            input.disabled = true;
+            campoDesc.disabled = campoResp.disabled = true;
             try {
                 const data = await conGuardado('agregar el ítem', async () => {
-                    const { data, error } = await supabase.from('crono_microtareas').insert({ tarea_id: tid, orden, descripcion }).select().single();
+                    const { data, error } = await supabase.from('crono_microtareas')
+                        .insert({ tarea_id: tid, orden, descripcion, responsable }).select().single();
                     if (error) throw error;
                     return data;
                 });
                 st.micro.push(data);
+                if (responsable) renderOpcionesFiltros();
                 renderTabla();
-                enfocarNuevaMicro(tid);                 // listo para escribir la siguiente
-            } catch { input.disabled = false; }
+                enfocarNuevaMicro(tid);                 // listo para escribir el siguiente
+                log.info(`Ítem creado en subtarea ${tid}`, data.id);
+            } catch { campoDesc.disabled = campoResp.disabled = false; }
         }
 
         /** Guarda la descripción o el responsable de una microtarea. */
@@ -1607,16 +1624,17 @@
             });
             cuerpo.addEventListener('keydown', e => {
                 const x = e.target;
-                if (e.key === 'Enter') {
-                    if (x.dataset.nuevaMicro) { e.preventDefault(); crearMicro(x); return; }
-                    if (x.classList.contains('in-desc') || x.dataset.campoFase || x.dataset.campoMicro) { e.preventDefault(); x.blur(); }
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    if (x.dataset.nuevaMicro || x.dataset.nuevaResp) { e.preventDefault(); crearMicro(x); return; }
+                    // Enter guarda el campo (en observaciones, Shift+Enter hace salto de línea)
+                    if (x.classList.contains('in-desc') || x.dataset.campoFase || x.dataset.campoMicro || x.dataset.campo === 'responsable') { e.preventDefault(); x.blur(); }
                 }
                 if (e.key === 'Escape') {
                     const tr = x.closest('tr');
                     if (x.dataset.campo) { const t = st.tareas.find(y => y.id === Number(tr.dataset.id)); if (t) x.value = t[x.dataset.campo] ?? ''; }
                     else if (x.dataset.campoFase) { const f = st.fases.find(y => y.id === Number(tr.dataset.fase)); if (f) { x.value = f.nombre; ajustarAnchoFase(x); } }
                     else if (x.dataset.campoMicro) { const m = st.micro.find(y => y.id === Number(tr.dataset.micro)); if (m) x.value = m[x.dataset.campoMicro] ?? ''; }
-                    else if (x.dataset.nuevaMicro) x.value = '';
+                    else if (x.dataset.nuevaMicro || x.dataset.nuevaResp) x.value = '';
                     x.blur();
                 }
             });
