@@ -80,6 +80,8 @@
         .cabecera-coleccion { display: grid; grid-template-columns: 1.5fr 1fr auto; gap: 20px; align-items: center; margin-bottom: 16px; }
         .cab-nombre { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
         .cab-nombre h3 { margin: 0; font-size: 22px; letter-spacing: 1px; color: #111827; }
+        .cab-nombre .in.in-coleccion { font-size: 22px; font-weight: 700; letter-spacing: 1px; color: #111827; text-transform: uppercase; padding: 2px 8px; margin-left: -8px; width: auto; cursor: text; }
+        .lapiz-coleccion { font-size: 13px; color: #9ca3af; cursor: pointer; }
         .badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 10px; background: #e0e7ff; color: #3730a3; }
         .badge.gris { background: #f3f4f6; color: var(--gris); }
         .cab-meta { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; color: #374151; flex-wrap: wrap; }
@@ -341,7 +343,8 @@
             <section class="card cabecera-coleccion">
                 <div>
                     <div class="cab-nombre">
-                        <h3 id="colNombre"></h3>
+                        <h3><input id="colNombre" class="in in-coleccion" maxlength="80" aria-label="Nombre de la colección" title="Clic para cambiar el nombre de la colección"></h3>
+                        <label for="colNombre" class="lapiz-coleccion" title="Cambiar el nombre de la colección">✏️</label>
                         <span id="colAnio" class="badge"></span>
                         <span id="colArchivada" class="badge gris hidden">Archivada</span>
                     </div>
@@ -921,7 +924,8 @@
             const c = colActual();
             const hoy = hoyISO();
             const k = calcularKpis(st.tareas, hoy);
-            $('colNombre').textContent = c.nombre;
+            $('colNombre').value = c.nombre;
+            ajustarAnchoColeccion();
             $('colAnio').textContent = String(c.anio);
             $('colArchivada').classList.toggle('hidden', !c.archivada);
             $('colLanzamiento').value = c.fecha_lanzamiento || '';
@@ -1284,6 +1288,43 @@
                 toast(movidas ? `Fecha de ingreso actualizada y ${plural(movidas, 'subtarea movida', 'subtareas movidas')}` : 'Fecha de ingreso actualizada', 'ok');
                 log.info(`Fecha ingreso de producto, colección ${c.id}: ${vieja} → ${nueva}, dirección ${direccion}, movidas ${movidas}`);
             } catch { input.value = vieja || ''; }
+        }
+
+        /** El campo del nombre mide lo que mide el texto (misma técnica que las tareas principales). */
+        function ajustarAnchoColeccion() {
+            const input = $('colNombre');
+            const s = getComputedStyle(input);
+            lienzo.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+            const texto = (input.value || 'Nombre').toUpperCase();
+            const ancho = lienzo.measureText(texto).width + (parseFloat(s.letterSpacing) || 0) * texto.length
+                + parseFloat(s.paddingLeft) + parseFloat(s.paddingRight) + 10;
+            input.style.width = `${Math.min(Math.ceil(ancho), 620)}px`;
+        }
+
+        async function renombrarColeccion(input) {
+            const c = colActual();
+            if (!c) return;
+            const nuevo = input.value.trim().toUpperCase().replace(/\s+/g, ' ');
+            const revertir = msg => { if (msg) toast(msg, 'error'); input.value = c.nombre; ajustarAnchoColeccion(); };
+            if (!nuevo) return revertir('El nombre de la colección no puede quedar vacío.');
+            if (nuevo.length > 80) return revertir('El nombre admite máximo 80 caracteres.');
+            if (nuevo === c.nombre) return revertir();
+            if (st.colecciones.some(x => x.id !== c.id && x.anio === c.anio && x.nombre.toUpperCase() === nuevo))
+                return revertir(`Ya existe otra colección "${nuevo}" en ${c.anio}.`);
+            try {
+                const data = await conGuardado('cambiar el nombre de la colección', async () => {
+                    const { data, error } = await supabase.from('crono_colecciones').update({ nombre: nuevo }).eq('id', c.id).select('nombre').single();
+                    if (error) throw error;
+                    return data;
+                }, `Ya existe otra colección con ese nombre en ${c.anio}.`);
+                const anterior = c.nombre;
+                c.nombre = data.nombre;
+                input.value = c.nombre;
+                ajustarAnchoColeccion();
+                renderChips();
+                toast(`Colección renombrada: ${anterior} → ${c.nombre}`, 'ok');
+                log.info(`Colección ${c.id} renombrada: "${anterior}" → "${c.nombre}"`);
+            } catch { revertir(); }
         }
 
         async function alternarArchivo() {
@@ -2030,6 +2071,12 @@
             $('formTarea').addEventListener('submit', crearTarea);
             $('colLanzamiento').addEventListener('change', e => programarFecha(e.target, cambiarLanzamiento));
             $('colLanzamiento').addEventListener('focusout', e => guardarFechaAhora(e.target));
+            $('colNombre').addEventListener('change', e => renombrarColeccion(e.target));
+            $('colNombre').addEventListener('input', ajustarAnchoColeccion);
+            $('colNombre').addEventListener('keydown', e => {
+                if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+                if (e.key === 'Escape') { e.stopPropagation(); e.target.value = colActual()?.nombre ?? ''; ajustarAnchoColeccion(); e.target.blur(); }
+            });
             $('btnArchivar').addEventListener('click', alternarArchivo);
             $('btnEliminarCol').addEventListener('click', eliminarColeccion);
             $('btnExportar').addEventListener('click', exportarExcel);
