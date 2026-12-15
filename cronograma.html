@@ -270,7 +270,10 @@
         .opcion-cascada strong { font-size: 14px; color: #111827; }
         .opcion-cascada span { font-size: 12px; color: var(--gris); }
         .opcion-cascada:hover:not(:disabled) { border-color: var(--azul); background: #f8faff; }
-        .opcion-cascada.recomendada { border: 2px solid var(--azul); }
+        .bloque-opcion { margin-bottom: 10px; }
+        .bloque-opcion .opcion-cascada { margin-bottom: 4px; }
+        .detalle-ajuste summary { font-size: 12px; color: #2563eb; font-weight: 600; cursor: pointer; margin: 2px 0 4px 6px; }
+        .nota-ajuste { font-size: 12px; color: var(--gris); margin: 4px 0 0; }
         .opcion-cascada .etiqueta { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #fff; background: var(--azul); padding: 2px 7px; border-radius: 6px; }
         .lista-cascada { max-height: 230px; overflow: auto; border: 1px solid var(--borde-suave); border-radius: 8px; margin: 4px 0 12px; }
         .lista-cascada table { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -512,7 +515,7 @@
             <div id="cascadaResumen" class="cascada-resumen"></div>
             <div id="cascadaOpciones"></div>
             <div class="modal-acciones">
-                <button type="button" class="btn-sec" id="cascadaCancelar">Cancelar (no cambiar nada)</button>
+                <button type="button" class="btn-sec" id="cascadaCancelar">✕ Cancelar</button>
             </div>
         </div>
     </div>
@@ -1259,26 +1262,27 @@
             if (nueva === vieja) return;
             if (nueva && !esFechaISO(nueva)) { toast('Fecha no válida (revisa el año).', 'error'); input.value = vieja || ''; return; }
 
-            let mover = false;
-            const abiertas = st.tareas.filter(t => (t.fecha_limite || t.fecha_inicio) && !['Completado', 'No aplica'].includes(t.estado)).length;
-            if (vieja && nueva && abiertas) {
-                const d = diasEntre(vieja, nueva);
-                mover = confirm(
-                    `La fecha de ingreso de producto se mueve ${d > 0 ? '+' : ''}${plural(d, 'día', 'días')} (${fmtFecha(vieja)} → ${fmtFecha(nueva)}).\n\n` +
-                    `¿Quieres mover también las fechas inicial y final de las ${abiertas} subtareas abiertas en la misma cantidad?\n\n` +
-                    `Aceptar = mover fechas · Cancelar = cambiar solo la fecha de ingreso`);
+            let direccion = 'solo';
+            if (vieja && nueva) {
+                const dias = diasEntre(vieja, nueva);
+                direccion = await preguntarAjuste({
+                    resumen: ['Moviste la ', el('strong', {}, 'fecha de ingreso de producto'), ` de ${fmtFecha(vieja)} a ${fmtFecha(nueva)}`],
+                    dias, propia: null, ref: vieja,
+                    soloTxt: 'Cambia únicamente la fecha de ingreso. Ninguna subtarea se mueve.',
+                });
+                if (direccion === null) { input.value = vieja; return; }
             }
             try {
                 const movidas = await conGuardado('cambiar la fecha de ingreso', async () => {
-                    const { data, error } = await supabase.rpc('crono_cambiar_lanzamiento', { p_coleccion: c.id, p_fecha: nueva, p_mover_tareas: mover });
+                    const { data, error } = await supabase.rpc('crono_cambiar_ingreso', { p_coleccion: c.id, p_fecha: nueva, p_direccion: direccion });
                     if (error) throw error;
                     return data;
                 });
                 c.fecha_lanzamiento = nueva;
                 await Promise.all([cargarDetalle(c.id), cargarResumen()]);
                 renderTodo();
-                toast(mover ? `Fecha de ingreso actualizada y ${plural(movidas, 'subtarea movida', 'subtareas movidas')}` : 'Fecha de ingreso actualizada', 'ok');
-                log.info(`Fecha ingreso de producto, colección ${c.id}: ${vieja} → ${nueva}, movidas: ${movidas}`);
+                toast(movidas ? `Fecha de ingreso actualizada y ${plural(movidas, 'subtarea movida', 'subtareas movidas')}` : 'Fecha de ingreso actualizada', 'ok');
+                log.info(`Fecha ingreso de producto, colección ${c.id}: ${vieja} → ${nueva}, dirección ${direccion}, movidas ${movidas}`);
             } catch { input.value = vieja || ''; }
         }
 
@@ -1448,14 +1452,17 @@
         // ACCIONES: SUBTAREA
         // =====================================================================
         // =====================================================================
-        // AJUSTE DE FECHAS EN CASCADA (hacia atrás)
-        // Cuando cambia la fecha de una subtarea, se ofrece mover con ella todas las
-        // subtareas abiertas de la colección que EMPIEZAN ANTES (según sus fechas).
-        // La regla es la misma que aplica la función crono_desplazar_fechas en la BD;
+        // AJUSTE DE FECHAS (atrás / adelante / solo esta)
+        // Al cambiar una fecha se pregunta qué hacer con las demás subtareas:
+        //   ⬅ atrás    → las abiertas que EMPIEZAN ANTES de la fecha de referencia
+        //   ➡ adelante → las abiertas que empiezan ESE DÍA o DESPUÉS
+        //   • solo     → no se mueve ninguna otra
+        // La misma regla la aplican en la BD crono_mover_fechas y crono_cambiar_ingreso;
         // aquí solo se calcula para mostrar la vista previa.
         // =====================================================================
         const inicioDe = t => t.fecha_inicio || t.fecha_limite;
         const sumarDias = (iso, n) => iso ? new Date(aUTC(iso) + n * 86400000).toISOString().slice(0, 10) : iso;
+        const abierta = t => !['Completado', 'No aplica'].includes(t.estado) && !!inicioDe(t);
 
         function numeracionGlobal() {
             const mapa = new Map(); let n = 0;
@@ -1463,27 +1470,33 @@
             return mapa;
         }
 
-        function subtareasAnteriores(t) {
-            const ref = inicioDe(t);
-            if (!ref) return [];
-            return st.tareas.filter(x => x.id !== t.id && !['Completado', 'No aplica'].includes(x.estado) && inicioDe(x) && inicioDe(x) < ref)
+        /** Subtareas que se moverían en cada dirección, tomando `ref` como punto de corte. */
+        function afectadas(ref, excluirId = null) {
+            const lista = st.tareas.filter(x => x.id !== excluirId && abierta(x))
                 .sort((a, b) => inicioDe(a).localeCompare(inicioDe(b)));
+            return {
+                atras: ref ? lista.filter(x => inicioDe(x) < ref) : [],
+                adelante: ref ? lista.filter(x => inicioDe(x) >= ref) : [],
+            };
         }
 
         /**
-         * Muestra el modal y espera la decisión.
-         * @returns {Promise<'cascada'|'tarea'|'campo'|null>}
+         * Muestra la ventana y espera la decisión.
+         * @param {object} o
+         *   o.resumen   nodos/texto que describen el cambio
+         *   o.dias      días de desplazamiento (+ adelante en el calendario, − atrás)
+         *   o.propia    subtarea que se cambió (o null si es la fecha de ingreso)
+         *   o.ref       fecha de referencia para decidir antes/después
+         *   o.soloTxt   texto de la opción "solo"; o.soloValido false = deshabilitada
+         * @returns {Promise<'atras'|'adelante'|'solo'|null>}
          */
-        function preguntarCascada(t, campo, anterior, nuevo, dias, campoSoloValido) {
+        function preguntarAjuste(o) {
             return new Promise(resolver => {
-                const anteriores = subtareasAnteriores(t);
+                const { atras, adelante } = afectadas(o.ref, o.propia?.id ?? null);
                 const nums = numeracionGlobal();
                 const hoy = hoyISO();
-                const etiquetaCampo = campo === 'fecha_limite' ? 'la fecha final' : 'la fecha inicial';
-                const delta = el('span', { class: `delta ${dias > 0 ? 'mas' : 'menos'}` }, `${dias > 0 ? '+' : '−'}${plural(Math.abs(dias), 'día', 'días')}`);
-                $('cascadaResumen').replaceChildren(
-                    'Moviste ', etiquetaCampo, ' de ', el('strong', {}, `${nums.get(t.id)}. ${t.descripcion}`),
-                    ` de ${fmtFecha(anterior)} a ${fmtFecha(nuevo)} `, delta, '.');
+                const txtDias = `${o.dias > 0 ? '+' : '−'}${plural(Math.abs(o.dias), 'día', 'días')}`;
+                $('cascadaResumen').replaceChildren(...o.resumen, ' ', el('span', { class: `delta ${o.dias > 0 ? 'mas' : 'menos'}` }, txtDias));
 
                 const terminar = decision => {
                     cerrarModal('modalCascada');
@@ -1492,38 +1505,43 @@
                     resolver(decision);
                 };
 
-                const opcion = (decision, titulo, detalle, { recomendada = false, deshabilitada = false } = {}) => el('button', {
-                    type: 'button', class: `opcion-cascada${recomendada ? ' recomendada' : ''}`, disabled: deshabilitada, onclick: () => terminar(decision),
-                }, recomendada ? el('span', { class: 'etiqueta' }, 'Recomendado') : null, el('strong', {}, titulo), el('span', {}, detalle));
+                /** Tabla de vista previa (se despliega bajo cada opción). */
+                const vistaPrevia = lista => {
+                    const enPasado = lista.filter(x => sumarDias(inicioDe(x), o.dias) < hoy).length;
+                    return el('details', { class: 'detalle-ajuste' },
+                        el('summary', {}, `Ver ${plural(lista.length, 'subtarea', 'subtareas')}`),
+                        el('div', { class: 'lista-cascada' }, el('table', {},
+                            el('thead', {}, el('tr', {}, el('th', {}, '#'), el('th', {}, 'Subtarea'), el('th', {}, 'Antes'), el('th', {}, 'Después'))),
+                            el('tbody', {}, ...lista.map(x => {
+                                const ini = sumarDias(x.fecha_inicio, o.dias), fin = sumarDias(x.fecha_limite, o.dias);
+                                const pasado = (ini || fin) < hoy;
+                                return el('tr', {},
+                                    el('td', {}, String(nums.get(x.id))),
+                                    el('td', {}, x.descripcion),
+                                    el('td', {}, `${fmtFecha(x.fecha_inicio) || '—'} → ${fmtFecha(x.fecha_limite) || '—'}`),
+                                    el('td', { class: pasado ? 'pasado' : '' }, `${fmtFecha(ini) || '—'} → ${fmtFecha(fin) || '—'}${pasado ? ' ⚠️' : ''}`));
+                            })))),
+                        enPasado ? el('div', { class: 'aviso-cascada' }, `⚠️ ${plural(enPasado, 'subtarea quedaría', 'subtareas quedarían')} con fecha anterior a hoy.`) : null);
+                };
 
-                const nodos = [];
-                if (anteriores.length) {
-                    const caenEnPasado = anteriores.filter(x => sumarDias(inicioDe(x), dias) < hoy).length;
-                    nodos.push(opcion('cascada',
-                        `Mover esta subtarea y las ${plural(anteriores.length, 'anterior', 'anteriores')} (${dias > 0 ? '+' : '−'}${Math.abs(dias)} días)`,
-                        'Se corren igual todas las subtareas abiertas que empiezan antes que esta, en toda la colección. Las completadas no se mueven.',
-                        { recomendada: true }));
-                    nodos.push(el('div', { class: 'lista-cascada' }, el('table', {},
-                        el('thead', {}, el('tr', {}, el('th', {}, '#'), el('th', {}, 'Subtarea'), el('th', {}, 'Antes'), el('th', {}, 'Después'))),
-                        el('tbody', {}, ...anteriores.map(x => {
-                            const ini = sumarDias(x.fecha_inicio, dias), fin = sumarDias(x.fecha_limite, dias);
-                            const pasado = inicioDe({ fecha_inicio: ini, fecha_limite: fin }) < hoy;
-                            return el('tr', {},
-                                el('td', {}, String(nums.get(x.id))),
-                                el('td', {}, x.descripcion),
-                                el('td', {}, `${fmtFecha(x.fecha_inicio) || '—'} → ${fmtFecha(x.fecha_limite) || '—'}`),
-                                el('td', { class: pasado ? 'pasado' : '' }, `${fmtFecha(ini) || '—'} → ${fmtFecha(fin) || '—'}${pasado ? ' ⚠️' : ''}`));
-                        })))));
-                    if (caenEnPasado) nodos.push(el('div', { class: 'aviso-cascada' },
-                        `⚠️ ${plural(caenEnPasado, 'subtarea quedaría', 'subtareas quedarían')} con fecha de inicio anterior a hoy. Revísalas después del ajuste.`));
-                }
-                nodos.push(opcion('tarea', 'Mover solo esta subtarea completa',
-                    `Se corren su fecha inicial y su fecha final ${plural(Math.abs(dias), 'día', 'días')}; conserva su duración. Las demás no cambian.`,
-                    { recomendada: !anteriores.length }));
-                nodos.push(opcion('campo', `Cambiar solo ${etiquetaCampo}`,
-                    campoSoloValido ? `Únicamente ${etiquetaCampo} de esta subtarea; cambia su duración.` : `No es posible: ${campoSoloValido === false ? 'la fecha final quedaría antes de la inicial' : ''}.`,
-                    { deshabilitada: !campoSoloValido }));
-                $('cascadaOpciones').replaceChildren(...nodos);
+                const esta = o.propia ? 'Esta subtarea y ' : '';
+                const opcion = (decision, icono, titulo, detalle, lista, deshabilitada = false) => el('div', { class: 'bloque-opcion' },
+                    el('button', { type: 'button', class: 'opcion-cascada', disabled: deshabilitada, onclick: () => terminar(decision) },
+                        el('strong', {}, `${icono}  ${titulo}`), el('span', {}, detalle)),
+                    lista && lista.length ? vistaPrevia(lista) : null);
+
+                $('cascadaOpciones').replaceChildren(
+                    opcion('atras', '⬅', 'Mover días desde esta fecha hacia atrás',
+                        atras.length ? `${esta}${plural(atras.length, 'subtarea que empieza antes', 'subtareas que empiezan antes')} se corren ${txtDias}.`
+                                     : (o.propia ? `No hay otras subtareas antes: solo esta se corre ${txtDias}.` : 'No hay subtareas abiertas antes de esta fecha.'),
+                        atras, !o.propia && !atras.length),
+                    opcion('adelante', '➡', 'Mover días desde esta fecha hacia adelante',
+                        adelante.length ? `${esta}${plural(adelante.length, 'subtarea que empieza en esta fecha o después', 'subtareas que empiezan en esta fecha o después')} se corren ${txtDias}.`
+                                        : (o.propia ? `No hay otras subtareas después: solo esta se corre ${txtDias}.` : 'No hay subtareas abiertas desde esta fecha.'),
+                        adelante, !o.propia && !adelante.length),
+                    opcion('solo', '•', 'Solo mover esta fecha', o.soloValido === false ? o.soloInvalido : o.soloTxt, null, o.soloValido === false),
+                    el('p', { class: 'nota-ajuste' }, 'Las subtareas completadas o en "No aplica" nunca se mueven.'),
+                );
 
                 $('cascadaCancelar').onclick = () => terminar(null);
                 $('modalCascada').onclick = e => { if (e.target === $('modalCascada')) terminar(null); };
@@ -1532,18 +1550,18 @@
             });
         }
 
-        /** Ejecuta el desplazamiento en la base de datos (una sola transacción) y recarga. */
-        async function desplazarFechas(t, dias, incluirAnteriores) {
+        /** Mueve una subtarea completa y, según la dirección, las demás (una sola transacción en la BD). */
+        async function moverFechas(t, dias, direccion) {
             try {
                 const movidas = await conGuardado('ajustar las fechas', async () => {
-                    const { data, error } = await supabase.rpc('crono_desplazar_fechas', { p_tarea: t.id, p_dias: dias, p_incluir_anteriores: incluirAnteriores });
+                    const { data, error } = await supabase.rpc('crono_mover_fechas', { p_tarea: t.id, p_dias: dias, p_direccion: direccion });
                     if (error) throw error;
                     return data;
                 });
                 await Promise.all([cargarDetalle(st.seleccion), cargarResumen()]);
                 renderResumenes(); renderTabla();
                 toast(`📅 ${plural(movidas, 'subtarea movida', 'subtareas movidas')} ${dias > 0 ? '+' : '−'}${plural(Math.abs(dias), 'día', 'días')}`, 'ok');
-                log.info(`Desplazamiento: subtarea ${t.id}, ${dias} días, anteriores=${incluirAnteriores}, movidas=${movidas}`);
+                log.info(`Mover fechas: subtarea ${t.id}, ${dias} días, dirección ${direccion}, movidas ${movidas}`);
             } catch { renderTabla(); }
         }
 
@@ -1554,15 +1572,21 @@
             const t = st.tareas.find(x => x.id === id);
             if (!t || !campo) return;
 
-            // Cambio de fecha inicial/final sobre una fecha que ya existía → ofrecer ajuste en cascada
+            // Cambio de una fecha que ya existía → preguntar: ¿atrás, adelante o solo esta?
             if ((campo === 'fecha_inicio' || campo === 'fecha_limite') && t[campo] && control.value && control.value !== t[campo]) {
                 if (!esFechaISO(control.value)) { toast('Fecha no válida (revisa el año).', 'error'); control.value = t[campo]; return; }
                 const dias = diasEntre(t[campo], control.value);
-                const soloValido = !prepararValor(campo, control.value, t).error;
-                const decision = await preguntarCascada(t, campo, t[campo], control.value, dias, soloValido);
-                if (decision === 'cascada' || decision === 'tarea') { await desplazarFechas(t, dias, decision === 'cascada'); return; }
+                const etiqueta = campo === 'fecha_limite' ? 'la fecha final' : 'la fecha inicial';
+                const decision = await preguntarAjuste({
+                    resumen: ['Moviste ', etiqueta, ' de ', el('strong', {}, `${numeracionGlobal().get(t.id)}. ${t.descripcion}`), ` de ${fmtFecha(t[campo])} a ${fmtFecha(control.value)}`],
+                    dias, propia: t, ref: inicioDe(t),
+                    soloTxt: `Cambia únicamente ${etiqueta} de esta subtarea. No se mueve ninguna otra.`,
+                    soloValido: !prepararValor(campo, control.value, t).error,
+                    soloInvalido: 'No es posible: la fecha final quedaría antes de la inicial. Usa una de las opciones de arriba.',
+                });
+                if (decision === 'atras' || decision === 'adelante') { await moverFechas(t, dias, decision); return; }
                 if (decision === null) { control.value = t[campo]; return; }
-                // 'campo' → sigue el guardado normal de solo esta fecha
+                // 'solo' → sigue el guardado normal de esta única fecha
             }
 
             const { valor, error: errVal } = prepararValor(campo, control.value, t);
