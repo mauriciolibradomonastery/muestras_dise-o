@@ -30,6 +30,7 @@ Reglas de esta página:
   · Una simulación guardada (sim_simulaciones, sql/19) conserva una copia de los parámetros
     de ese día: al consultarla se ve lo que se calculó entonces, no se recalcula sola.
   · La foto se sube a Storage (bucket simulador-fotos); si la subida falla, no se guarda nada.
+  · "Exportar PDF" (jsPDF 2.5.2) descarga lo que está en pantalla o una guardada; la imagen va abajo.
 =====================================================================
 -->
 <style>
@@ -90,7 +91,11 @@ Reglas de esta página:
     table.sim td { border: 1px solid #d1d5db; padding: 0 10px; height: 34px; }
     table.sim td.etq { background: #f8fafc; font-weight: 600; color: #1f2937; width: 46%; }
     table.sim td.val { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    table.sim td.entrada { background: #fffbeb; padding: 0; }
+    table.sim td.entrada { background: #fff; padding: 0; }
+    /* Celdas a resaltar (pedido 2026-12-15): solo Costo FOB y PVP */
+    table.sim td.entrada.resaltada { background: #fef3c7; }
+    table.sim td.entrada.resaltada input { font-weight: 700; font-size: 14px; }
+    table.sim td.etq.resaltada { background: #fef3c7; }
     table.sim td.entrada input, table.sim td.entrada select {
         width: 100%; height: 33px; border: none; background: transparent; padding: 0 10px; font-size: 13px;
         font-family: inherit; text-align: right; outline: none; color: #111827; }
@@ -118,7 +123,7 @@ Reglas de esta página:
     .combo { position: relative; display: flex; align-items: center; }
     .combo input { flex: 1; }
     .combo-btn { height: 33px; border-radius: 0; background: transparent; color: #1e3a8a; padding: 0 10px;
-        border-left: 1px solid #fde68a; font-size: 12px; }
+        border-left: 1px solid #fcd34d; font-size: 12px; }
     .combo-btn:hover:not(:disabled) { background: #fef3c7; }
     .combo-lista { display: none; position: absolute; top: 100%; right: 0; z-index: 60; min-width: 220px;
         background: #fff; border: 1px solid #d1d5db; border-radius: 10px; box-shadow: 0 12px 30px rgba(15,23,42,.18);
@@ -203,6 +208,8 @@ Reglas de esta página:
 </style>
 <!-- Logger compartido (crearLogger) y compresión de fotos (comprimirImagen) -->
 <script src="utilidades.js"></script>
+<!-- jsPDF: genera el PDF de la simulación en el navegador (versión fija, igual que supabase-js) -->
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <!-- Guardián de sesión: cierra al cambiar el día o tras 4 horas sin uso -->
 <script type="module" src="sesion.js"></script>
 </head>
@@ -226,6 +233,7 @@ Reglas de esta página:
         <button class="btn-claro" id="btnNueva" type="button">🆕 Nueva simulación</button>
         <button class="btn-verde" id="btnGuardar" type="button">💾 Guardar simulación</button>
         <button class="btn-claro" id="btnGuardadas" type="button">📂 Simulaciones guardadas</button>
+        <button class="btn-claro" id="btnPdf" type="button">📄 Exportar PDF</button>
         <span class="espacio"></span>
         <button class="btn-oscuro" id="btnParametros" type="button">⚙️ Parámetros (V.D)</button>
     </div>
@@ -267,7 +275,7 @@ Reglas de esta página:
                     <td class="entrada"><select id="inGenero" aria-label="Género"></select></td>
                 </tr>
                 <tr>
-                    <td class="etq">Tipo <span class="etiqueta-chica">Línea: define la nacionalización de China</span></td>
+                    <td class="etq">Tipo</td>
                     <td class="entrada"><select id="inLinea" aria-label="Tipo"></select></td>
                 </tr>
                 <tr>
@@ -277,8 +285,8 @@ Reglas de esta página:
 
                 <tr class="seccion"><td colspan="2">Costo</td></tr>
                 <tr>
-                    <td class="etq" id="etqFob">Costo FOB USD</td>
-                    <td class="entrada"><input id="inFob" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00"></td>
+                    <td class="etq resaltada" id="etqFob">Costo FOB</td>
+                    <td class="entrada resaltada"><input id="inFob" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00"></td>
                 </tr>
                 <tr><td class="etq">Nacionalización</td><td class="val" id="vNac"></td></tr>
                 <tr><td class="etq" id="etqBodega">Costo en Bodega USD</td><td class="val" id="vBodega"></td></tr>
@@ -291,8 +299,8 @@ Reglas de esta página:
 
                 <tr class="seccion"><td colspan="2">Precio</td></tr>
                 <tr>
-                    <td class="etq">PVP <span class="fuera-lista" id="pvpFuera" hidden>· fuera de la lista</span></td>
-                    <td class="entrada">
+                    <td class="etq resaltada">PVP <span class="fuera-lista" id="pvpFuera" hidden>· fuera de la lista</span></td>
+                    <td class="entrada resaltada">
                         <div class="combo" id="comboPvp">
                             <input id="inPvp" type="text" inputmode="numeric" autocomplete="off" placeholder="Elegir o digitar">
                             <button class="combo-btn" id="btnPvpLista" type="button" title="Ver los PVP de esta categoría y género">▾</button>
@@ -523,6 +531,7 @@ let pvpAutomatico = true;      // true = el PVP lo puso la lista; false = lo dig
 let sucio = false;             // hay datos digitados sin guardar
 let guardando = false;
 let cacheGuardadas = [];
+let guardadaInfo = null;       // texto 'fecha por autor' de la última vez que se guardó lo que está en pantalla
 
 const ENTRADAS = {
     pais: $('inPais'), sublinea: $('inSublinea'), genero: $('inGenero'), linea: $('inLinea'), nombre: $('inNombre'),
@@ -719,7 +728,6 @@ function celda(id, valor, { vacia = false } = {}) {
 /** Pinta resultados ya calculados. `prm` = parámetros con que se calcularon (para los % de la hoja). */
 function pintarResultados(e, r, prm) {
     const esColombia = normalizarClave(e.pais).includes('COLOMBIA');
-    $('etqFob').textContent = esColombia ? 'Costo FOB COP' : 'Costo FOB USD';
     $('etqBodega').textContent = esColombia ? 'Costo en Bodega COP' : 'Costo en Bodega USD';
 
     celda('vNac', esNumero(r.nacPct) ? fmtPct(r.nacPct) : '—');
@@ -762,6 +770,8 @@ function recalcular() {
     pintarEstadoPvp(e);
     pintarAvisoTemporal();
     $('btnGuardar').disabled = !r.listo || guardando;
+    $('btnPdf').disabled = !r.listo;
+    $('btnPdf').title = r.listo ? 'Descarga la simulación en PDF' : 'Completa la simulación para poder exportarla.';
     $('btnGuardar').title = r.listo ? '' : 'Completa país, categoría, costo FOB, dólar y PVP para poder guardar.';
     return r;
 }
@@ -1120,6 +1130,7 @@ async function guardarSimulacion() {
         if (error) throw error;
         log.info(`[guardar] Simulación ${data.id} guardada`);
         sucio = false;
+        guardadaInfo = `${fmtFechaHora(data.creado_en)} por ${miCorreo}`;
         fotoArchivo = null; fotoUrlExistente = fotoUrl || null;
         cacheGuardadas = [];
         avisar(`✅ "${e.nombre}" guardada (${fmtFechaHora(data.creado_en)}).`);
@@ -1186,6 +1197,7 @@ function pintarGuardadas() {
                     ${esc(fmtPct(s.margen, 1))}<small>mín. ${esc(fmtPct(s.margen_minimo, 1))}</small></div>
                 <div class="botones">
                     <button type="button" class="btn-oscuro btn-mini" data-ver="${s.id}">Ver</button>
+                    <button type="button" class="btn-claro btn-mini" data-pdf="${s.id}" title="Descargar en PDF">📄 PDF</button>
                     ${puedeBorrar(s) ? `<button type="button" class="btn-rojo btn-mini" data-borrar="${s.id}" title="Eliminar">🗑</button>` : ''}
                 </div>
             </div>`;
@@ -1237,6 +1249,7 @@ function pintarVista() {
     $('btnEliminarVista').hidden = !puedeBorrar(s);
     $('avisoTemp').hidden = true;
     $('btnGuardar').disabled = true;
+    $('btnPdf').disabled = false; $('btnPdf').title = 'Descarga esta simulación guardada en PDF';
     mostrarFoto(s.foto_url);
 }
 
@@ -1281,6 +1294,231 @@ async function eliminarSimulacion(id) {
 }
 
 // =====================================================================
+// Exportar a PDF (jsPDF). Una página A4: tabla de la simulación y la imagen ABAJO (pedido 2026-12-15).
+// =====================================================================
+/** Las fuentes estándar de PDF solo traen caracteres latinos: cambia flechas y quita emojis. */
+const textoPdf = t => String(t ?? '').replace(/→/g, '->').replace(/[^\x00-\xFF]/g, '').trim();
+const fechaArchivo = iso => new Date(iso || Date.now()).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+
+/**
+ * Descarga una imagen (blob: de la vista previa o https de Storage) y la devuelve como JPEG base64.
+ * Pinta fondo blanco: un PNG transparente en JPEG quedaría negro.
+ * @returns {Promise<{datos: string, w: number, h: number}|null>}
+ */
+async function imagenParaPdf(url, ladoMax = 1400) {
+    if (!url) return null;
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`No se pudo descargar la imagen (HTTP ${resp.status}).`);
+    const objUrl = URL.createObjectURL(await resp.blob());
+    try {
+        const img = await new Promise((ok, mal) => {
+            const im = new Image();
+            im.onload = () => ok(im);
+            im.onerror = () => mal(new Error('El archivo no es una imagen legible.'));
+            im.src = objUrl;
+        });
+        const k = Math.min(1, ladoMax / Math.max(img.naturalWidth, img.naturalHeight));
+        const lienzo = document.createElement('canvas');
+        lienzo.width = Math.max(1, Math.round(img.naturalWidth * k));
+        lienzo.height = Math.max(1, Math.round(img.naturalHeight * k));
+        const ctx = lienzo.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+        ctx.drawImage(img, 0, 0, lienzo.width, lienzo.height);
+        return { datos: lienzo.toDataURL('image/jpeg', 0.85), w: lienzo.width, h: lienzo.height };
+    } finally { URL.revokeObjectURL(objUrl); }
+}
+
+/** Datos de una simulación guardada, listos para el PDF (tal como se calculó ese día). */
+function documentoDeGuardada(s) {
+    return {
+        e: s.entradas || {}, r: { alertas: [], ...(s.resultados || {}) }, prm: (s.parametros && s.parametros.params) || {},
+        nombre: s.nombre_referencia, fecha: fmtFechaHora(s.creado_en), fechaIso: s.creado_en,
+        estado: `Simulación guardada el ${fmtFechaHora(s.creado_en)} por ${s.creado_por || '—'}.`,
+        modificados: (s.parametros && s.parametros.modificados) || [],
+        foto: urlSegura(s.foto_url) || null,
+    };
+}
+
+/** Datos de lo que está en pantalla. */
+function documentoActual() {
+    if (modo === 'ver' && simVista) return documentoDeGuardada(simVista);
+    const e = leerEntradas();
+    return {
+        e, r: calcular(e, temp), prm: { ...temp.params },
+        nombre: e.nombre || 'Sin nombre de referencia', fecha: hoyTexto(), fechaIso: new Date().toISOString(),
+        estado: guardadaInfo && !sucio ? `Simulación guardada el ${guardadaInfo}.` : 'Borrador: simulación sin guardar.',
+        modificados: listarCambios().map(c => `${c.etiqueta}: ${textoValor(c.antes, c.tipo)} → ${textoValor(c.despues, c.tipo)}`),
+        foto: fotoPreview || fotoUrlExistente || null,
+    };
+}
+
+/** Mismas filas y nombres que la hoja SIMULADOR. */
+function filasPdf(e, r, prm) {
+    const esColombia = normalizarClave(e.pais).includes('COLOMBIA');
+    const tipo = e.linea ? e.linea.charAt(0) + e.linea.slice(1).toLowerCase() : '—';
+    return [
+        { sec: 'Producto' },
+        ['País de origen', e.pais || '—'], ['Categoría', e.sublinea || '—'], ['Género', e.genero || '—'], ['Tipo', tipo],
+        { sec: 'Costo' },
+        ['Costo FOB', esNumero(e.fob) ? fmtNum(e.fob, 2) : '—', { resaltar: true }],
+        ['Nacionalización', fmtPct(r.nacPct)],
+        [esColombia ? 'Costo en Bodega COP' : 'Costo en Bodega USD', fmtDinero(r.costoBodega)],
+        ['Dólar', esNumero(e.dolar) ? fmtNum(e.dolar, 2) : '—'],
+        ['Costo Certificados', fmtDinero(r.certificado)],
+        ['Costo pesos', fmtDinero(r.costoPesos), { negrita: true }],
+        { sec: 'Precio' },
+        ['PVP', fmtDinero(e.pvp, 0), { resaltar: true }],
+        ['Precio sin IVA', fmtDinero(r.precioSinIva)], ['Precio Distribuidor', fmtDinero(r.precioDist)],
+        ['Precio canal propio', fmtDinero(r.precioPropio)],
+        ['Venta distribuidores', fmtPct(prm.pct_venta_distribuidor)], ['Canales propios', fmtPct(prm.pct_canal_propio)],
+        ['Precio Neto Monastery', fmtDinero(r.precioNeto), { negrita: true }],
+        { sec: 'Resultado' },
+        ['Utilidad', fmtDinero(r.utilidad), { negrita: true }],
+        ['Margen Mínimo', fmtPct(r.margenMinimo, 1)],
+        ['Margen Monastery', r.listo ? fmtPct(r.margen, 1) : '—', { margen: true }],
+    ];
+}
+
+/** Arma el PDF y lo descarga. Lanza error si algo esencial falla (la imagen es opcional). */
+async function exportarPdf(doc) {
+    if (!window.jspdf || !window.jspdf.jsPDF) throw new Error('No cargó la librería de PDF. Revisa la conexión y recarga con Ctrl + Shift + R.');
+    const { e, r, prm } = doc;
+    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+    const W = 210, H = 297, M = 14, ANCHO = W - 2 * M, PIE = 14;
+    const AZUL = [30, 58, 138], TINTA = [17, 24, 39], GRIS = [107, 114, 128], BORDE = [209, 213, 219];
+
+    // Encabezado
+    pdf.setFillColor(...AZUL); pdf.rect(0, 0, W, 22, 'F');
+    try {
+        const logo = await imagenParaPdf('logo.png', 400);
+        if (logo) {
+            pdf.setFillColor(255, 255, 255); pdf.roundedRect(M, 4, 22, 14, 2, 2, 'F');
+            const k = Math.min(20 / logo.w, 12 / logo.h);
+            pdf.addImage(logo.datos, 'JPEG', M + 11 - logo.w * k / 2, 11 - logo.h * k / 2, logo.w * k, logo.h * k);
+        }
+    } catch (err) { log.warn('[pdf] No se pudo incluir el logo', err); }
+    pdf.setTextColor(255, 255, 255);
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(15); pdf.text('SIMULADOR DE COSTOS', M + 28, 11);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5); pdf.text('Monastery · Grupo Empresarial PEMC', M + 28, 16.5);
+    pdf.setFontSize(9); pdf.text(textoPdf(doc.fecha), W - M, 11, { align: 'right' });
+
+    // Nombre de la referencia
+    let y = 31;
+    pdf.setTextColor(...TINTA); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(14);
+    const lineasNombre = pdf.splitTextToSize(textoPdf(doc.nombre), ANCHO);
+    pdf.text(lineasNombre, M, y); y += lineasNombre.length * 6;
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(...GRIS);
+    pdf.text(textoPdf([e.sublinea, e.genero, e.pais].filter(Boolean).join(' · ')), M, y); y += 5;
+
+    // Tabla (igual a la hoja SIMULADOR)
+    const COL = 100, FILA = 6, SEC = 5;
+    pdf.setLineWidth(0.2); pdf.setDrawColor(...BORDE);
+    for (const f of filasPdf(e, r, prm)) {
+        if (f.sec) {
+            pdf.setFillColor(224, 231, 255); pdf.rect(M, y, ANCHO, SEC, 'F');
+            pdf.setTextColor(...AZUL); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(7.5);
+            pdf.text(f.sec.toUpperCase(), M + 3, y + 3.5);
+            y += SEC; continue;
+        }
+        const [etq, valor, op = {}] = f;
+        const alto = op.margen ? 9 : FILA;
+        let fondoValor = [255, 255, 255], colorValor = TINTA;
+        if (op.resaltar) fondoValor = [254, 243, 199];
+        if (op.margen && r.cumple === true) { fondoValor = [236, 253, 245]; colorValor = [4, 120, 87]; }
+        if (op.margen && r.cumple === false) { fondoValor = [254, 242, 242]; colorValor = [185, 28, 28]; }
+        pdf.setFillColor(...(op.resaltar ? [254, 243, 199] : [248, 250, 252])); pdf.rect(M, y, COL, alto, 'FD');
+        pdf.setFillColor(...fondoValor); pdf.rect(M + COL, y, ANCHO - COL, alto, 'FD');
+        const tam = op.margen ? 12 : 9;
+        pdf.setFontSize(tam); pdf.setTextColor(...TINTA);
+        pdf.setFont('helvetica', op.margen || op.negrita ? 'bold' : 'normal');
+        pdf.text(textoPdf(etq), M + 3, y + alto / 2 + tam * 0.13);
+        pdf.setFont('helvetica', op.margen || op.negrita || op.resaltar ? 'bold' : 'normal');
+        pdf.setTextColor(...colorValor);
+        pdf.text(textoPdf(valor), W - M - 3, y + alto / 2 + tam * 0.13, { align: 'right' });
+        y += alto;
+    }
+
+    // Veredicto
+    y += 6;
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(10);
+    if (r.cumple === true) { pdf.setTextColor(4, 120, 87); pdf.text('CUMPLE el margen mínimo.', M, y); }
+    else if (r.cumple === false) { pdf.setTextColor(185, 28, 28); pdf.text('POR DEBAJO del margen mínimo.', M, y); }
+    else { pdf.setTextColor(...GRIS); pdf.text('Sin margen mínimo para comparar.', M, y); }
+
+    // Parámetros usados (para que el PDF se explique solo)
+    y += 5;
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7.5); pdf.setTextColor(...GRIS);
+    const usados = `Parámetros usados: IVA ${fmtPct(prm.iva)} · Precio distribuidor ${fmtPct(prm.factor_distribuidor)} del precio sin IVA · ` +
+        `Certificado general ${fmtDinero(prm.certificado_general, 0)} · Certificado CAP/GORRA ${fmtDinero(prm.certificado_gorra, 0)}` +
+        (r.margenMinimoFuente ? ` · Margen mínimo tomado de ${r.margenMinimoFuente}` : '') + '.';
+    const lineasUsados = pdf.splitTextToSize(textoPdf(usados), ANCHO);
+    pdf.text(lineasUsados, M, y); y += lineasUsados.length * 3.4;
+    const avisos = [...(doc.modificados || []).map(m => `Parámetro NO oficial: ${m}`), ...(r.alertas || [])];
+    if (avisos.length) {
+        pdf.setTextColor(146, 64, 14);
+        const lineas = pdf.splitTextToSize(textoPdf(avisos.join(' | ')), ANCHO);
+        pdf.text(lineas, M, y); y += lineas.length * 3.4;
+    }
+
+    // Imagen ABAJO: ocupa el espacio que queda; si es muy poco, pasa a una página nueva
+    if (doc.foto) {
+        try {
+            const img = await imagenParaPdf(doc.foto);
+            y += 4;
+            if (H - PIE - y < 60) { pdf.addPage(); y = M; }
+            const altoDisp = H - PIE - y - 6;
+            const k = Math.min(ANCHO / img.w, altoDisp / img.h);
+            const w = img.w * k, h = img.h * k;
+            pdf.setFont('helvetica', 'bold'); pdf.setFontSize(7.5); pdf.setTextColor(...GRIS);
+            pdf.text('IMAGEN', M, y + 3);
+            pdf.addImage(img.datos, 'JPEG', M + (ANCHO - w) / 2, y + 5, w, h);
+            pdf.setDrawColor(...BORDE); pdf.rect(M + (ANCHO - w) / 2, y + 5, w, h);
+        } catch (err) {
+            log.warn('[pdf] No se pudo incluir la imagen', err);
+            y += 6; pdf.setFont('helvetica', 'italic'); pdf.setFontSize(8); pdf.setTextColor(...GRIS);
+            pdf.text('No se pudo incluir la imagen en el PDF.', M, y);
+        }
+    }
+
+    // Pie en todas las páginas
+    const total = pdf.getNumberOfPages();
+    for (let i = 1; i <= total; i++) {
+        pdf.setPage(i);
+        pdf.setDrawColor(...BORDE); pdf.line(M, H - PIE + 2, W - M, H - PIE + 2);
+        pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7); pdf.setTextColor(...GRIS);
+        pdf.text(textoPdf(`${doc.estado} PDF generado el ${fmtFechaHora(new Date().toISOString())} por ${miCorreo}.`), M, H - PIE + 6);
+        pdf.text(`Página ${i} de ${total}`, W - M, H - PIE + 6, { align: 'right' });
+    }
+
+    const base = normalizarClave(doc.nombre).replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 50) || 'SIMULACION';
+    pdf.save(`Simulacion_${base}_${fechaArchivo(doc.fechaIso)}.pdf`);
+}
+
+/** Botón "Exportar PDF": lo que está en pantalla (borrador o simulación guardada abierta). */
+async function exportarPdfPantalla() {
+    const btn = $('btnPdf');
+    const doc = documentoActual();
+    if (modo === 'editar' && !doc.r.listo) { avisar('Completa la simulación (país, categoría, costo FOB, dólar y PVP) para exportarla.', { error: true }); return; }
+    btn.disabled = true; const texto = btn.textContent; btn.textContent = '⏳ Generando PDF…';
+    try { await exportarPdf(doc); }
+    catch (err) { log.error('[pdf] No se pudo generar el PDF', err); avisar(`No se pudo generar el PDF: ${textoError(err)}`, { error: true, ms: 6000 }); }
+    finally { btn.textContent = texto; btn.disabled = false; if (modo === 'editar') recalcular(); }
+}
+
+/** Botón PDF de la lista de guardadas: trae el registro completo y exporta sin abrirlo. */
+async function exportarPdfGuardada(id, boton) {
+    boton.disabled = true;
+    try {
+        const { data, error } = await supabase.from('sim_simulaciones').select('*').eq('id', id).single();
+        if (error) throw error;
+        await exportarPdf(documentoDeGuardada(data));
+    } catch (err) {
+        log.error('[pdf] No se pudo exportar la simulación guardada', err);
+        avisar(`No se pudo generar el PDF: ${textoError(err)}`, { error: true, ms: 6000 });
+    } finally { boton.disabled = false; }
+}
+
+// =====================================================================
 // Nueva simulación
 // =====================================================================
 function habilitarEntradas() { for (const el of Object.values(ENTRADAS)) el.disabled = false; }
@@ -1297,7 +1535,7 @@ function nuevaSimulacion(forzar = false) {
     quitarFoto();
     $('avisoVer').hidden = true;
     $('hojaFecha').textContent = hoyTexto();
-    sucio = false;
+    sucio = false; guardadaInfo = null;
     recalcular();
 }
 
@@ -1310,7 +1548,7 @@ function cerrarModal(id) { $(id).classList.remove('abierto'); }
 // =====================================================================
 // Eventos
 // =====================================================================
-function marcarSucio() { if (modo === 'editar') sucio = true; }
+function marcarSucio() { if (modo === 'editar') { sucio = true; guardadaInfo = null; } }
 
 ENTRADAS.pais.addEventListener('change', () => { marcarSucio(); recalcular(); });
 ENTRADAS.linea.addEventListener('change', () => { marcarSucio(); recalcular(); });
@@ -1376,6 +1614,7 @@ document.addEventListener('paste', ev => {
 $('btnNueva').addEventListener('click', () => nuevaSimulacion());
 $('btnGuardar').addEventListener('click', guardarSimulacion);
 $('btnGuardadas').addEventListener('click', abrirGuardadas);
+$('btnPdf').addEventListener('click', exportarPdfPantalla);
 $('btnParametros').addEventListener('click', () => { pintarTablasParametros(); abrirModal('modalParametros'); });
 $('btnVerCambios').addEventListener('click', () => { pintarTablasParametros(); abrirModal('modalParametros'); });
 $('btnRestaurar').addEventListener('click', restaurarOficiales);
@@ -1428,6 +1667,7 @@ $('modalParametros').addEventListener('click', ev => {
 });
 $('listaGuardadas').addEventListener('click', ev => {
     const ver = ev.target.closest('[data-ver]'); if (ver) { verSimulacion(Number(ver.dataset.ver)); return; }
+    const pdf = ev.target.closest('[data-pdf]'); if (pdf) { exportarPdfGuardada(Number(pdf.dataset.pdf), pdf); return; }
     const borrar = ev.target.closest('[data-borrar]'); if (borrar) eliminarSimulacion(Number(borrar.dataset.borrar));
 });
 
