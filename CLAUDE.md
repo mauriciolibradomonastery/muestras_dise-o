@@ -68,6 +68,7 @@ RLS está **activo** en todas las tablas. Solo el rol `authenticated` tiene acce
 | `trg_prendas_sin_base64` | BEFORE INSERT/UPDATE OF `fotoUrl` en `prendas`: rechaza fotos en base64 (`data:`). Aplica a todos, también al SQL Editor. Script 17. | — |
 | Triggers de género | `trg_prendas_genero` (prendas.genero) y `trg_dpto_tecnico_genero` (dpto_tecnico.datos[3]), BEFORE INSERT/UPDATE. | — |
 | esquema `respaldo` | Copias de seguridad: `dpto_tecnico_20261023`, `prendas_20261023`, `genero_prendas_20261125`, `genero_dpto_tecnico_20261125`, `genero_historico_20261125`, `fotos_prendas_20261125` (las 345 fotos base64 antes de migrarlas; ver vuelta atrás en `sql/16`). No expuesto por la API. | — |
+| **Simulador de costos** (script 19, 2026-12-15) | `sim_rangos_pvp` (PVP por sublínea + género; leer todos, editar solo `es_editor_costeo()`), `sim_simulaciones` (simulaciones guardadas con copia de parámetros; autor y fecha los pone el trigger `trg_sim_simulaciones_sello`; cambiar/borrar solo autor o editor de costeo) y bucket `simulador-fotos`. Parámetros: `prod_parametros`, `prod_nacionalizacion`, `wip_margenes_minimos`. | lectura/escritura |
 | Storage bucket `dpto-tecnico` | Fotos y PDFs de auditoría (`getPublicUrl`, bucket público; pasar a privado quedó en pausa, ver §10, 3.2). | — |
 
 ### Mapa del arreglo `dpto_tecnico.datos` (índices 0–29)
@@ -221,7 +222,7 @@ Si el histórico no carga, muestra un aviso rojo (cifras incompletas).
 - Scripts ya aplicados (en orden): `01_respaldo_y_diagnostico`, `02_guardado_por_campo`,
   `04_prueba_guardado`, `05_tabla_historico`, `06_carga_historico_2026_01_a_07`, renombrado de 4 proveedores,
   borrado de 6 duplicados histórico↔sistema, `07_festivos`, `08_historial_cambios_dpto` (2026-11-24),
-  `09_unificar_genero` (2026-11-25), `10_bloqueo_campos_diseno` (2026-11-25), `11_actualizar_desde_diseno` (2026-11-25), `12_guardar_medidas_auditoria` (2026-11-25), `13_guardar_detalle_auditoria` (2026-11-25), `14_tiempo_real_dpto_tecnico` (2026-11-25), `15_bucket_inventario_fotos` (2026-11-25), `16_respaldo_fotos_prendas` + migración de fotos (2026-11-25), `17_candado_fotos_base64` (2026-11-26), `18_auditorias_en_equipo` (2026-11-26). (`03_seguridad_rls` no fue necesario.)
+  `09_unificar_genero` (2026-11-25), `10_bloqueo_campos_diseno` (2026-11-25), `11_actualizar_desde_diseno` (2026-11-25), `12_guardar_medidas_auditoria` (2026-11-25), `13_guardar_detalle_auditoria` (2026-11-25), `14_tiempo_real_dpto_tecnico` (2026-11-25), `15_bucket_inventario_fotos` (2026-11-25), `16_respaldo_fotos_prendas` + migración de fotos (2026-11-25), `17_candado_fotos_base64` (2026-11-26), `18_auditorias_en_equipo` (2026-11-26), `19_simulador_costos` (2026-12-15). (`03_seguridad_rls` no fue necesario.)
 - **Versión de la librería de Supabase:** fijada en `2.119.2`. Para cambiarla, reemplazar `supabase-js@2.119.2`
   en **todos** los archivos (comprobar con `grep -rn "supabase-js@" --include=*.html --include=*.js .`),
   probar en una rama y publicar todo junto. Nunca volver a `@2` ni a la dirección sin versión.
