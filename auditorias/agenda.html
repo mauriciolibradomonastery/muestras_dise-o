@@ -216,7 +216,8 @@
     .linea.sin-prog { border-left-color: #A39C94; }
     .linea .l-pend { font-size: 12px; color: var(--texto); margin-top: 2px; }
     .chips-color { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-    .chip-color { font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--borde); background: #fff; cursor: pointer; font-family: inherit; color: var(--tinta); }
+    .chip-color { font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--borde); background: #fff; cursor: pointer; font-family: inherit; color: var(--tinta); box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+    .chip-color:hover { filter: brightness(0.95); text-decoration: underline; }
     .chip-color.hecho { background: #EEF7F2; border-color: #BFE2D0; color: var(--verde); }
     .chip-color.programado { background: #EFF4FE; border-color: #C9D8F5; color: var(--azul); }
     .chip-color.en_curso { background: #FEF8EE; border-color: #F5D9A8; color: var(--ambar); }
@@ -241,6 +242,20 @@
     .linea .l-estado { font-size: 13px; color: var(--texto); }
     .linea .l-estado b { color: var(--tinta); }
     .vacio-lineas { background: #fff; border: 1px dashed var(--borde); border-radius: 12px; padding: 24px; text-align: center; color: var(--texto-claro); font-size: 14px; }
+
+    /* Aviso: la referencia ya tiene subprocesos */
+    .aviso-sub { display: none; margin-top: 10px; padding: 12px 14px; border-radius: 10px; background: #FEF8EE; border: 1px solid #F5D9A8; color: #7A3E06; font-size: 13px; line-height: 1.5; }
+    .aviso-sub.visible { display: block; }
+    .aviso-sub b { color: #5C2E04; }
+    .opc-verif { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+    .opc-verif button { text-align: left; padding: 14px 16px; border-radius: 10px; border: 1px solid var(--borde); background: #fff; font-family: inherit; font-size: 14px; cursor: pointer; color: var(--tinta); }
+    .opc-verif button b { display: block; font-size: 15px; }
+    .opc-verif button small { display: block; color: var(--texto-claro); margin-top: 3px; font-size: 12px; }
+    .opc-verif button.recomendada { border: 2px solid var(--verde); background: #EEF7F2; }
+    .opc-verif button:hover { filter: brightness(0.97); }
+    .caja-suelta { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: #FEF8EE; border: 1px solid #F5D9A8; font-size: 13px; color: #7A3E06; }
+    .caja-suelta h3 { margin: 0 0 6px; font-size: 15px; color: #5C2E04; }
+    .caja-suelta .fs-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff; border: 1px solid var(--borde); border-radius: 8px; padding: 10px 12px; margin-top: 8px; color: var(--tinta); }
 
     /* Pendientes de re-auditoría */
     .bloque-reaud { margin-top: 32px; }
@@ -365,7 +380,8 @@
             <div class="campo ancho"><label for="fReferencia">Referencia a auditar</label>
                 <input type="text" id="fReferencia" list="listaReferencias" placeholder="Escribe para buscar..." autocomplete="off">
                 <datalist id="listaReferencias"></datalist>
-                <div class="pista" id="pistaRef">Se toma de la base de producción. Al elegirla se llenan colección, línea y SKU.</div></div>
+                <div class="pista" id="pistaRef">Se toma de la base de producción. Al elegirla se llenan colección, línea y SKU.</div>
+                <div class="aviso-sub" id="avisoSubprocesos"></div></div>
 
             <div class="campo"><label for="fColeccion">Colección</label>
                 <input type="text" id="fColeccion"></div>
@@ -393,6 +409,17 @@
             <button class="btn" id="btnCancelarCita" style="display:none; color:#8C2026; border-color:#E8C4C6;">Cancelar auditoría</button>
             <button class="btn-guardar" id="btnGuardar">Programar</button>
         </div>
+    </div>
+</div>
+
+<!-- Verificar: la referencia ya tiene subprocesos -->
+<div class="fondo" id="modalVerificar" style="z-index:80;">
+    <div class="hoja" style="max-width:560px;">
+        <div class="hoja-cabeza">
+            <h2>⚠ Verificar referencia</h2>
+            <button class="cerrar" id="btnCerrarVerificar">✕</button>
+        </div>
+        <div style="padding: 20px 24px; background:#FDFBF7;" id="cuerpoVerificar"></div>
     </div>
 </div>
 
@@ -461,7 +488,7 @@
 </div>
 
 <script type="module">
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
 const supabase = createClient(
     'https://emljzsxypeqecevffmwr.supabase.co',
@@ -510,23 +537,16 @@ const esc = function(t) { return String(t == null ? '' : t).replace(/[<>"&]/g, f
 const fechaCorta = function(f) { if (!f) return ''; const d = new Date(f + 'T00:00:00'); return d.getDate() + ' ' + MESES[d.getMonth()].slice(0, 3); };
 
 // ---------- Eliminar una auditoría con todo lo suyo ----------
-// (2026-11-26) Primero se elimina la AUDITORÍA: la base borra sola, en la misma operación, sus
-// cantidades, defectos, medidas, pruebas y evidencias (llaves con ON DELETE CASCADE).
-// Antes se borraba primero el contenido y al final la auditoría: desde que el equipo puede editar
-// cualquier auditoría (sql/18), alguien sin permiso para eliminarla la habría dejado VACÍA.
-// Ahora, si no hay permiso, no se borra nada. Los archivos de Storage se quitan solo si se eliminó.
 async function eliminarAuditoria(id) {
+    const tablas = ['auditoria_cantidades', 'auditoria_defectos', 'auditoria_medidas', 'auditoria_pruebas', 'auditoria_evidencias'];
+    await Promise.all(tablas.map(function(t) { return supabase.from(t).delete().eq('auditoria_id', id); }));
+    try {
+        const { data: archivos } = await supabase.storage.from('auditorias-evidencias').list(String(id));
+        if (archivos && archivos.length) await supabase.storage.from('auditorias-evidencias').remove(archivos.map(function(a) { return id + '/' + a.name; }));
+    } catch (e) { console.warn(e); }
     const { data, error } = await supabase.from('auditorias').delete().eq('id', id).select('id');
     if (error) throw error;
     if (!data || !data.length) throw new Error('La base de datos no permitió eliminarla. Revisa que el paso 1 (permiso para eliminar) se haya ejecutado.');
-    try {
-        const { data: archivos, error: errLista } = await supabase.storage.from('auditorias-evidencias').list(String(id));
-        if (errLista) throw errLista;
-        if (archivos && archivos.length) {
-            const { error: errQuitar } = await supabase.storage.from('auditorias-evidencias').remove(archivos.map(function(a) { return id + '/' + a.name; }));
-            if (errQuitar) throw errQuitar;
-        }
-    } catch (e) { console.warn('[agenda] La auditoría se eliminó, pero no se pudieron quitar sus fotos de evidencia:', id, e); }
 }
 let esquemaAuditoras = {};
 let lunes = inicioSemana(new Date());
@@ -651,6 +671,101 @@ async function cargarAuditorias() {
     pintar();
     cargarLineas();
     cargarPendientes();
+}
+
+// ---------- Verificar si la referencia ya tiene subprocesos ----------
+const refLimpia = function(t) { return String(t || '').trim().toUpperCase(); };
+const patronExacto = function(t) { return String(t || '').trim().replace(/[\\%_]/g, function(c) { return '\\' + c; }); };
+// Devuelve las líneas de proceso de esa referencia, con su avance y si ya tienen una final vinculada
+async function lineasDeReferencia(referencia) {
+    const tp = tipoProceso(), ref = refLimpia(referencia);
+    if (!tp || !ref) return [];
+    const { data, error } = await supabase.from('auditorias')
+        .select('id, linea_id, subproceso, color_proceso, estado, fecha_programada, fecha_auditoria, proveedor_id, auditora_id, referencia, sku, numero_factura')
+        .eq('tipo_id', tp.id).neq('estado', 'cancelada').ilike('referencia', patronExacto(ref));
+    if (error || !data || !data.length) return [];
+    const grupos = {};
+    data.filter(function(r) { return refLimpia(r.referencia) === ref; }).forEach(function(r) { const k = r.linea_id || r.id; (grupos[k] = grupos[k] || []).push(r); });
+    const ids = Object.keys(grupos).map(Number);
+    if (!ids.length) return [];
+    const tf = tipoFinal();
+    let finales = [];
+    if (tf) {
+        const r2 = await supabase.from('auditorias').select('id, linea_id, estado, resultado, fecha_programada, fecha_auditoria').eq('tipo_id', tf.id).neq('estado', 'cancelada').in('linea_id', ids);
+        finales = r2.data || [];
+    }
+    return ids.map(function(id) {
+        const filas = grupos[id];
+        const subs = SUBPROCESOS.filter(function(s) { return filas.some(function(f) { return (f.subproceso || 'corte') === s.clave; }); }).map(function(s) {
+            const deSub = filas.filter(function(f) { return (f.subproceso || 'corte') === s.clave; });
+            const hechas = deSub.filter(function(f) { return f.estado === 'finalizada'; }).length;
+            return s.nombre + ' (' + hechas + '/' + deSub.length + ')';
+        });
+        const prov = proveedores.find(function(p) { return p.id === filas[0].proveedor_id; });
+        return { id: id, filas: filas, subprocesos: subs, proveedor: prov ? prov.nombre : '', final: finales.find(function(f) { return f.linea_id === id; }) || null };
+    });
+}
+const textoLinea = function(l) { return '<b>' + esc(l.subprocesos.join(' · ')) + '</b>' + (l.proveedor ? ' · ' + esc(l.proveedor) : ''); };
+const esTipoFinal = function(id) { const t = tipos.find(function(x) { return String(x.id) === String(id); }); return !!t && normal(t.nombre).indexOf('final') === 0; };
+
+// Aviso dentro del formulario (al escribir la referencia o elegir el tipo "Final")
+let verificacionActual = { ref: '', lineas: [] };
+async function revisarSubprocesosFormulario() {
+    const caja = $('avisoSubprocesos');
+    const ref = refLimpia($('fReferencia').value);
+    if (!esTipoFinal($('fTipo').value) || !ref || (editando && editando.linea_id)) { caja.classList.remove('visible'); verificacionActual = { ref: ref, lineas: [] }; return; }
+    const lineas = await lineasDeReferencia(ref);
+    if (refLimpia($('fReferencia').value) !== ref) return;   // cambió mientras se consultaba
+    verificacionActual = { ref: ref, lineas: lineas };
+    if (!lineas.length) { caja.classList.remove('visible'); return; }
+    caja.innerHTML = '⚠ <b>Verificar:</b> la referencia <b>' + esc(ref) + '</b> ya tiene subprocesos registrados.<br>' +
+        lineas.map(function(l) { return '• ' + textoLinea(l) + (l.final ? ' · <b style="color:var(--vino)">ya tiene auditoría final (' + fechaCorta(l.final.fecha_auditoria || l.final.fecha_programada) + ')</b>' : ''); }).join('<br>') +
+        '<br>Lo recomendable es programar la final desde <b>"Auditorías en proceso"</b>, o vincularla al guardar.';
+    caja.classList.add('visible');
+}
+$('fTipo').addEventListener('change', revisarSubprocesosFormulario);
+$('fReferencia').addEventListener('change', revisarSubprocesosFormulario);
+
+// Ventana al guardar: decide si vincular la final a la línea de proceso
+function preguntarVerificacion(ref, lineas) {
+    return new Promise(function(resolver) {
+        const libres = lineas.filter(function(l) { return !l.final; });
+        let html = '<p style="margin:0; font-size:14px; line-height:1.5;">La referencia <b>' + esc(ref) + '</b> ya tiene <b>subprocesos</b> registrados:</p>' +
+            '<div style="margin-top:10px; font-size:13px; line-height:1.6;">' + lineas.map(function(l) {
+                return '• ' + textoLinea(l) + (l.final ? '<br><span style="color:var(--vino); font-weight:600;">&nbsp;&nbsp;Ya tiene una auditoría final vinculada (' + fechaCorta(l.final.fecha_auditoria || l.final.fecha_programada) + ' · ' + (l.final.estado === 'finalizada' ? String(l.final.resultado || '').toUpperCase() : 'programada') + ')</span>' : '');
+            }).join('<br>') + '</div>' +
+            '<div class="opc-verif">' +
+                libres.map(function(l, i) {
+                    return '<button class="recomendada" data-op="vincular" data-linea="' + l.id + '"><b>✓ Vincular a la línea de proceso' + (libres.length > 1 ? ' ' + (i + 1) : '') + ' (recomendado)</b>' +
+                        '<small>La final queda unida a sus subprocesos: sale de "Auditorías en proceso" y el informe mostrará el historial de proceso.</small></button>';
+                }).join('') +
+                '<button data-op="crear"><b>Crear sin vincular</b><small>Solo si es otra orden de compra o un lote distinto de la misma referencia.</small></button>' +
+                '<button data-op="volver"><b>Volver a revisar</b><small>No guarda nada.</small></button>' +
+            '</div>';
+        $('cuerpoVerificar').innerHTML = html;
+        const cerrar = function(r) { $('modalVerificar').classList.remove('abierto'); resolver(r); };
+        $('cuerpoVerificar').querySelectorAll('[data-op]').forEach(function(b) {
+            b.addEventListener('click', function() { cerrar(b.dataset.op === 'vincular' ? { op: 'vincular', linea: +b.dataset.linea } : { op: b.dataset.op }); });
+        });
+        $('btnCerrarVerificar').onclick = function() { cerrar({ op: 'volver' }); };
+        $('modalVerificar').classList.add('abierto');
+    });
+}
+// Copia la foto de la prenda y el PDF de patronaje de la línea a la final, si la final no los tiene
+async function copiarArchivosDeLinea(lineaId, finalId) {
+    try {
+        const { data: filas } = await supabase.from('auditorias').select('id').or('linea_id.eq.' + lineaId + ',id.eq.' + lineaId);
+        const ids = (filas || []).map(function(f) { return f.id; });
+        if (!ids.length) return;
+        const [refs, propias] = await Promise.all([
+            supabase.from('auditoria_evidencias').select('url, nombre, observacion').in('auditoria_id', ids).in('nombre', ['Foto Prenda Referencia', 'Informe de Patronaje']),
+            supabase.from('auditoria_evidencias').select('nombre').eq('auditoria_id', finalId).in('nombre', ['Foto Prenda Referencia', 'Informe de Patronaje'])
+        ]);
+        const yaTiene = new Set((propias.data || []).map(function(e) { return e.nombre; }));
+        const unicos = {}; (refs.data || []).forEach(function(r) { if (!yaTiene.has(r.nombre)) unicos[r.nombre] = r; });
+        const copias = Object.values(unicos).map(function(r) { return { auditoria_id: finalId, url: r.url, nombre: r.nombre, observacion: r.observacion || '' }; });
+        if (copias.length) await supabase.from('auditoria_evidencias').insert(copias);
+    } catch (e) { console.warn(e); }
 }
 
 // ---------- Pendientes de re-auditoría ----------
@@ -959,12 +1074,13 @@ function pintarPanelLinea() {
 
     let html = '<div style="font-size:13px; color:var(--texto-claro); margin-bottom:16px;">' + esc(prov ? prov.nombre : '') +
         (l.base.numero_factura ? ' · OC ' + esc(l.base.numero_factura) : '') + (l.base.sku ? ' · SKU ' + esc(l.base.sku) : '') + '</div>';
+    html += '<div class="pista" style="font-size:12px; margin:-6px 0 12px;">Toca un <b>color</b> para abrir su revisión: completarla, agregar comentarios o fotos, o finalizarla.</div>';
     html += '<div class="sub-lista">' + l.estados.map(function(e, i) {
         const permitido = i <= l.maxOrden || (l.puedeAvanzar && i === l.maxOrden + 1);
         const resumen = e.filas.length ? e.hechas + ' de ' + e.filas.length + ' color(es) realizados' : etiqueta[e.estado];
         const chips = e.filas.map(function(f) {
             const est = f.estado === 'finalizada' ? 'hecho' : f.estado === 'en_curso' ? 'en_curso' : 'programado';
-            const txt = (f.color_proceso || 'Sin color') + ' · ' + (est === 'hecho' ? '✓' : est === 'en_curso' ? 'en curso' : fechaCorta(f.fecha_programada));
+            const txt = (est === 'hecho' ? '✓ ' : '✏️ ') + (f.color_proceso || 'Sin color') + ' · ' + (est === 'hecho' ? 'ver / editar' : est === 'en_curso' ? 'continuar' : fechaCorta(f.fecha_programada) + ' · abrir');
             return '<button class="chip-color ' + est + '" title="' + (est === 'hecho' ? 'Ver / editar' : 'Abrir') + ' · ' + esc(auditoraNombre(f.auditora_id)) + '" onclick="irSubproceso(' + f.id + ')">' + esc(txt) + '</button>';
         }).join('');
         return '<div class="sub-fila ' + e.estado + '" style="flex-wrap:wrap;"><div class="num">' + (i + 1) + '</div><div class="nombre">' + e.sub.nombre + '<small>' + resumen + '</small>' +
@@ -997,8 +1113,36 @@ function pintarPanelLinea() {
                 '<div class="campo"><label>Hora</label><input type="time" id="finHora" value="08:00"></div>' +
             '</div><button class="btn-final" onclick="programarFinal()">Programar auditoría final</button></div>';
     }
+    html += '<div id="finalesSueltas"></div>';
     $('cuerpoLinea').innerHTML = html;
+    buscarFinalesSueltas(l);
 }
+// Auditorías finales de la misma referencia creadas desde cero (sin vincular a esta línea)
+async function buscarFinalesSueltas(l) {
+    const tf = tipoFinal(), ref = refLimpia(l.base.referencia);
+    if (!tf || !ref) return;
+    const { data } = await supabase.from('auditorias').select('id, referencia, estado, resultado, fecha_programada, fecha_auditoria, auditora_id, numero_factura')
+        .eq('tipo_id', tf.id).neq('estado', 'cancelada').is('linea_id', null).ilike('referencia', patronExacto(ref));
+    const sueltas = (data || []).filter(function(f) { return refLimpia(f.referencia) === ref; });
+    if (!sueltas.length || lineaAbierta !== l || !$('finalesSueltas')) return;
+    const nombreAud = function(id) { const u = usuarios.find(function(x) { return x.id === id; }); return u ? u.nombre : ''; };
+    $('finalesSueltas').innerHTML = '<div class="caja-suelta"><h3>⚠ Ya existe una auditoría final de esta referencia sin vincular</h3>' +
+        'Se creó desde cero, por eso esta línea sigue en "Auditorías en proceso". Si es la misma orden, vincúlala:' +
+        sueltas.map(function(f) {
+            return '<div class="fs-item"><span><b>Final · ' + fechaCorta(f.fecha_auditoria || f.fecha_programada) + '</b> · ' + esc(nombreAud(f.auditora_id)) +
+                ' · ' + (f.estado === 'finalizada' ? String(f.resultado || '').toUpperCase() : 'programada') + (f.numero_factura ? ' · OC ' + esc(f.numero_factura) : '') + '</span>' +
+                '<button class="btn-mini" onclick="vincularFinalExistente(' + f.id + ')">Vincular a esta línea</button></div>';
+        }).join('') + '</div>';
+}
+window.vincularFinalExistente = async function(idFinal) {
+    const l = lineaAbierta; if (!l) return;
+    if (!confirm('¿Vincular esa auditoría final a la línea de proceso de ' + (l.base.referencia || '') + '?\n\nLa línea saldrá de "Auditorías en proceso" y el informe de la final mostrará sus subprocesos.')) return;
+    const { error } = await supabase.from('auditorias').update({ linea_id: l.id }).eq('id', idFinal);
+    if (error) { $('mensajeLinea').className = 'mensaje error'; $('mensajeLinea').textContent = 'No se pudo vincular: ' + error.message; return; }
+    await copiarArchivosDeLinea(l.id, idFinal);
+    $('modalLinea').classList.remove('abierto');
+    await cargarAuditorias();
+};
 window.prepararRevision = function(clave) {
     $('sigSub').value = clave;
     $('cajaRevision').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1185,6 +1329,8 @@ function abrirHoja(cita) {
     // Un subproceso ya creado no cambia de lugar en la línea
     $('fSubproceso').disabled = !!(cita && cita.subproceso);
     actualizarCampoSubproceso();
+    $('avisoSubprocesos').classList.remove('visible');
+    revisarSubprocesosFormulario();
     $('modal').classList.add('abierto');
 }
 
@@ -1274,6 +1420,21 @@ $('btnGuardar').addEventListener('click', async () => {
         msg.className = 'mensaje error'; msg.textContent = 'Faltan datos obligatorios.'; return;
     }
 
+    // Auditoría final de una referencia que ya tiene subprocesos: verificar antes de guardar
+    let lineaVinculada = null;
+    if (esTipoFinal(datos.tipo_id) && datos.referencia && !(editando && editando.linea_id)) {
+        const lineas = verificacionActual.ref === datos.referencia && verificacionActual.lineas.length ? verificacionActual.lineas : await lineasDeReferencia(datos.referencia);
+        if (lineas.length) {
+            const r = await preguntarVerificacion(datos.referencia, lineas);
+            if (r.op === 'volver') return;
+            if (r.op === 'vincular') {
+                lineaVinculada = lineas.find(function(l) { return l.id === r.linea; });
+                datos.linea_id = r.linea;
+                datos.nota_programacion = [datos.nota_programacion, 'Vinculada a la línea de proceso (' + lineaVinculada.subprocesos.join(', ') + ').'].filter(Boolean).join(' ');
+            }
+        }
+    }
+
     const btn = $('btnGuardar');
     btn.disabled = true; btn.textContent = 'Guardando…';
 
@@ -1288,6 +1449,7 @@ $('btnGuardar').addEventListener('click', async () => {
         // Una auditoría de proceso nueva inicia su propia línea
         if (esProc) await supabase.from('auditorias').update({ linea_id: idGuardado }).eq('id', idGuardado);
     }
+    if (lineaVinculada && idGuardado) await copiarArchivosDeLinea(lineaVinculada.id, idGuardado);
 
     // Subir fotografía de referencia si existe
     const archivoFoto = $('fFotoRef').files[0];
