@@ -29,7 +29,7 @@ Reglas de esta página:
     Pasan a ser oficiales únicamente si un editor de costeo pulsa "Guardar como oficiales".
   · Una simulación guardada (sim_simulaciones, sql/19) conserva una copia de los parámetros
     de ese día: al consultarla se ve lo que se calculó entonces, no se recalcula sola.
-  · La foto se sube a Storage (bucket simulador-fotos); si la subida falla, no se guarda nada.
+  · Hasta 3 fotos (columna fotos, sql/21) en Storage (bucket simulador-fotos); si una subida falla, no se guarda nada.
   · "Exportar PDF" (jsPDF 2.5.2) descarga lo que está en pantalla o una guardada; la imagen va abajo.
 =====================================================================
 -->
@@ -148,12 +148,31 @@ Reglas de esta página:
     .caja-imagen:hover, .caja-imagen.encima { border-color: #1e3a8a; background: #eef2ff; color: #1e3a8a; }
     .caja-imagen.bloqueada { cursor: default; }
     .caja-imagen.bloqueada:hover { border-color: #cbd5e1; background: #fafafa; color: #9ca3af; }
-    .caja-imagen img { max-width: 100%; max-height: 560px; object-fit: contain; border-radius: 6px; }
+    .caja-imagen img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; display: block; }
+    /* Con fotos: el recuadro conserva su tamaño y las fotos se reparten en columnas iguales (1, 2 o 3) */
+    .caja-imagen.con-fotos { height: 520px; cursor: default; padding: 34px 12px 12px; display: block; }
+    .caja-imagen.con-fotos:hover { border-color: #cbd5e1; background: #fafafa; }
+    .galeria { display: grid; gap: 10px; height: 100%; grid-template-rows: minmax(0, 1fr); }
+    .caja-imagen.con-fotos #contenidoImagen { height: 100%; }
+    .foto-celda img { width: 100%; height: 100%; object-fit: contain; border-radius: 0; }
+    .galeria.n1 { grid-template-columns: 1fr; }
+    .galeria.n2 { grid-template-columns: repeat(2, 1fr); }
+    .galeria.n3 { grid-template-columns: repeat(3, 1fr); }
+    .foto-celda { position: relative; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center;
+        background: #fff; border-radius: 8px; overflow: hidden; }
+    .quitar-foto { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; padding: 0;
+        justify-content: center; background: rgba(17,24,39,.6); color: #fff; font-size: 16px; line-height: 1; }
+    .quitar-foto:hover { background: #b91c1c; }
+    .btn-mas-foto { position: absolute; right: 12px; bottom: 12px; width: 42px; height: 42px; border-radius: 50%;
+        padding: 0; justify-content: center; background: #1e3a8a; color: #fff; font-size: 26px; font-weight: 400;
+        line-height: 1; box-shadow: 0 6px 16px rgba(30,58,138,.35); z-index: 2; }
+    .btn-mas-foto:hover { background: #1e40af; }
+    .mini-wrap { position: relative; }
+    .contador-fotos { position: absolute; right: -4px; bottom: -4px; background: #1e3a8a; color: #fff; font-size: 10px;
+        font-weight: 700; border-radius: 999px; padding: 1px 6px; }
     .caja-imagen .titulo-img { position: absolute; top: 10px; left: 14px; font-size: 11px; font-weight: 700;
         letter-spacing: .12em; color: #6b7280; }
     .caja-imagen .icono-img { line-height: 0; opacity: .7; }
-    .acciones-img { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
-    .acciones-img[hidden] { display: none; }
 
     /* ---------- Ventanas (parámetros y simulaciones guardadas) ---------- */
     .modal-fondo { display: none; position: fixed; inset: 0; background: rgba(15,23,42,.6); z-index: 900;
@@ -279,6 +298,12 @@ Reglas de esta página:
                     <td class="entrada"><select id="inLinea" aria-label="Tipo"></select></td>
                 </tr>
                 <tr>
+                    <td class="etq">Proveedor</td>
+                    <td class="entrada"><input id="inProveedor" type="text" list="listaProveedores" maxlength="120" style="text-align:left"
+                        placeholder="Escribe o elige uno usado antes" autocomplete="off" aria-label="Proveedor">
+                        <datalist id="listaProveedores"></datalist></td>
+                </tr>
+                <tr>
                     <td class="etq">Nombre Referencia</td>
                     <td class="entrada"><input id="inNombre" type="text" maxlength="120" style="text-align:left" placeholder="Ej.: BENZO · BLACK" autocomplete="off"></td>
                 </tr>
@@ -336,12 +361,9 @@ Reglas de esta página:
                     <div class="icono-img"><svg class="icono-svg" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></div>
                     <div><b>Haz clic, arrastra o pega (Ctrl+V)</b><br>la foto de la prenda o accesorio</div>
                 </div>
+                <button class="btn-mas-foto" id="btnMasFoto" type="button" title="Agregar otra foto (máximo 3)" aria-label="Agregar otra foto" hidden>+</button>
             </div>
-            <div class="acciones-img" id="accionesImagen" hidden>
-                <button class="btn-claro btn-mini" id="btnCambiarFoto" type="button">🔄 Cambiar foto</button>
-                <button class="btn-rojo btn-mini" id="btnQuitarFoto" type="button">✖ Quitar foto</button>
-            </div>
-            <input type="file" id="inFoto" accept="image/jpeg,image/png,image/webp" hidden>
+            <input type="file" id="inFoto" accept="image/jpeg,image/png,image/webp" multiple hidden>
         </div>
     </div>
 </div>
@@ -391,7 +413,7 @@ Reglas de esta página:
             <button class="cerrar" data-cerrar="modalGuardadas" type="button" aria-label="Cerrar">×</button>
         </div>
         <div class="modal-cuerpo">
-            <input class="buscador" id="buscarSim" type="search" placeholder="Buscar por nombre de referencia, categoría, país o autor…">
+            <input class="buscador" id="buscarSim" type="search" placeholder="Buscar por referencia, categoría, país, proveedor o autor…">
             <div id="listaGuardadas" class="lista-sim"><div class="cargando">Cargando…</div></div>
         </div>
     </div>
@@ -524,9 +546,9 @@ let temp = { params: {}, nac: [], margenes: [] };
 let esEditor = false;
 let modo = 'editar';           // 'editar' | 'ver' (simulación guardada, solo lectura)
 let simVista = null;           // registro completo de la simulación abierta en modo 'ver'
-let fotoArchivo = null;        // File elegido y aún no subido
-let fotoUrlExistente = null;   // enlace de una foto ya subida (al recalcular una simulación guardada)
-let fotoPreview = null;        // object URL de la vista previa (se libera al cambiar)
+/** Fotos de la simulación en pantalla (máx. 3): { archivo: File|null, url: https ya subida|null, vista: lo que se muestra } */
+let fotos = [];
+const MAX_FOTOS = 3;
 let pvpAutomatico = true;      // true = el PVP lo puso la lista; false = lo digitó el usuario
 let sucio = false;             // hay datos digitados sin guardar
 let guardando = false;
@@ -534,7 +556,8 @@ let cacheGuardadas = [];
 let guardadaInfo = null;       // texto 'fecha por autor' de la última vez que se guardó lo que está en pantalla
 
 const ENTRADAS = {
-    pais: $('inPais'), sublinea: $('inSublinea'), genero: $('inGenero'), linea: $('inLinea'), nombre: $('inNombre'),
+    pais: $('inPais'), sublinea: $('inSublinea'), genero: $('inGenero'), linea: $('inLinea'),
+    proveedor: $('inProveedor'), nombre: $('inNombre'),
     fob: $('inFob'), dolar: $('inDolar'), pvp: $('inPvp'), pctDist: $('inPctDist'), pctPropio: $('inPctPropio'),
 };
 
@@ -679,12 +702,50 @@ function calcular(e, P) {
 }
 
 // =====================================================================
+// Proveedor con "memoria"
+// ---------------------------------------------------------------------
+// Sugerencias = proveedores del Tablero de Producción + los de simulaciones guardadas
+// (función sim_proveedores, sql/22) + los últimos escritos en este navegador.
+// Siempre se puede escribir uno nuevo. Se guarda en MAYÚSCULAS, igual que en la base.
+// =====================================================================
+const LLAVE_PROVEEDORES = 'simulador_proveedores_recientes';
+let proveedoresConocidos = [];
+
+/** "  precotex   s.a.s " → "PRECOTEX S.A.S" (misma regla que el trigger de la base). */
+const normalizarProveedor = t => String(t ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+
+function leerProveedoresLocales() {
+    try { const v = JSON.parse(localStorage.getItem(LLAVE_PROVEEDORES) || '[]'); return Array.isArray(v) ? v : []; }
+    catch (e) { log.warn('[proveedor] No se pudo leer la memoria local', e); return []; }
+}
+function recordarProveedor(nombre) {
+    const p = normalizarProveedor(nombre);
+    if (!p) return;
+    try {
+        const lista = [p, ...leerProveedoresLocales().filter(x => x !== p)].slice(0, 50);
+        localStorage.setItem(LLAVE_PROVEEDORES, JSON.stringify(lista));
+    } catch (e) { log.warn('[proveedor] No se pudo guardar en la memoria local', e); }
+    if (!proveedoresConocidos.includes(p)) { proveedoresConocidos.push(p); pintarListaProveedores(); }
+}
+function pintarListaProveedores() {
+    const todos = [...new Set([...leerProveedoresLocales(), ...proveedoresConocidos])].sort((a, b) => a.localeCompare(b));
+    $('listaProveedores').innerHTML = todos.map(p => `<option value="${esc(p)}"></option>`).join('');
+}
+/** No es crítica: si falla, el campo funciona igual (solo sin sugerencias de la base). */
+async function cargarProveedores() {
+    const { data, error } = await supabase.rpc('sim_proveedores');
+    if (error) { log.warn('[proveedor] No se pudieron cargar las sugerencias', error); }
+    else proveedoresConocidos = (data || []).map(r => r.proveedor).filter(Boolean);
+    pintarListaProveedores();
+}
+
+// =====================================================================
 // Entradas de la hoja
 // =====================================================================
 function leerEntradas() {
     return {
         pais: ENTRADAS.pais.value, sublinea: ENTRADAS.sublinea.value, genero: ENTRADAS.genero.value,
-        linea: ENTRADAS.linea.value, nombre: ENTRADAS.nombre.value.trim(),
+        linea: ENTRADAS.linea.value, proveedor: normalizarProveedor(ENTRADAS.proveedor.value), nombre: ENTRADAS.nombre.value.trim(),
         fob: leerNumero(ENTRADAS.fob.value), dolar: leerNumero(ENTRADAS.dolar.value), pvp: leerNumero(ENTRADAS.pvp.value),
     };
 }
@@ -1048,33 +1109,55 @@ async function guardarListaPvp(sublinea, genero, boton) {
 // =====================================================================
 // Foto
 // =====================================================================
-function mostrarFoto(url) {
-    if (fotoPreview && fotoPreview !== url) { URL.revokeObjectURL(fotoPreview); fotoPreview = null; }
-    const cont = $('contenidoImagen');
-    const segura = url && (url.startsWith('blob:') ? url : urlSegura(url));
-    cont.innerHTML = segura
-        ? `<img src="${esc(segura)}" alt="Imagen del producto">`
-        : `<div class="icono-img"><svg class="icono-svg" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></div><div>${modo === 'editar'
-            ? '<b>Haz clic, arrastra o pega (Ctrl+V)</b><br>la foto de la prenda o accesorio' : 'Sin imagen'}</div>`;
-    $('accionesImagen').hidden = !(segura && modo === 'editar');
-    $('cajaImagen').classList.toggle('bloqueada', modo !== 'editar');
+const ICONO_IMAGEN = '<svg class="icono-svg" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg>';
+
+/** Lista de fotos de una simulación guardada (las anteriores al script 21 solo tienen foto_url). */
+const fotosDeGuardada = s => (Array.isArray(s.fotos) && s.fotos.length ? s.fotos : (s.foto_url ? [s.foto_url] : []))
+    .map(urlSegura).filter(Boolean);
+
+/** Dibuja el recuadro IMAGEN: vacío, o 1–3 fotos repartidas en columnas iguales. */
+function pintarFotos() {
+    const editable = modo === 'editar';
+    const lista = editable ? fotos.map(f => f.vista) : (simVista ? fotosDeGuardada(simVista) : []);
+    const caja = $('cajaImagen');
+    caja.classList.toggle('bloqueada', !editable);
+    caja.classList.toggle('con-fotos', lista.length > 0);
+    caja.setAttribute('role', lista.length ? 'group' : 'button');
+    $('contenidoImagen').innerHTML = !lista.length
+        ? `<div class="icono-img">${ICONO_IMAGEN}</div><div>${editable
+            ? '<b>Haz clic, arrastra o pega (Ctrl+V)</b><br>la foto de la prenda o accesorio (hasta 3)' : 'Sin imagen'}</div>`
+        : `<div class="galeria n${lista.length}">` + lista.map((u, i) => `<div class="foto-celda">
+                <img src="${esc(u)}" alt="Imagen ${i + 1} del producto">
+                ${editable ? `<button type="button" class="quitar-foto" data-quitar-foto="${i}" title="Quitar esta foto" aria-label="Quitar foto ${i + 1}">×</button>` : ''}
+            </div>`).join('') + '</div>';
+    $('btnMasFoto').hidden = !(editable && lista.length > 0 && lista.length < MAX_FOTOS);
 }
 
-function elegirFoto(archivo) {
-    if (modo !== 'editar' || !archivo) return;
-    if (!/^image\/(jpeg|png|webp)$/.test(archivo.type)) { avisar('Usa una imagen JPG, PNG o WEBP.', { error: true }); return; }
-    if (archivo.size > 20 * 1024 * 1024) { avisar('La imagen pesa más de 20 MB. Usa una más liviana.', { error: true }); return; }
-    fotoArchivo = archivo;
-    fotoUrlExistente = null;
-    if (fotoPreview) URL.revokeObjectURL(fotoPreview);
-    fotoPreview = URL.createObjectURL(archivo);
-    mostrarFoto(fotoPreview);
-    sucio = true;
+/** Agrega fotos (clic, arrastrar o pegar). Respeta el máximo y valida tipo y peso. */
+function agregarFotos(archivos) {
+    if (modo !== 'editar') return;
+    let agregadas = 0;
+    for (const archivo of [...(archivos || [])]) {
+        if (!archivo) continue;
+        if (fotos.length >= MAX_FOTOS) { avisar(`Máximo ${MAX_FOTOS} fotos por simulación.`, { error: true }); break; }
+        if (!/^image\/(jpeg|png|webp)$/.test(archivo.type)) { avisar('Usa imágenes JPG, PNG o WEBP.', { error: true }); continue; }
+        if (archivo.size > 20 * 1024 * 1024) { avisar('Una imagen pesa más de 20 MB. Usa una más liviana.', { error: true }); continue; }
+        fotos.push({ archivo, url: null, vista: URL.createObjectURL(archivo) });
+        agregadas++;
+    }
+    if (agregadas) { pintarFotos(); marcarSucio(); }
 }
 
-function quitarFoto() {
-    fotoArchivo = null; fotoUrlExistente = null;
-    mostrarFoto(null);
+function quitarFoto(indice) {
+    const [f] = fotos.splice(indice, 1);
+    if (f && f.vista.startsWith('blob:')) URL.revokeObjectURL(f.vista);
+    pintarFotos(); marcarSucio();
+}
+
+/** Vacía la lista liberando las vistas previas en memoria. */
+function limpiarFotos() {
+    for (const f of fotos) if (f.vista.startsWith('blob:')) URL.revokeObjectURL(f.vista);
+    fotos = [];
 }
 
 /** Comprime y sube la foto. Lanza error si falla (y entonces NO se guarda la simulación). */
@@ -1108,12 +1191,14 @@ async function guardarSimulacion() {
     const btn = $('btnGuardar');
     btn.disabled = true; btn.textContent = '⏳ Guardando…';
     try {
-        let fotoUrl = fotoUrlExistente;
-        if (fotoArchivo) fotoUrl = await subirFoto(fotoArchivo, e.nombre);   // si falla, no se guarda nada
+        // Sube las fotos nuevas (las ya subidas se reutilizan). Si alguna falla, no se guarda nada.
+        const urls = [];
+        for (const f of fotos) urls.push(f.url || await subirFoto(f.archivo, e.nombre));
 
         const registro = {
             nombre_referencia: e.nombre,
             pais: e.pais || null, linea: e.linea || null, sublinea: e.sublinea || null, genero: e.genero || null,
+            proveedor: e.proveedor || null,
             margen: r.margen, margen_minimo: r.margenMinimo,
             entradas: { ...e },
             parametros: {
@@ -1124,14 +1209,15 @@ async function guardarSimulacion() {
                 modificados: cambios.map(c => `${c.etiqueta}: ${textoValor(c.antes, c.tipo)} → ${textoValor(c.despues, c.tipo)}`),
             },
             resultados: r,
-            foto_url: fotoUrl || null,
+            fotos: urls,                     // foto_url (principal) la pone la base = primera de la lista
         };
         const { data, error } = await supabase.from('sim_simulaciones').insert(registro).select('id, creado_en').single();
         if (error) throw error;
         log.info(`[guardar] Simulación ${data.id} guardada`);
+        recordarProveedor(e.proveedor);
         sucio = false;
         guardadaInfo = `${fmtFechaHora(data.creado_en)} por ${miCorreo}`;
-        fotoArchivo = null; fotoUrlExistente = fotoUrl || null;
+        fotos.forEach((f, i) => { f.url = urls[i]; });   // ya subidas: si se vuelve a guardar no se suben otra vez
         cacheGuardadas = [];
         avisar(`✅ "${e.nombre}" guardada (${fmtFechaHora(data.creado_en)}).`);
     } catch (err) {
@@ -1149,7 +1235,7 @@ async function traerGuardadas() {
     const todas = [];
     for (let desde = 0; ; desde += 1000) {
         const { data, error } = await supabase.from('sim_simulaciones')
-            .select('id, nombre_referencia, pais, linea, sublinea, genero, margen, margen_minimo, foto_url, creado_por, creado_en')
+            .select('id, nombre_referencia, pais, linea, sublinea, genero, margen, margen_minimo, foto_url, fotos, proveedor, creado_por, creado_en')
             .order('creado_en', { ascending: false }).range(desde, desde + 999);
         if (error) throw error;
         todas.push(...data);
@@ -1179,18 +1265,18 @@ const puedeBorrar = s => esEditor || String(s.creado_por || '').toLowerCase() ==
 function pintarGuardadas() {
     const filtro = normalizarClave($('buscarSim').value);
     const filas = cacheGuardadas.filter(s => !filtro ||
-        normalizarClave(`${s.nombre_referencia} ${s.sublinea} ${s.genero} ${s.pais} ${s.creado_por}`).includes(filtro));
+        normalizarClave(`${s.nombre_referencia} ${s.sublinea} ${s.genero} ${s.pais} ${s.proveedor} ${s.creado_por}`).includes(filtro));
     $('listaGuardadas').innerHTML = !cacheGuardadas.length
         ? '<div class="vacio">Todavía no hay simulaciones guardadas.</div>'
         : !filas.length ? '<div class="vacio">Ninguna coincide con la búsqueda.</div>'
         : filas.map(s => {
-            const foto = urlSegura(s.foto_url);
+            const lista = fotosDeGuardada(s), foto = lista[0];
             const cumple = esNumero(s.margen) && esNumero(s.margen_minimo) ? s.margen >= s.margen_minimo - 1e-9 : null;
             return `<div class="item-sim">
-                ${foto ? `<img class="mini" src="${esc(foto)}" alt="" loading="lazy">` : '<div class="sin-mini"><svg class="icono-svg" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></div>'}
+                ${foto ? `<div class="mini-wrap"><img class="mini" src="${esc(foto)}" alt="" loading="lazy">${lista.length > 1 ? `<span class="contador-fotos" title="${lista.length} fotos">${lista.length}</span>` : ''}</div>` : '<div class="sin-mini"><svg class="icono-svg" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></div>'}
                 <div>
                     <div class="nombre">${esc(s.nombre_referencia)}</div>
-                    <div class="detalle">${esc([s.sublinea, s.genero, s.pais].filter(Boolean).join(' · '))}</div>
+                    <div class="detalle">${esc([s.sublinea, s.genero, s.pais, s.proveedor].filter(Boolean).join(' · '))}</div>
                     <div class="detalle">📅 ${esc(fmtFechaHora(s.creado_en))} · ${esc(s.creado_por || '')}</div>
                 </div>
                 <div class="margen-item ${cumple === false ? 'no-cumple' : cumple ? 'cumple' : ''}">
@@ -1231,6 +1317,7 @@ function pintarVista() {
         }
     }
     ENTRADAS.nombre.value = e.nombre || s.nombre_referencia || '';
+    ENTRADAS.proveedor.value = e.proveedor || s.proveedor || '';
     ENTRADAS.fob.value = esNumero(e.fob) ? fmtNum(e.fob, 2) : '';
     ENTRADAS.dolar.value = esNumero(e.dolar) ? fmtNum(e.dolar, 2) : '';
     ENTRADAS.pvp.value = esNumero(e.pvp) ? fmtNum(e.pvp, 0) : '';
@@ -1250,7 +1337,7 @@ function pintarVista() {
     $('avisoTemp').hidden = true;
     $('btnGuardar').disabled = true;
     $('btnPdf').disabled = false; $('btnPdf').title = 'Descarga esta simulación guardada en PDF';
-    mostrarFoto(s.foto_url);
+    pintarFotos();
 }
 
 /** Lleva la simulación guardada a modo edición, con los parámetros ACTUALES (crea una simulación nueva al guardar). */
@@ -1263,14 +1350,16 @@ function recalcularVista() {
     ENTRADAS.genero.value = e.genero || ''; ENTRADAS.linea.value = e.linea || '';
     llenarListas();   // vuelve a llenar para conservar valores que ya no estén en las listas
     ENTRADAS.nombre.value = e.nombre || s.nombre_referencia || '';
+    ENTRADAS.proveedor.value = e.proveedor || s.proveedor || '';
     ENTRADAS.fob.value = esNumero(e.fob) ? fmtNum(e.fob, 2) : '';
     ENTRADAS.dolar.value = esNumero(e.dolar) ? fmtNum(e.dolar, 2) : '';
     ENTRADAS.pvp.value = esNumero(e.pvp) ? fmtNum(e.pvp, 0) : '';
     pvpAutomatico = false;
-    fotoArchivo = null; fotoUrlExistente = urlSegura(s.foto_url) || null;
+    limpiarFotos();
+    fotos = fotosDeGuardada(s).map(u => ({ archivo: null, url: u, vista: u }));   // reutiliza las ya subidas
     $('avisoVer').hidden = true;
     $('hojaFecha').textContent = hoyTexto();
-    mostrarFoto(fotoUrlExistente);
+    pintarFotos();
     sucio = true;
     recalcular();
     avisar('Recalculada con los parámetros actuales. Si la guardas, se crea una simulación nueva.');
@@ -1297,7 +1386,10 @@ async function eliminarSimulacion(id) {
 // Exportar a PDF (jsPDF). Una página A4: tabla de la simulación y la imagen ABAJO (pedido 2026-12-15).
 // =====================================================================
 /** Las fuentes estándar de PDF solo traen caracteres latinos: cambia flechas y quita emojis. */
-const textoPdf = t => String(t ?? '').replace(/→/g, '->').replace(/\s*·\s*/g, ' - ').replace(/[^\x00-\xFF]/g, '').trim();
+const textoPdf = t => String(t ?? '').replace(/→/g, '->').replace(/\s*·\s*/g, ' - ')
+    .replace(/ı/g, 'i')
+    .replace(/[^\x00-\xFF]/g, c => c.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))   // İ→I, Ş→S, Ğ→G
+    .replace(/[^\x00-\xFF]/g, '').trim();
 const fechaArchivo = iso => new Date(iso || Date.now()).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
 
 /**
@@ -1335,7 +1427,7 @@ function documentoDeGuardada(s) {
         nombre: s.nombre_referencia, fecha: fmtFechaHora(s.creado_en), fechaIso: s.creado_en,
         estado: `Simulación guardada el ${fmtFechaHora(s.creado_en)} por ${s.creado_por || '—'}.`,
         modificados: (s.parametros && s.parametros.modificados) || [],
-        foto: urlSegura(s.foto_url) || null,
+        fotos: fotosDeGuardada(s),
     };
 }
 
@@ -1348,7 +1440,7 @@ function documentoActual() {
         nombre: e.nombre || 'Sin nombre de referencia', fecha: hoyTexto(), fechaIso: new Date().toISOString(),
         estado: guardadaInfo && !sucio ? `Simulación guardada el ${guardadaInfo}.` : 'Borrador: simulación sin guardar.',
         modificados: listarCambios().map(c => `${c.etiqueta}: ${textoValor(c.antes, c.tipo)} → ${textoValor(c.despues, c.tipo)}`),
-        foto: fotoPreview || fotoUrlExistente || null,
+        fotos: fotos.map(f => f.vista),
     };
 }
 
@@ -1359,6 +1451,7 @@ function filasPdf(e, r, prm) {
     return [
         { sec: 'Producto' },
         ['País de origen', e.pais || '—'], ['Categoría', e.sublinea || '—'], ['Género', e.genero || '—'], ['Tipo', tipo],
+        ['Proveedor', e.proveedor || '—'],
         { sec: 'Costo' },
         ['Costo FOB', esNumero(e.fob) ? fmtNum(e.fob, 2) : '—', { resaltar: true }],
         ['Nacionalización', fmtPct(r.nacPct)],
@@ -1455,23 +1548,32 @@ async function exportarPdf(doc) {
         pdf.text(lineas, M, y); y += lineas.length * 3.4;
     }
 
-    // Imagen ABAJO: ocupa el espacio que queda; si es muy poco, pasa a una página nueva
-    if (doc.foto) {
-        try {
-            const img = await imagenParaPdf(doc.foto);
-            y += 4;
+    // Imágenes ABAJO, repartidas en columnas iguales como en la pantalla (1, 2 o 3).
+    // Ocupan el espacio que queda; si es muy poco, pasan a una página nueva.
+    const listaFotos = (doc.fotos || []).slice(0, MAX_FOTOS);
+    if (listaFotos.length) {
+        const cargadas = await Promise.allSettled(listaFotos.map(u => imagenParaPdf(u)));
+        const imgs = cargadas.filter(c => c.status === 'fulfilled' && c.value).map(c => c.value);
+        cargadas.filter(c => c.status === 'rejected').forEach(c => log.warn('[pdf] No se pudo incluir una imagen', c.reason));
+        y += 4;
+        if (imgs.length) {
             if (H - PIE - y < 60) { pdf.addPage(); y = M; }
-            const altoDisp = H - PIE - y - 6;
-            const k = Math.min(ANCHO / img.w, altoDisp / img.h);
-            const w = img.w * k, h = img.h * k;
+            const SEP = 4, n = imgs.length;
+            const anchoCelda = (ANCHO - SEP * (n - 1)) / n;
+            const altoCelda = H - PIE - y - 6;
             pdf.setFont('helvetica', 'bold'); pdf.setFontSize(7.5); pdf.setTextColor(...GRIS);
-            pdf.text('IMAGEN', M, y + 3);
-            pdf.addImage(img.datos, 'JPEG', M + (ANCHO - w) / 2, y + 5, w, h);
-            pdf.setDrawColor(...BORDE); pdf.rect(M + (ANCHO - w) / 2, y + 5, w, h);
-        } catch (err) {
-            log.warn('[pdf] No se pudo incluir la imagen', err);
-            y += 6; pdf.setFont('helvetica', 'italic'); pdf.setFontSize(8); pdf.setTextColor(...GRIS);
-            pdf.text('No se pudo incluir la imagen en el PDF.', M, y);
+            pdf.text(n > 1 ? 'IMÁGENES' : 'IMAGEN', M, y + 3);
+            imgs.forEach((img, i) => {
+                const k = Math.min(anchoCelda / img.w, altoCelda / img.h);
+                const w = img.w * k, h = img.h * k;
+                const x = M + i * (anchoCelda + SEP) + (anchoCelda - w) / 2;
+                pdf.addImage(img.datos, 'JPEG', x, y + 5, w, h);
+                pdf.setDrawColor(...BORDE); pdf.rect(x, y + 5, w, h);
+            });
+        }
+        if (imgs.length < listaFotos.length) {
+            pdf.setFont('helvetica', 'italic'); pdf.setFontSize(8); pdf.setTextColor(...GRIS);
+            pdf.text(textoPdf(`No se pudieron incluir ${listaFotos.length - imgs.length} imagen(es) en el PDF.`), W - M, y + 3, { align: 'right' });
         }
     }
 
@@ -1524,10 +1626,11 @@ function nuevaSimulacion(forzar = false) {
     habilitarEntradas();
     llenarListas();
     for (const k of ['pais', 'sublinea', 'genero', 'linea']) ENTRADAS[k].value = '';
-    ENTRADAS.nombre.value = ''; ENTRADAS.fob.value = ''; ENTRADAS.pvp.value = '';
+    ENTRADAS.nombre.value = ''; ENTRADAS.proveedor.value = ''; ENTRADAS.fob.value = ''; ENTRADAS.pvp.value = '';
     ENTRADAS.dolar.value = esNumero(oficial.trmReferencia) ? fmtNum(oficial.trmReferencia, 2) : '';
     pvpAutomatico = true;
-    quitarFoto();
+    limpiarFotos();
+    pintarFotos();
     $('avisoVer').hidden = true;
     $('hojaFecha').textContent = hoyTexto();
     sucio = false; guardadaInfo = null;
@@ -1553,7 +1656,12 @@ ENTRADAS.sublinea.addEventListener('change', () => {
     sugerirPvp(); marcarSucio(); recalcular();
 });
 ENTRADAS.genero.addEventListener('change', () => { sugerirPvp(); marcarSucio(); recalcular(); });
-for (const k of ['nombre', 'fob', 'dolar']) ENTRADAS[k].addEventListener('input', () => { marcarSucio(); recalcular(); });
+for (const k of ['nombre', 'fob', 'dolar', 'proveedor']) ENTRADAS[k].addEventListener('input', () => { marcarSucio(); recalcular(); });
+// Al salir del campo: mismo formato que la base y se recuerda para la próxima vez
+ENTRADAS.proveedor.addEventListener('change', () => {
+    ENTRADAS.proveedor.value = normalizarProveedor(ENTRADAS.proveedor.value);
+    recordarProveedor(ENTRADAS.proveedor.value);
+});
 ENTRADAS.pvp.addEventListener('input', () => { pvpAutomatico = false; marcarSucio(); recalcular(); });
 formatearAlSalir(ENTRADAS.fob, 2);
 formatearAlSalir(ENTRADAS.dolar, 2);
@@ -1590,19 +1698,26 @@ ENTRADAS.pvp.addEventListener('keydown', ev => {
 document.addEventListener('click', ev => { if (!ev.target.closest('#comboPvp')) cerrarListaPvp(); });
 
 // Foto
-$('cajaImagen').addEventListener('click', () => { if (modo === 'editar') $('inFoto').click(); });
-$('cajaImagen').addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && modo === 'editar') { ev.preventDefault(); $('inFoto').click(); } });
-$('btnCambiarFoto').addEventListener('click', () => $('inFoto').click());
-$('btnQuitarFoto').addEventListener('click', () => { quitarFoto(); marcarSucio(); });
-$('inFoto').addEventListener('change', ev => { elegirFoto(ev.target.files[0]); ev.target.value = ''; });
+// Recuadro vacío: clic abre el selector. Con fotos: solo "+" agrega y "×" quita.
+$('cajaImagen').addEventListener('click', ev => {
+    if (modo !== 'editar') return;
+    const quitar = ev.target.closest('[data-quitar-foto]');
+    if (quitar) { ev.stopPropagation(); quitarFoto(Number(quitar.dataset.quitarFoto)); return; }
+    if (!fotos.length) $('inFoto').click();
+});
+$('cajaImagen').addEventListener('keydown', ev => {
+    if ((ev.key === 'Enter' || ev.key === ' ') && modo === 'editar' && !fotos.length && ev.target === $('cajaImagen')) { ev.preventDefault(); $('inFoto').click(); }
+});
+$('btnMasFoto').addEventListener('click', ev => { ev.stopPropagation(); $('inFoto').click(); });
+$('inFoto').addEventListener('change', ev => { agregarFotos(ev.target.files); ev.target.value = ''; });
 for (const tipo of ['dragenter', 'dragover']) $('cajaImagen').addEventListener(tipo, ev => {
     if (modo !== 'editar') return; ev.preventDefault(); $('cajaImagen').classList.add('encima'); });
 for (const tipo of ['dragleave', 'drop']) $('cajaImagen').addEventListener(tipo, () => $('cajaImagen').classList.remove('encima'));
-$('cajaImagen').addEventListener('drop', ev => { if (modo !== 'editar') return; ev.preventDefault(); elegirFoto(ev.dataTransfer.files[0]); });
+$('cajaImagen').addEventListener('drop', ev => { if (modo !== 'editar') return; ev.preventDefault(); agregarFotos(ev.dataTransfer.files); });
 document.addEventListener('paste', ev => {
     if (modo !== 'editar' || document.querySelector('.modal-fondo.abierto')) return;
     const item = [...(ev.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
-    if (item) { ev.preventDefault(); elegirFoto(item.getAsFile()); }
+    if (item) { ev.preventDefault(); agregarFotos([item.getAsFile()]); }
 });
 
 // Barra de acciones
@@ -1677,6 +1792,7 @@ window.addEventListener('beforeunload', ev => {
 try {
     await cargarOficiales();
     esEditor = await revisarEditor();
+    cargarProveedores();   // sin await: las sugerencias llegan sin frenar la página
     restaurarOficiales();
     nuevaSimulacion(true);
     log.info(`Simulador listo (editor de costeo: ${esEditor ? 'sí' : 'no'})`);
