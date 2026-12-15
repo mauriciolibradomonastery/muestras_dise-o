@@ -550,7 +550,29 @@
         const fmtCorta = ts => new Date(ts).toLocaleDateString('es-CO', { timeZone: ZONA, day: '2-digit', month: '2-digit' });
         const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
         const claseEstado = e => 'est-' + String(e).toLowerCase().replace(/\s+/g, '-');
-        const esFechaISO = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(aUTC(v));
+        /** Fecha completa y con un año razonable (evita guardar años como 0002 mientras se teclea). */
+        const esFechaISO = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(aUTC(v)) && +v.slice(0, 4) >= 2000 && +v.slice(0, 4) <= 2100;
+
+        /*
+         * GUARDADO DE FECHAS
+         * El navegador dispara "change" en un campo de fecha cada vez que lo escrito forma una fecha
+         * válida, aunque la persona siga tecleando: al escribir "16" sobre "13/07/2027", al teclear
+         * el "1" ya existe "01/07/2027" y se validaba (y guardaba) esa fecha a medio escribir.
+         * Solución: esperar a que la persona termine (1,5 s sin cambios) o salga del campo.
+         */
+        const esperasFecha = new Map();
+        function programarFecha(control, guardar) {
+            clearTimeout(esperasFecha.get(control)?.timer);
+            const timer = setTimeout(() => { esperasFecha.delete(control); guardar(control); }, 1500);
+            esperasFecha.set(control, { timer, guardar });
+        }
+        function guardarFechaAhora(control) {
+            const pendiente = esperasFecha.get(control);
+            if (!pendiente) return;
+            clearTimeout(pendiente.timer);
+            esperasFecha.delete(control);
+            pendiente.guardar(control);
+        }
         const porOrden = (a, b) => (a.orden - b.orden) || (a.id - b.id);
 
         /** Traduce errores de Supabase/red a mensajes que entiende el equipo. */
@@ -678,15 +700,15 @@
                     if (!ESTADOS.includes(v)) return { error: 'Estado no válido.' };
                     return { valor: v };
                 case 'fecha_inicio':
-                    if (v && !esFechaISO(v)) return { error: 'Fecha no válida.' };
+                    if (v && !esFechaISO(v)) return { error: 'Fecha no válida (revisa el año).' };
                     if (v && t.fecha_limite && v > t.fecha_limite) return { error: 'La fecha inicial no puede ser posterior a la fecha final.' };
                     return { valor: v };
                 case 'fecha_limite':
-                    if (v && !esFechaISO(v)) return { error: 'Fecha no válida.' };
+                    if (v && !esFechaISO(v)) return { error: 'Fecha no válida (revisa el año).' };
                     if (v && t.fecha_inicio && v < t.fecha_inicio) return { error: 'La fecha final no puede ser anterior a la fecha inicial.' };
                     return { valor: v };
                 case 'fecha_cumplimiento':
-                    if (v && !esFechaISO(v)) return { error: 'Fecha no válida.' };
+                    if (v && !esFechaISO(v)) return { error: 'Fecha no válida (revisa el año).' };
                     return { valor: v };
                 default:
                     return { error: `Campo no editable: ${campo}` };
@@ -1128,6 +1150,7 @@
             const nueva = input.value || null;
             const vieja = c.fecha_lanzamiento;
             if (nueva === vieja) return;
+            if (nueva && !esFechaISO(nueva)) { toast('Fecha no válida (revisa el año).', 'error'); input.value = vieja || ''; return; }
 
             let mover = false;
             const abiertas = st.tareas.filter(t => (t.fecha_limite || t.fecha_inicio) && !['Completado', 'No aplica'].includes(t.estado)).length;
@@ -1611,11 +1634,14 @@
             // "change" se dispara al salir del campo → un guardado por campo editado
             cuerpo.addEventListener('change', e => {
                 const x = e.target;
-                if (x.dataset.campo) guardarCampo(x);
+                if (x.type === 'date' && x.dataset.campo) programarFecha(x, guardarCampo);
+                else if (x.dataset.campo) guardarCampo(x);
                 else if (x.dataset.campoFase) guardarNombreFase(x);
                 else if (x.dataset.campoMicro) guardarCampoMicro(x);
                 else if (x.classList.contains('chk-micro')) marcarMicro(x);
             });
+            // Al salir de un campo de fecha se guarda de inmediato lo que haya quedado
+            cuerpo.addEventListener('focusout', e => { if (e.target.type === 'date') guardarFechaAhora(e.target); });
             cuerpo.addEventListener('input', e => {
                 const x = e.target;
                 if (x.tagName === 'TEXTAREA') autoAltura(x);
@@ -1627,7 +1653,7 @@
                 if (e.key === 'Enter' && !e.shiftKey) {
                     if (x.dataset.nuevaMicro || x.dataset.nuevaResp) { e.preventDefault(); crearMicro(x); return; }
                     // Enter guarda el campo (en observaciones, Shift+Enter hace salto de línea)
-                    if (x.classList.contains('in-desc') || x.dataset.campoFase || x.dataset.campoMicro || x.dataset.campo === 'responsable') { e.preventDefault(); x.blur(); }
+                    if (x.classList.contains('in-desc') || x.dataset.campoFase || x.dataset.campoMicro || x.dataset.campo === 'responsable' || x.type === 'date') { e.preventDefault(); x.blur(); }
                 }
                 if (e.key === 'Escape') {
                     const tr = x.closest('tr');
@@ -1709,7 +1735,8 @@
             $('formFase').addEventListener('submit', crearFase);
             $('btnAgregarTarea').addEventListener('click', () => abrirModalTarea());
             $('formTarea').addEventListener('submit', crearTarea);
-            $('colLanzamiento').addEventListener('change', e => cambiarLanzamiento(e.target));
+            $('colLanzamiento').addEventListener('change', e => programarFecha(e.target, cambiarLanzamiento));
+            $('colLanzamiento').addEventListener('focusout', e => guardarFechaAhora(e.target));
             $('btnArchivar').addEventListener('click', alternarArchivo);
             $('btnEliminarCol').addEventListener('click', eliminarColeccion);
             $('btnExportar').addEventListener('click', exportarExcel);
