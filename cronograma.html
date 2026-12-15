@@ -119,7 +119,7 @@
 
         /* ---------- TABLA ---------- */
         .tabla-wrap { background: #fff; border-radius: 10px; border: 1px solid var(--borde); box-shadow: 0 10px 25px rgba(0,0,0,.06); overflow: auto; max-height: 66vh; }
-        table.tabla { width: 100%; border-collapse: collapse; min-width: 1460px; }
+        table.tabla { width: 100%; border-collapse: collapse; min-width: 1500px; }
         .tabla thead th { position: sticky; top: 0; z-index: 5; background: var(--azul); color: #fff; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; padding: 11px 8px; text-align: left; white-space: nowrap; }
         .tabla td { border-bottom: 1px solid var(--borde-suave); padding: 6px 8px; font-size: 13px; vertical-align: top; }
 
@@ -178,7 +178,7 @@
         .ayuda-nueva { font-size: 11px; color: #9ca3af; padding-top: 9px !important; }
 
         .c-num { width: 52px; text-align: center; font-weight: 700; color: var(--gris); padding-top: 12px !important; }
-        .c-desc { min-width: 290px; }
+        .c-desc { min-width: 330px; }
         .c-resp { min-width: 110px; }
         .c-estado { min-width: 132px; }
         .c-fecha { min-width: 120px; }
@@ -199,6 +199,60 @@
 
         .desc-wrap { display: flex; align-items: flex-start; gap: 6px; }
         .desc-wrap textarea { flex: 1; }
+
+        /* Círculo de completar (estilo Asana) */
+        .chk-tarea { flex: none; width: 22px; height: 22px; margin-top: 4px; padding: 0; border-radius: 50%; justify-content: center;
+                     background: #fff; border: 1.5px solid #b6bcc6; color: transparent; font-size: 12px; line-height: 1; }
+        .chk-tarea:hover { border-color: var(--verde); color: var(--verde); background: #ecfdf5; }
+        .chk-tarea.hecha { background: var(--verde); border-color: var(--verde); color: #fff; }
+        .fila-tarea.completada .in-desc { color: #9ca3af; font-weight: 500; }
+        .fila-tarea.completada .in:not(.in-desc), .fila-tarea.completada .c-num { color: #9ca3af; }
+
+        /* Botón "Detalles" al final de la subtarea */
+        .btn-detalle { flex: none; height: 26px; min-width: 26px; margin-top: 2px; padding: 0 7px; border-radius: 7px; justify-content: center;
+                       background: transparent; color: #6b7280; border: 1px solid transparent; font-size: 15px; }
+        .fila-tarea:hover .btn-detalle, .btn-detalle.con-seguimiento { border-color: var(--borde); background: #fff; }
+        .btn-detalle:hover { color: var(--azul) !important; border-color: var(--azul) !important; }
+        .btn-detalle .n-seg { font-size: 11px; font-weight: 700; color: var(--azul); }
+
+        /* ---------- PANEL LATERAL DE DETALLES ---------- */
+        .velo { position: fixed; inset: 0; background: rgba(17,24,39,.25); z-index: 1100; }
+        .panel-detalle { position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 100vw); background: #fff; z-index: 1200; box-shadow: -18px 0 40px rgba(0,0,0,.18);
+                         display: flex; flex-direction: column; animation: deslizar .22s ease-out; }
+        @keyframes deslizar { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+        .pd-barra { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--borde-suave); }
+        .pd-estado-btn { border: 1px solid var(--borde); background: #fff; color: #374151; border-radius: 8px; padding: 6px 12px; font-size: 13px; }
+        .pd-estado-btn:hover { border-color: var(--verde); color: var(--verde); }
+        .pd-estado-btn.hecha { background: #ecfdf5; border-color: #86efac; color: #047857; }
+        .pd-cerrar { margin-left: auto; background: none; color: var(--gris); font-size: 20px; padding: 4px 8px; }
+        .pd-cerrar:hover { color: #111827; background: #f3f4f6; }
+        .pd-cuerpo { flex: 1; overflow: auto; padding: 18px 20px; }
+        .pd-titulo { font-size: 20px; font-weight: 700; color: #111827; margin: 0 0 4px; line-height: 1.3; }
+        .pd-titulo.hecha { color: #9ca3af; }
+        .pd-fase { font-size: 12px; color: var(--gris); margin-bottom: 14px; }
+        .pd-datos { display: grid; grid-template-columns: 130px 1fr; gap: 8px 10px; font-size: 13px; margin-bottom: 20px; }
+        .pd-datos dt { color: var(--gris); }
+        .pd-datos dd { margin: 0; color: #111827; font-weight: 600; }
+        .pd-seccion { font-size: 13px; font-weight: 700; color: #111827; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+        .pd-seccion .cuenta-seg { background: #eef2ff; color: #4338ca; font-size: 11px; padding: 1px 8px; border-radius: 10px; }
+        .seg-lista { display: flex; flex-direction: column; gap: 10px; }
+        .seg-item { border: 1px solid var(--borde-suave); border-radius: 10px; padding: 10px 12px; background: #fbfcfe; }
+        .seg-cab { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--gris); margin-bottom: 5px; flex-wrap: wrap; }
+        .seg-avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--azul); color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+        .seg-autor { font-weight: 700; color: #111827; }
+        .seg-estado { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
+        .seg-texto { font-size: 13px; color: #1f2937; white-space: pre-wrap; line-height: 1.45; }
+        .seg-borrar { margin-left: auto; background: none; color: #9ca3af; font-size: 12px; padding: 2px 6px; }
+        .seg-borrar:hover { color: #b91c1c; background: #fee2e2; }
+        .seg-vacio { font-size: 13px; color: var(--gris); padding: 14px; text-align: center; border: 1px dashed var(--borde); border-radius: 10px; }
+        .pd-form { border-top: 1px solid var(--borde-suave); padding: 14px 18px; background: #f9fafb; }
+        .pd-form textarea { width: 100%; min-height: 70px; resize: vertical; padding: 9px 11px; border: 1px solid var(--borde); border-radius: 8px; font-size: 14px; }
+        .pd-form textarea:focus, .pd-form input:focus, .pd-form select:focus { outline: none; border-color: var(--azul); box-shadow: 0 0 0 3px rgba(9,31,92,.12); }
+        .pd-form-fila { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+        .pd-form-fila input, .pd-form-fila select { padding: 7px 9px; border: 1px solid var(--borde); border-radius: 8px; font-size: 13px; }
+        .pd-form-fila label { font-size: 13px; color: #374151; display: inline-flex; align-items: center; gap: 6px; }
+        .pd-form-fila .btn-primario { margin-left: auto; }
+        .pd-ayuda { font-size: 11px; color: #9ca3af; margin-top: 6px; }
         .micro-chip { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; min-width: 26px; height: 26px; margin-top: 2px; padding: 0 6px; border-radius: 13px; background: #eef2ff; color: #4338ca; font-size: 12px; font-weight: 700; }
         .micro-chip:hover { background: #e0e7ff; }
         .micro-chip.sin-micro { background: none; color: #9ca3af; font-size: 16px; border: 1px dashed #d1d5db; padding: 0; width: 26px; }
@@ -524,6 +578,31 @@
     </div>
 
     <datalist id="dlResponsables"></datalist>
+    <!-- ========== PANEL LATERAL: DETALLES Y SEGUIMIENTOS DE UNA SUBTAREA ========== -->
+    <div id="veloDetalle" class="velo hidden"></div>
+    <aside id="panelDetalle" class="panel-detalle hidden" role="dialog" aria-modal="true" aria-labelledby="pdTitulo">
+        <div class="pd-barra">
+            <button type="button" id="pdCompletar" class="pd-estado-btn">✓ Marcar como completada</button>
+            <button type="button" id="pdCerrar" class="pd-cerrar" title="Cerrar (Esc)" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="pd-cuerpo">
+            <h3 id="pdTitulo" class="pd-titulo"></h3>
+            <div id="pdFase" class="pd-fase"></div>
+            <dl id="pdDatos" class="pd-datos"></dl>
+            <h4 class="pd-seccion">Seguimientos <span id="pdCuenta" class="cuenta-seg">0</span></h4>
+            <div id="pdLista" class="seg-lista"></div>
+        </div>
+        <form id="pdForm" class="pd-form" novalidate>
+            <textarea id="pdTexto" maxlength="2000" placeholder="¿Cómo va esta subtarea? Escribe el avance, un acuerdo o un bloqueo…" aria-label="Seguimiento"></textarea>
+            <div class="pd-form-fila">
+                <label>Fecha <input id="pdFecha" type="date" aria-label="Fecha del seguimiento"></label>
+                <select id="pdEstado" aria-label="Cambiar estado"></select>
+                <button type="submit" id="pdAgregar" class="btn-primario">Agregar seguimiento</button>
+            </div>
+            <div class="pd-ayuda">Ctrl + Enter para agregar · Los seguimientos no se editan; solo puedes borrar los tuyos.</div>
+        </form>
+    </aside>
+
     <div id="toasts" class="toasts"></div>
 
     <script type="module">
@@ -562,6 +641,8 @@
             micro: [],
             plantilla: { tareas: 0, fases: 0 },
             seleccion: null,
+            seguimientos: new Map(),  // tarea_id → cantidad de seguimientos (para el botón Detalles)
+            miEmail: null,
             pendientes: 0,
             // Lo desplegado NO se guarda: al volver a entrar todo aparece agrupado por tarea principal
             abiertas: { fases: new Set(), tareas: new Set() },
@@ -867,7 +948,14 @@
                 if (m.error) throw m.error;
                 micro = m.data;
             }
+            let seg = [];
+            if (t.data.length) {
+                const s = await supabase.from('crono_seguimientos').select('tarea_id').in('tarea_id', t.data.map(x => x.id));
+                if (s.error) throw s.error;
+                seg = s.data;
+            }
             st.fases = f.data; st.tareas = t.data; st.micro = micro;
+            st.seguimientos = seg.reduce((m, r) => m.set(r.tarea_id, (m.get(r.tarea_id) || 0) + 1), new Map());
         }
 
         function actualizarResumen(t, borrar = false) {
@@ -1064,6 +1152,19 @@
         }
 
         // ---------- Nivel 2: subtarea ----------
+        function botonCompletar(t) {
+            const hecha = t.estado === 'Completado';
+            return el('button', { type: 'button', class: `chk-tarea${hecha ? ' hecha' : ''}`, dataset: { accion: 'completar' },
+                title: hecha ? 'Completada · clic para reabrir' : 'Marcar como completada', 'aria-label': hecha ? 'Reabrir subtarea' : 'Marcar como completada',
+                'aria-pressed': String(hecha) }, '✓');
+        }
+        function botonDetalle(t) {
+            const n = st.seguimientos.get(t.id) || 0;
+            return el('button', { type: 'button', class: `btn-detalle${n ? ' con-seguimiento' : ''}`, dataset: { accion: 'detalle' },
+                title: n ? `Detalles · ${plural(n, 'seguimiento', 'seguimientos')}` : 'Detalles', 'aria-label': 'Ver detalles' },
+                n ? el('span', { class: 'n-seg' }, `💬 ${n}`) : null, '›');
+        }
+
         function crearFila(t, num, ev, esPrimera, esUltima, micros, abierta) {
             const hechas = micros.filter(m => m.hecha).length;
             // Internamente son "microtareas"; en pantalla solo se ve el símbolo
@@ -1073,11 +1174,13 @@
                 : el('button', { type: 'button', class: 'micro-chip sin-micro', dataset: { accion: 'micro-toggle' }, title: 'Agregar', 'aria-label': 'Agregar' }, '+');
             const dias = duracion(t.fecha_inicio, t.fecha_limite);
 
-            return el('tr', { class: `fila-tarea alerta-${ev.tipo}`, dataset: { id: String(t.id) } },
+            return el('tr', { class: `fila-tarea alerta-${ev.tipo}${t.estado === 'Completado' ? ' completada' : ''}`, dataset: { id: String(t.id) } },
                 el('td', { class: 'c-num' }, String(num)),
                 el('td', { class: 'c-desc' }, el('div', { class: 'desc-wrap' },
+                    botonCompletar(t),
                     chip,
-                    el('textarea', { class: 'in in-desc', rows: 1, maxLength: LIMITES.descripcion, value: t.descripcion, dataset: { campo: 'descripcion' }, 'aria-label': 'Descripción de la subtarea' }))),
+                    el('textarea', { class: 'in in-desc', rows: 1, maxLength: LIMITES.descripcion, value: t.descripcion, dataset: { campo: 'descripcion' }, 'aria-label': 'Descripción de la subtarea' }),
+                    botonDetalle(t))),
                 el('td', { class: 'c-resp' }, el('input', { class: 'in', list: 'dlResponsables', maxLength: LIMITES.responsable, value: t.responsable ?? '', placeholder: 'Asignar…', dataset: { campo: 'responsable' }, 'aria-label': 'Responsable' })),
                 el('td', { class: 'c-estado' }, selectEstado(t.estado)),
                 el('td', { class: 'c-fecha' }, el('input', { type: 'date', class: 'in', value: t.fecha_inicio ?? '', dataset: { campo: 'fecha_inicio' }, 'aria-label': 'Fecha inicial' })),
@@ -1186,7 +1289,9 @@
         /** Actualiza una subtarea en pantalla sin redibujar la tabla (no se pierde el foco). */
         function refrescarFila(tr, t) {
             const ev = evaluar(t, hoyISO());
-            tr.className = `fila-tarea alerta-${ev.tipo}`;
+            tr.className = `fila-tarea alerta-${ev.tipo}${t.estado === 'Completado' ? ' completada' : ''}`;
+            tr.querySelector('.chk-tarea')?.replaceWith(botonCompletar(t));
+            tr.querySelector('.btn-detalle')?.replaceWith(botonDetalle(t));
             const sel = tr.querySelector('[data-campo="estado"]');
             sel.className = `sel-estado ${claseEstado(t.estado)}`;
             sel.value = t.estado;
@@ -1841,6 +1946,149 @@
         }
 
         // =====================================================================
+        // COMPLETAR CON UN CLIC Y PANEL DE DETALLES (seguimientos tipo check-in)
+        // =====================================================================
+        /** Cambia el estado de una subtarea reutilizando el guardado normal (mismas validaciones). */
+        async function cambiarEstado(t, nuevo) {
+            const tr = document.querySelector(`tr.fila-tarea[data-id="${t.id}"]`);
+            const sel = tr?.querySelector('[data-campo="estado"]');
+            if (sel) { sel.value = nuevo; await guardarCampo(sel); return; }
+            // La fila no está visible (filtro): se guarda directo
+            try {
+                const data = await conGuardado('cambiar el estado', async () => {
+                    const { data, error } = await supabase.from('crono_tareas').update({ estado: nuevo }).eq('id', t.id).select().single();
+                    if (error) throw error;
+                    return data;
+                });
+                Object.assign(t, data); actualizarResumen(t); renderResumenes(); renderTabla();
+            } catch { /* el mensaje ya se mostró */ }
+        }
+
+        let tareaDelPanel = null;
+        const iniciales = email => (email || '?').split('@')[0].split(/[._-]/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('') || '?';
+        const nombreCorto = email => (email || 'desconocido').split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+        function pintarCabeceraPanel() {
+            const t = st.tareas.find(x => x.id === tareaDelPanel);
+            if (!t) { cerrarDetalle(); return; }
+            const hecha = t.estado === 'Completado';
+            const fase = st.fases.find(f => f.id === t.fase_id);
+            const btn = $('pdCompletar');
+            btn.className = `pd-estado-btn${hecha ? ' hecha' : ''}`;
+            btn.textContent = hecha ? '✓ Completada' : '✓ Marcar como completada';
+            btn.title = hecha ? 'Clic para reabrir' : 'Marcar como completada';
+            $('pdTitulo').textContent = `${numeracionGlobal().get(t.id)}. ${t.descripcion}`;
+            $('pdTitulo').className = `pd-titulo${hecha ? ' hecha' : ''}`;
+            $('pdFase').textContent = fase ? `Tarea principal: ${fase.nombre}` : '';
+            const ev = evaluar(t, hoyISO());
+            const fila = (k, v) => [el('dt', {}, k), el('dd', {}, v)];
+            $('pdDatos').replaceChildren(
+                ...fila('Responsable', t.responsable || 'Sin asignar'),
+                ...fila('Estado', el('span', { class: `seg-estado ${claseEstado(t.estado)}` }, t.estado)),
+                ...fila('Fechas', `${fmtFecha(t.fecha_inicio) || '—'} → ${fmtFecha(t.fecha_limite) || '—'}`),
+                ...fila('Alerta', el('span', { class: `alerta ${ev.tipo}` }, ev.texto)),
+                ...(t.fecha_cumplimiento ? fila('Cumplida el', fmtFecha(t.fecha_cumplimiento)) : []),
+            );
+        }
+
+        function pintarSeguimientos(lista) {
+            $('pdCuenta').textContent = String(lista.length);
+            if (!lista.length) {
+                $('pdLista').replaceChildren(el('div', { class: 'seg-vacio' }, 'Aún no hay seguimientos. Escribe el primero abajo.'));
+                return;
+            }
+            $('pdLista').replaceChildren(...lista.map(s => el('div', { class: 'seg-item' },
+                el('div', { class: 'seg-cab' },
+                    el('span', { class: 'seg-avatar', title: s.creado_por }, iniciales(s.creado_por)),
+                    el('span', { class: 'seg-autor', title: s.creado_por }, nombreCorto(s.creado_por)),
+                    el('span', {}, `· ${fmtFecha(s.fecha)}`),
+                    s.estado ? el('span', { class: `seg-estado ${claseEstado(s.estado)}` }, `→ ${s.estado}`) : null,
+                    s.creado_por === st.miEmail
+                        ? el('button', { type: 'button', class: 'seg-borrar', title: 'Borrar este seguimiento', onclick: () => borrarSeguimiento(s) }, '🗑️')
+                        : null),
+                el('div', { class: 'seg-texto' }, s.comentario))));
+        }
+
+        async function cargarSeguimientos(tid) {
+            const { data, error } = await supabase.from('crono_seguimientos').select('*').eq('tarea_id', tid)
+                .order('fecha', { ascending: false }).order('id', { ascending: false });
+            if (error) throw error;
+            st.seguimientos.set(tid, data.length);
+            return data;
+        }
+
+        async function abrirDetalle(tid) {
+            tareaDelPanel = tid;
+            pintarCabeceraPanel();
+            $('pdLista').replaceChildren(el('div', { class: 'seg-vacio' }, '⏳ Cargando…'));
+            $('pdForm').reset();
+            $('pdFecha').value = hoyISO();
+            $('pdEstado').replaceChildren(el('option', { value: '' }, 'Estado: sin cambio'), ...ESTADOS.map(e => el('option', { value: e }, `Estado → ${e}`)));
+            $('veloDetalle').classList.remove('hidden');
+            $('panelDetalle').classList.remove('hidden');
+            $('pdTexto').focus();
+            try { pintarSeguimientos(await cargarSeguimientos(tid)); }
+            catch (e) { log.error('Error cargando seguimientos', e); $('pdLista').replaceChildren(el('div', { class: 'seg-vacio' }, '⚠️ No se pudieron cargar: ' + mensajeError(e))); }
+        }
+
+        function cerrarDetalle() {
+            if ($('panelDetalle').classList.contains('hidden')) return false;
+            $('panelDetalle').classList.add('hidden');
+            $('veloDetalle').classList.add('hidden');
+            const tid = tareaDelPanel;
+            tareaDelPanel = null;
+            const tr = document.querySelector(`tr.fila-tarea[data-id="${tid}"]`);
+            const t = st.tareas.find(x => x.id === tid);
+            if (tr && t) refrescarFila(tr, t);
+            return true;
+        }
+
+        async function agregarSeguimiento(ev) {
+            ev.preventDefault();
+            const tid = tareaDelPanel;
+            const t = st.tareas.find(x => x.id === tid);
+            if (!t) return;
+            const comentario = $('pdTexto').value.trim();
+            const fecha = $('pdFecha').value || hoyISO();
+            const estado = $('pdEstado').value || null;
+            if (!comentario) { toast('Escribe el seguimiento.', 'error'); $('pdTexto').focus(); return; }
+            if (comentario.length > 2000) { toast('Máximo 2000 caracteres.', 'error'); return; }
+            if (!esFechaISO(fecha)) { toast('Fecha no válida (revisa el año).', 'error'); return; }
+            if (estado && !ESTADOS.includes(estado)) { toast('Estado no válido.', 'error'); return; }
+            const btn = $('pdAgregar'); btn.disabled = true;
+            try {
+                await conGuardado('agregar el seguimiento', async () => {
+                    const { error } = await supabase.rpc('crono_agregar_seguimiento', { p_tarea: tid, p_fecha: fecha, p_comentario: comentario, p_estado: estado });
+                    if (error) throw error;
+                });
+                if (estado) {   // el estado cambió en la BD: traer la subtarea actualizada (fecha cumplida, etc.)
+                    const { data, error } = await supabase.from('crono_tareas').select('*').eq('id', tid).single();
+                    if (!error) { Object.assign(t, data); actualizarResumen(t); renderResumenes(); }
+                }
+                $('pdTexto').value = ''; $('pdEstado').value = '';
+                pintarSeguimientos(await cargarSeguimientos(tid));
+                pintarCabeceraPanel();
+                const tr = document.querySelector(`tr.fila-tarea[data-id="${tid}"]`);
+                if (tr) refrescarFila(tr, t);
+                toast('Seguimiento agregado', 'ok');
+                log.info(`Seguimiento agregado a la subtarea ${tid}${estado ? ` (estado → ${estado})` : ''}`);
+            } catch { /* el mensaje ya se mostró */ }
+            finally { btn.disabled = false; }
+        }
+
+        async function borrarSeguimiento(s) {
+            if (!confirm(`¿Borrar tu seguimiento del ${fmtFecha(s.fecha)}?\n\n"${s.comentario.slice(0, 120)}${s.comentario.length > 120 ? '…' : ''}"`)) return;
+            try {
+                await conGuardado('borrar el seguimiento', async () => {
+                    const { data, error } = await supabase.from('crono_seguimientos').delete().eq('id', s.id).select('id');
+                    if (error) throw error;
+                    if (!data.length) throw new Error('Solo puedes borrar tus propios seguimientos.');
+                });
+                pintarSeguimientos(await cargarSeguimientos(s.tarea_id));
+            } catch { /* el mensaje ya se mostró */ }
+        }
+
+        // =====================================================================
         // EXPORTAR
         // =====================================================================
         function exportarExcel() {
@@ -2028,6 +2276,12 @@
                         break;
                     }
                     case 'borrar':       borrarTarea(tid); break;
+                    case 'detalle':      abrirDetalle(tid); break;
+                    case 'completar': {
+                        const t = st.tareas.find(x => x.id === tid);
+                        if (t) cambiarEstado(t, t.estado === 'Completado' ? 'Pendiente' : 'Completado');
+                        break;
+                    }
                     case 'micro-toggle': {
                         const abrir = !st.abiertas.tareas.has(tid);
                         alternar(st.abiertas.tareas, tid);
@@ -2088,8 +2342,20 @@
                 if (e.key === 'Escape') {
                     cerrarSelectorIcono();
                     if (!$('modalCascada').classList.contains('hidden')) { $('cascadaCancelar').click(); return; }
+                    if (cerrarDetalle()) return;
                     document.querySelectorAll('.modal:not(.hidden)').forEach(m => cerrarModal(m.id));
                 }
+            });
+
+            $('pdCerrar').addEventListener('click', cerrarDetalle);
+            $('veloDetalle').addEventListener('click', cerrarDetalle);
+            $('pdForm').addEventListener('submit', agregarSeguimiento);
+            $('pdTexto').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('pdForm').requestSubmit(); } });
+            $('pdCompletar').addEventListener('click', async () => {
+                const t = st.tareas.find(x => x.id === tareaDelPanel);
+                if (!t) return;
+                await cambiarEstado(t, t.estado === 'Completado' ? 'Pendiente' : 'Completado');
+                pintarCabeceraPanel();
             });
 
             document.addEventListener('mousedown', e => {
@@ -2120,6 +2386,7 @@
         async function iniciar() {
             const { data: { session } } = await supabase.auth.getSession();
             if (!session) { location.replace('index.html'); return; }
+            st.miEmail = session.user?.email ?? null;
 
             conectarEventos();
             try {
