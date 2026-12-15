@@ -151,7 +151,7 @@ Reglas de esta página:
     .caja-imagen img { max-width: 100%; max-height: 560px; object-fit: contain; border-radius: 6px; }
     .caja-imagen .titulo-img { position: absolute; top: 10px; left: 14px; font-size: 11px; font-weight: 700;
         letter-spacing: .12em; color: #6b7280; }
-    .caja-imagen .icono-img { font-size: 42px; }
+    .caja-imagen .icono-img { line-height: 0; opacity: .7; }
     .acciones-img { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
     .acciones-img[hidden] { display: none; }
 
@@ -333,7 +333,7 @@ Reglas de esta página:
             <div class="caja-imagen" id="cajaImagen" tabindex="0" role="button" aria-label="Agregar imagen del producto">
                 <span class="titulo-img">IMAGEN</span>
                 <div id="contenidoImagen">
-                    <div class="icono-img">🖼️</div>
+                    <div class="icono-img"><svg class="icono-svg" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></div>
                     <div><b>Haz clic, arrastra o pega (Ctrl+V)</b><br>la foto de la prenda o accesorio</div>
                 </div>
             </div>
@@ -1054,7 +1054,7 @@ function mostrarFoto(url) {
     const segura = url && (url.startsWith('blob:') ? url : urlSegura(url));
     cont.innerHTML = segura
         ? `<img src="${esc(segura)}" alt="Imagen del producto">`
-        : `<div class="icono-img">🖼️</div><div>${modo === 'editar'
+        : `<div class="icono-img"><svg class="icono-svg" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></div><div>${modo === 'editar'
             ? '<b>Haz clic, arrastra o pega (Ctrl+V)</b><br>la foto de la prenda o accesorio' : 'Sin imagen'}</div>`;
     $('accionesImagen').hidden = !(segura && modo === 'editar');
     $('cajaImagen').classList.toggle('bloqueada', modo !== 'editar');
@@ -1187,7 +1187,7 @@ function pintarGuardadas() {
             const foto = urlSegura(s.foto_url);
             const cumple = esNumero(s.margen) && esNumero(s.margen_minimo) ? s.margen >= s.margen_minimo - 1e-9 : null;
             return `<div class="item-sim">
-                ${foto ? `<img class="mini" src="${esc(foto)}" alt="" loading="lazy">` : '<div class="sin-mini">🖼️</div>'}
+                ${foto ? `<img class="mini" src="${esc(foto)}" alt="" loading="lazy">` : '<div class="sin-mini"><svg class="icono-svg" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></div>'}
                 <div>
                     <div class="nombre">${esc(s.nombre_referencia)}</div>
                     <div class="detalle">${esc([s.sublinea, s.genero, s.pais].filter(Boolean).join(' · '))}</div>
@@ -1297,7 +1297,7 @@ async function eliminarSimulacion(id) {
 // Exportar a PDF (jsPDF). Una página A4: tabla de la simulación y la imagen ABAJO (pedido 2026-12-15).
 // =====================================================================
 /** Las fuentes estándar de PDF solo traen caracteres latinos: cambia flechas y quita emojis. */
-const textoPdf = t => String(t ?? '').replace(/→/g, '->').replace(/[^\x00-\xFF]/g, '').trim();
+const textoPdf = t => String(t ?? '').replace(/→/g, '->').replace(/\s*·\s*/g, ' - ').replace(/[^\x00-\xFF]/g, '').trim();
 const fechaArchivo = iso => new Date(iso || Date.now()).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
 
 /**
@@ -1399,7 +1399,7 @@ async function exportarPdf(doc) {
     } catch (err) { log.warn('[pdf] No se pudo incluir el logo', err); }
     pdf.setTextColor(255, 255, 255);
     pdf.setFont('helvetica', 'bold'); pdf.setFontSize(15); pdf.text('SIMULADOR DE COSTOS', M + 28, 11);
-    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5); pdf.text('Monastery · Grupo Empresarial PEMC', M + 28, 16.5);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5); pdf.text(textoPdf('Monastery · Grupo Empresarial PEMC'), M + 28, 16.5);
     pdf.setFontSize(9); pdf.text(textoPdf(doc.fecha), W - M, 11, { align: 'right' });
 
     // Nombre de la referencia
@@ -1445,14 +1445,9 @@ async function exportarPdf(doc) {
     else if (r.cumple === false) { pdf.setTextColor(185, 28, 28); pdf.text('POR DEBAJO del margen mínimo.', M, y); }
     else { pdf.setTextColor(...GRIS); pdf.text('Sin margen mínimo para comparar.', M, y); }
 
-    // Parámetros usados (para que el PDF se explique solo)
+    // (Sin el texto de "Parámetros usados": retirado a pedido de Mauricio, 2026-12-15)
     y += 5;
-    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7.5); pdf.setTextColor(...GRIS);
-    const usados = `Parámetros usados: IVA ${fmtPct(prm.iva)} · Precio distribuidor ${fmtPct(prm.factor_distribuidor)} del precio sin IVA · ` +
-        `Certificado general ${fmtDinero(prm.certificado_general, 0)} · Certificado CAP/GORRA ${fmtDinero(prm.certificado_gorra, 0)}` +
-        (r.margenMinimoFuente ? ` · Margen mínimo tomado de ${r.margenMinimoFuente}` : '') + '.';
-    const lineasUsados = pdf.splitTextToSize(textoPdf(usados), ANCHO);
-    pdf.text(lineasUsados, M, y); y += lineasUsados.length * 3.4;
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7.5);
     const avisos = [...(doc.modificados || []).map(m => `Parámetro NO oficial: ${m}`), ...(r.alertas || [])];
     if (avisos.length) {
         pdf.setTextColor(146, 64, 14);
