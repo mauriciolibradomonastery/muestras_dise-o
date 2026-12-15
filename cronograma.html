@@ -258,6 +258,27 @@
         .error-form { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 8px; padding: 9px 12px; font-size: 13px; margin-bottom: 12px; }
         .modal-acciones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
 
+        /* ---------- MODAL: AJUSTE DE FECHAS EN CASCADA ---------- */
+        .modal-caja.ancha { max-width: 720px; }
+        .cascada-resumen { background: #f5f7ff; border: 1px solid #dbe3ff; border-radius: 10px; padding: 12px 14px; font-size: 14px; margin-bottom: 14px; line-height: 1.5; }
+        .cascada-resumen strong { color: var(--azul); }
+        .delta { display: inline-block; font-weight: 700; padding: 1px 8px; border-radius: 8px; }
+        .delta.mas { background: #fee2e2; color: #b91c1c; }
+        .delta.menos { background: #dcfce7; color: #047857; }
+        .opcion-cascada { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; background: #fff; border: 1px solid var(--borde);
+                          border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; font-weight: normal; color: var(--texto); }
+        .opcion-cascada strong { font-size: 14px; color: #111827; }
+        .opcion-cascada span { font-size: 12px; color: var(--gris); }
+        .opcion-cascada:hover:not(:disabled) { border-color: var(--azul); background: #f8faff; }
+        .opcion-cascada.recomendada { border: 2px solid var(--azul); }
+        .opcion-cascada .etiqueta { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #fff; background: var(--azul); padding: 2px 7px; border-radius: 6px; }
+        .lista-cascada { max-height: 230px; overflow: auto; border: 1px solid var(--borde-suave); border-radius: 8px; margin: 4px 0 12px; }
+        .lista-cascada table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .lista-cascada th { position: sticky; top: 0; background: #f3f4f6; text-align: left; padding: 6px 8px; font-weight: 700; color: #374151; }
+        .lista-cascada td { padding: 5px 8px; border-top: 1px solid var(--borde-suave); }
+        .lista-cascada .pasado { color: #b91c1c; font-weight: 700; }
+        .aviso-cascada { font-size: 12px; color: #92400e; background: #fef3c7; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
+
         /* ---------- NOTIFICACIONES ---------- */
         .toasts { position: fixed; bottom: 22px; right: 22px; display: flex; flex-direction: column; gap: 8px; z-index: 2000; }
         .toast { background: #1f2937; color: #fff; padding: 11px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 10px 25px rgba(0,0,0,.25); max-width: 380px; transition: opacity .3s, transform .3s; }
@@ -481,6 +502,18 @@
                     <button type="submit" class="btn-primario" id="ntCrear">Agregar subtarea</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- ========== MODAL: AJUSTE DE FECHAS EN CASCADA ========== -->
+    <div id="modalCascada" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tituloCascada">
+        <div class="modal-caja ancha">
+            <h3 id="tituloCascada">📅 Ajustar fechas</h3>
+            <div id="cascadaResumen" class="cascada-resumen"></div>
+            <div id="cascadaOpciones"></div>
+            <div class="modal-acciones">
+                <button type="button" class="btn-sec" id="cascadaCancelar">Cancelar (no cambiar nada)</button>
+            </div>
         </div>
     </div>
 
@@ -1414,12 +1447,123 @@
         // =====================================================================
         // ACCIONES: SUBTAREA
         // =====================================================================
+        // =====================================================================
+        // AJUSTE DE FECHAS EN CASCADA (hacia atrás)
+        // Cuando cambia la fecha de una subtarea, se ofrece mover con ella todas las
+        // subtareas abiertas de la colección que EMPIEZAN ANTES (según sus fechas).
+        // La regla es la misma que aplica la función crono_desplazar_fechas en la BD;
+        // aquí solo se calcula para mostrar la vista previa.
+        // =====================================================================
+        const inicioDe = t => t.fecha_inicio || t.fecha_limite;
+        const sumarDias = (iso, n) => iso ? new Date(aUTC(iso) + n * 86400000).toISOString().slice(0, 10) : iso;
+
+        function numeracionGlobal() {
+            const mapa = new Map(); let n = 0;
+            for (const f of fasesOrdenadas()) for (const t of tareasDeFase(f.id)) mapa.set(t.id, ++n);
+            return mapa;
+        }
+
+        function subtareasAnteriores(t) {
+            const ref = inicioDe(t);
+            if (!ref) return [];
+            return st.tareas.filter(x => x.id !== t.id && !['Completado', 'No aplica'].includes(x.estado) && inicioDe(x) && inicioDe(x) < ref)
+                .sort((a, b) => inicioDe(a).localeCompare(inicioDe(b)));
+        }
+
+        /**
+         * Muestra el modal y espera la decisión.
+         * @returns {Promise<'cascada'|'tarea'|'campo'|null>}
+         */
+        function preguntarCascada(t, campo, anterior, nuevo, dias, campoSoloValido) {
+            return new Promise(resolver => {
+                const anteriores = subtareasAnteriores(t);
+                const nums = numeracionGlobal();
+                const hoy = hoyISO();
+                const etiquetaCampo = campo === 'fecha_limite' ? 'la fecha final' : 'la fecha inicial';
+                const delta = el('span', { class: `delta ${dias > 0 ? 'mas' : 'menos'}` }, `${dias > 0 ? '+' : '−'}${plural(Math.abs(dias), 'día', 'días')}`);
+                $('cascadaResumen').replaceChildren(
+                    'Moviste ', etiquetaCampo, ' de ', el('strong', {}, `${nums.get(t.id)}. ${t.descripcion}`),
+                    ` de ${fmtFecha(anterior)} a ${fmtFecha(nuevo)} `, delta, '.');
+
+                const terminar = decision => {
+                    cerrarModal('modalCascada');
+                    $('cascadaCancelar').onclick = null;
+                    $('modalCascada').onclick = null;
+                    resolver(decision);
+                };
+
+                const opcion = (decision, titulo, detalle, { recomendada = false, deshabilitada = false } = {}) => el('button', {
+                    type: 'button', class: `opcion-cascada${recomendada ? ' recomendada' : ''}`, disabled: deshabilitada, onclick: () => terminar(decision),
+                }, recomendada ? el('span', { class: 'etiqueta' }, 'Recomendado') : null, el('strong', {}, titulo), el('span', {}, detalle));
+
+                const nodos = [];
+                if (anteriores.length) {
+                    const caenEnPasado = anteriores.filter(x => sumarDias(inicioDe(x), dias) < hoy).length;
+                    nodos.push(opcion('cascada',
+                        `Mover esta subtarea y las ${plural(anteriores.length, 'anterior', 'anteriores')} (${dias > 0 ? '+' : '−'}${Math.abs(dias)} días)`,
+                        'Se corren igual todas las subtareas abiertas que empiezan antes que esta, en toda la colección. Las completadas no se mueven.',
+                        { recomendada: true }));
+                    nodos.push(el('div', { class: 'lista-cascada' }, el('table', {},
+                        el('thead', {}, el('tr', {}, el('th', {}, '#'), el('th', {}, 'Subtarea'), el('th', {}, 'Antes'), el('th', {}, 'Después'))),
+                        el('tbody', {}, ...anteriores.map(x => {
+                            const ini = sumarDias(x.fecha_inicio, dias), fin = sumarDias(x.fecha_limite, dias);
+                            const pasado = inicioDe({ fecha_inicio: ini, fecha_limite: fin }) < hoy;
+                            return el('tr', {},
+                                el('td', {}, String(nums.get(x.id))),
+                                el('td', {}, x.descripcion),
+                                el('td', {}, `${fmtFecha(x.fecha_inicio) || '—'} → ${fmtFecha(x.fecha_limite) || '—'}`),
+                                el('td', { class: pasado ? 'pasado' : '' }, `${fmtFecha(ini) || '—'} → ${fmtFecha(fin) || '—'}${pasado ? ' ⚠️' : ''}`));
+                        })))));
+                    if (caenEnPasado) nodos.push(el('div', { class: 'aviso-cascada' },
+                        `⚠️ ${plural(caenEnPasado, 'subtarea quedaría', 'subtareas quedarían')} con fecha de inicio anterior a hoy. Revísalas después del ajuste.`));
+                }
+                nodos.push(opcion('tarea', 'Mover solo esta subtarea completa',
+                    `Se corren su fecha inicial y su fecha final ${plural(Math.abs(dias), 'día', 'días')}; conserva su duración. Las demás no cambian.`,
+                    { recomendada: !anteriores.length }));
+                nodos.push(opcion('campo', `Cambiar solo ${etiquetaCampo}`,
+                    campoSoloValido ? `Únicamente ${etiquetaCampo} de esta subtarea; cambia su duración.` : `No es posible: ${campoSoloValido === false ? 'la fecha final quedaría antes de la inicial' : ''}.`,
+                    { deshabilitada: !campoSoloValido }));
+                $('cascadaOpciones').replaceChildren(...nodos);
+
+                $('cascadaCancelar').onclick = () => terminar(null);
+                $('modalCascada').onclick = e => { if (e.target === $('modalCascada')) terminar(null); };
+                abrirModal('modalCascada');
+                $('cascadaOpciones').querySelector('.opcion-cascada:not(:disabled)')?.focus();
+            });
+        }
+
+        /** Ejecuta el desplazamiento en la base de datos (una sola transacción) y recarga. */
+        async function desplazarFechas(t, dias, incluirAnteriores) {
+            try {
+                const movidas = await conGuardado('ajustar las fechas', async () => {
+                    const { data, error } = await supabase.rpc('crono_desplazar_fechas', { p_tarea: t.id, p_dias: dias, p_incluir_anteriores: incluirAnteriores });
+                    if (error) throw error;
+                    return data;
+                });
+                await Promise.all([cargarDetalle(st.seleccion), cargarResumen()]);
+                renderResumenes(); renderTabla();
+                toast(`📅 ${plural(movidas, 'subtarea movida', 'subtareas movidas')} ${dias > 0 ? '+' : '−'}${plural(Math.abs(dias), 'día', 'días')}`, 'ok');
+                log.info(`Desplazamiento: subtarea ${t.id}, ${dias} días, anteriores=${incluirAnteriores}, movidas=${movidas}`);
+            } catch { renderTabla(); }
+        }
+
         async function guardarCampo(control) {
             const tr = control.closest('tr');
             const id = Number(tr?.dataset.id);
             const campo = control.dataset.campo;
             const t = st.tareas.find(x => x.id === id);
             if (!t || !campo) return;
+
+            // Cambio de fecha inicial/final sobre una fecha que ya existía → ofrecer ajuste en cascada
+            if ((campo === 'fecha_inicio' || campo === 'fecha_limite') && t[campo] && control.value && control.value !== t[campo]) {
+                if (!esFechaISO(control.value)) { toast('Fecha no válida (revisa el año).', 'error'); control.value = t[campo]; return; }
+                const dias = diasEntre(t[campo], control.value);
+                const soloValido = !prepararValor(campo, control.value, t).error;
+                const decision = await preguntarCascada(t, campo, t[campo], control.value, dias, soloValido);
+                if (decision === 'cascada' || decision === 'tarea') { await desplazarFechas(t, dias, decision === 'cascada'); return; }
+                if (decision === null) { control.value = t[campo]; return; }
+                // 'campo' → sigue el guardado normal de solo esta fecha
+            }
 
             const { valor, error: errVal } = prepararValor(campo, control.value, t);
             if (errVal) {
@@ -1870,7 +2014,11 @@
                 m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-cerrar]')) cerrarModal(m.id); });
             });
             document.addEventListener('keydown', e => {
-                if (e.key === 'Escape') { cerrarSelectorIcono(); document.querySelectorAll('.modal:not(.hidden)').forEach(m => cerrarModal(m.id)); }
+                if (e.key === 'Escape') {
+                    cerrarSelectorIcono();
+                    if (!$('modalCascada').classList.contains('hidden')) { $('cascadaCancelar').click(); return; }
+                    document.querySelectorAll('.modal:not(.hidden)').forEach(m => cerrarModal(m.id));
+                }
             });
 
             document.addEventListener('mousedown', e => {
