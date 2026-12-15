@@ -1,0 +1,1459 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Costos - Monastery</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<!--
+=====================================================================
+SIMULADOR DE COSTOS  ·  Monastery  (creado 2026-12-15)
+---------------------------------------------------------------------
+Réplica web de la hoja "SIMULADOR" del Excel SIMULADOR DE COSTOS.xlsx.
+Usa EXACTAMENTE la misma lógica de margen que produccion.html:
+
+  Costo en bodega   = FOB × (1 + % nacionalización)
+  Costo en pesos    = costo en bodega × dólar + certificado
+                      (origen Colombia: el FOB ya está en COP → dólar = 1)
+  Precio sin IVA    = PVP ÷ (1 + IVA)
+  Precio distrib.   = precio sin IVA × factor distribuidor
+  Precio neto       = distribuidor × % venta distribuidores + sin IVA × % canales propios
+  Utilidad          = precio neto − costo en pesos
+  Margen Monastery  = utilidad ÷ precio neto
+
+Parámetros (la hoja V.D del Excel) — mismas tablas que el Tablero de Producción:
+  prod_parametros · prod_nacionalizacion · wip_margenes_minimos · sim_pvp_opciones (sql/20)
+
+Reglas de esta página:
+  · Los cambios de parámetros son TEMPORALES (solo para la simulación en pantalla).
+    Pasan a ser oficiales únicamente si un editor de costeo pulsa "Guardar como oficiales".
+  · Una simulación guardada (sim_simulaciones, sql/19) conserva una copia de los parámetros
+    de ese día: al consultarla se ve lo que se calculó entonces, no se recalcula sola.
+  · La foto se sube a Storage (bucket simulador-fotos); si la subida falla, no se guarda nada.
+=====================================================================
+-->
+<style>
+    * { box-sizing: border-box; }
+    /* "hidden" siempre gana: sin esto, button { display: inline-flex } mostraba botones ocultos */
+    [hidden] { display: none !important; }
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        margin: 0; padding: 25px; background: #eef1f6; color: #1f2937; min-height: 100vh;
+    }
+    .header-top { display: flex; justify-content: space-between; align-items: center; gap: 15px;
+        margin-bottom: 20px; border-bottom: 1px solid rgba(0,0,0,.1); padding-bottom: 15px; flex-wrap: wrap; }
+    .header-title-box { display: flex; align-items: center; gap: 15px; }
+    .logo-header { height: 42px; width: auto; background: #fff; padding: 4px 10px; border-radius: 6px;
+        box-shadow: 0 4px 10px rgba(0,0,0,.08); object-fit: contain; }
+    .header-top h2 { margin: 0; font-size: 24px; font-weight: 700; color: #111827; }
+    .header-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .usuario { font-size: 12px; color: #6b7280; }
+    .btn-back { color: #374151; text-decoration: none; font-weight: 600; font-size: 14px;
+        background: rgba(255,255,255,.7); padding: 8px 16px; border-radius: 8px; border: 1px solid rgba(0,0,0,.15); }
+    .btn-back:hover { background: #fff; color: #111827; }
+
+    button { padding: 9px 16px; border: none; border-radius: 8px; cursor: pointer; font-size: 13px;
+        font-weight: 600; display: inline-flex; align-items: center; gap: 6px; font-family: inherit; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-claro { background: #fff; color: #374151; border: 1px solid #d1d5db; }
+    .btn-claro:hover:not(:disabled) { background: #f3f4f6; border-color: #9ca3af; }
+    .btn-oscuro { background: #1e3a8a; color: #fff; }
+    .btn-oscuro:hover:not(:disabled) { background: #1e40af; }
+    .btn-verde { background: #047857; color: #fff; }
+    .btn-verde:hover:not(:disabled) { background: #065f46; }
+    .btn-rojo { background: #fff; color: #b91c1c; border: 1px solid #fecaca; }
+    .btn-rojo:hover:not(:disabled) { background: #fef2f2; }
+    .btn-mini { padding: 5px 10px; font-size: 12px; }
+
+    .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px;
+        margin-bottom: 20px; box-shadow: 0 6px 18px rgba(17,24,39,.05); }
+    .barra-acciones { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .barra-acciones .espacio { flex: 1; }
+
+    .aviso { border-radius: 10px; padding: 12px 16px; font-size: 13px; margin-bottom: 16px;
+        display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .aviso[hidden] { display: none; }
+    .aviso .texto { flex: 1; min-width: 240px; }
+    .aviso-temp { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; }
+    .aviso-ver { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
+    .aviso-error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .aviso-ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+
+    /* ---------- Hoja SIMULADOR (mismo orden y nombres que el Excel) ---------- */
+    .hoja { display: grid; grid-template-columns: minmax(440px, 560px) minmax(280px, 1fr); gap: 24px; align-items: start; }
+    @media (max-width: 950px) { .hoja { grid-template-columns: 1fr; } }
+    .hoja-titulo { display: grid; grid-template-columns: 120px 1fr 120px; align-items: center;
+        border: 1px solid #1e3a8a; border-radius: 8px 8px 0 0; background: #1e3a8a; color: #fff; padding: 10px 14px; }
+    .hoja-titulo .fecha { font-size: 12px; opacity: .85; }
+    .hoja-titulo .nombre { text-align: center; font-weight: 700; letter-spacing: .25em; font-size: 15px; }
+    table.sim { border-collapse: collapse; width: 100%; font-size: 13px; }
+    table.sim td { border: 1px solid #d1d5db; padding: 0 10px; height: 34px; }
+    table.sim td.etq { background: #f8fafc; font-weight: 600; color: #1f2937; width: 46%; }
+    table.sim td.val { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    table.sim td.entrada { background: #fffbeb; padding: 0; }
+    table.sim td.entrada input, table.sim td.entrada select {
+        width: 100%; height: 33px; border: none; background: transparent; padding: 0 10px; font-size: 13px;
+        font-family: inherit; text-align: right; outline: none; color: #111827; }
+    table.sim td.entrada select { text-align: left; cursor: pointer; }
+    table.sim td.entrada input:focus, table.sim td.entrada select:focus { background: #fef3c7; box-shadow: inset 0 0 0 2px #f59e0b; }
+    table.sim td.entrada input:disabled, table.sim td.entrada select:disabled { color: #111827; cursor: default; opacity: 1; }
+    table.sim tr.seccion td { background: #e0e7ff; color: #1e3a8a; font-size: 11px; font-weight: 700;
+        letter-spacing: .08em; text-transform: uppercase; height: 26px; }
+    table.sim tr.pais td.entrada select { color: #002060; font-weight: 700; font-size: 15px; }
+    table.sim td.vacia { color: #9ca3af; }
+    table.sim tr.total td { font-weight: 700; }
+    table.sim tr.margen td { height: 44px; font-size: 16px; font-weight: 800; }
+    .cumple { color: #047857; }
+    .no-cumple { color: #b91c1c; }
+    td.margen-ok { background: #ecfdf5 !important; }
+    td.margen-bajo { background: #fef2f2 !important; }
+    .pct-celda { display: flex; align-items: center; }
+    .pct-celda input { flex: 1; }
+    .pct-celda span { padding-right: 10px; color: #6b7280; }
+    .etiqueta-chica { display: block; font-size: 10.5px; font-weight: 500; color: #6b7280; }
+    .marca-temp { display: inline-block; font-size: 10px; background: #fde68a; color: #92400e; border-radius: 4px;
+        padding: 1px 5px; margin-left: 6px; font-weight: 700; vertical-align: middle; }
+
+    /* PVP: lista desplegable + se puede digitar otro valor */
+    .combo { position: relative; display: flex; align-items: center; }
+    .combo input { flex: 1; }
+    .combo-btn { height: 33px; border-radius: 0; background: transparent; color: #1e3a8a; padding: 0 10px;
+        border-left: 1px solid #fde68a; font-size: 12px; }
+    .combo-btn:hover:not(:disabled) { background: #fef3c7; }
+    .combo-lista { display: none; position: absolute; top: 100%; right: 0; z-index: 60; min-width: 220px;
+        background: #fff; border: 1px solid #d1d5db; border-radius: 10px; box-shadow: 0 12px 30px rgba(15,23,42,.18);
+        padding: 6px; max-height: 260px; overflow-y: auto; }
+    .combo.abierto .combo-lista { display: block; }
+    .combo-op { display: block; width: 100%; text-align: right; background: none; color: #111827; font-weight: 500;
+        padding: 7px 10px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+    .combo-op:hover { background: #eef2ff; }
+    .combo-op.actual { background: #e0e7ff; color: #1e3a8a; font-weight: 700; }
+    .combo-vacia { padding: 8px 10px; font-size: 12px; color: #6b7280; text-align: left; }
+    .fuera-lista { font-size: 10.5px; color: #b45309; font-weight: 600; }
+
+    .alertas { margin-top: 12px; font-size: 12px; color: #92400e; background: #fffbeb; border: 1px solid #fde68a;
+        border-radius: 8px; padding: 8px 12px; }
+    .alertas[hidden] { display: none; }
+    .alertas div + div { margin-top: 4px; }
+
+    /* Imagen (bloque grande, como en el Excel) */
+    .caja-imagen { border: 2px dashed #cbd5e1; border-radius: 10px; min-height: 480px; display: flex;
+        flex-direction: column; align-items: center; justify-content: center; gap: 10px; cursor: pointer;
+        background: #fafafa; color: #9ca3af; text-align: center; padding: 12px; position: relative; }
+    .caja-imagen:hover, .caja-imagen.encima { border-color: #1e3a8a; background: #eef2ff; color: #1e3a8a; }
+    .caja-imagen.bloqueada { cursor: default; }
+    .caja-imagen.bloqueada:hover { border-color: #cbd5e1; background: #fafafa; color: #9ca3af; }
+    .caja-imagen img { max-width: 100%; max-height: 560px; object-fit: contain; border-radius: 6px; }
+    .caja-imagen .titulo-img { position: absolute; top: 10px; left: 14px; font-size: 11px; font-weight: 700;
+        letter-spacing: .12em; color: #6b7280; }
+    .caja-imagen .icono-img { font-size: 42px; }
+    .acciones-img { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+    .acciones-img[hidden] { display: none; }
+
+    /* ---------- Ventanas (parámetros y simulaciones guardadas) ---------- */
+    .modal-fondo { display: none; position: fixed; inset: 0; background: rgba(15,23,42,.6); z-index: 900;
+        justify-content: center; align-items: flex-start; padding: 30px 20px; overflow-y: auto; }
+    .modal-fondo.abierto { display: flex; }
+    .modal { background: #fff; border-radius: 14px; width: min(980px, 100%); box-shadow: 0 25px 60px rgba(0,0,0,.35); }
+    .modal-cab { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        padding: 16px 20px; border-bottom: 1px solid #e5e7eb; }
+    .modal-cab h3 { margin: 0; font-size: 17px; }
+    .modal-cuerpo { padding: 16px 20px; max-height: calc(100vh - 220px); overflow-y: auto; }
+    .modal-pie { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; align-items: center;
+        padding: 14px 20px; border-top: 1px solid #e5e7eb; }
+    .modal-pie .nota-pie { flex: 1; font-size: 12px; color: #6b7280; min-width: 220px; }
+    .cerrar { background: none; color: #6b7280; font-size: 22px; padding: 2px 8px; }
+    .cerrar:hover { color: #111827; }
+    .pestanas { display: flex; gap: 6px; border-bottom: 1px solid #e5e7eb; padding: 0 20px; flex-wrap: wrap; }
+    .pestana { background: none; color: #6b7280; border-radius: 0; border-bottom: 3px solid transparent; padding: 10px 12px; }
+    .pestana.activa { color: #1e3a8a; border-bottom-color: #1e3a8a; }
+    .panel-pestana[hidden] { display: none; }
+    table.param { border-collapse: collapse; width: 100%; font-size: 13px; }
+    table.param th { background: #1e3a8a; color: #fff; font-size: 11px; text-align: left; padding: 8px; position: sticky; top: -16px; }
+    table.param td { border-bottom: 1px solid #f1f5f9; padding: 4px 8px; }
+    table.param td.num { text-align: right; }
+    table.param input { width: 130px; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 6px; text-align: right;
+        font-size: 13px; font-family: inherit; }
+    table.param input.ancho { width: 100%; text-align: left; }
+    table.param input.cambiado { background: #fef3c7; border-color: #f59e0b; font-weight: 700; }
+    table.param .oficial { font-size: 11px; color: #9ca3af; }
+    .buscador { width: 100%; padding: 9px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; margin-bottom: 12px; }
+    .nota { font-size: 12px; color: #6b7280; margin: 0 0 12px; }
+
+    .lista-sim { display: flex; flex-direction: column; gap: 8px; }
+    .item-sim { display: grid; grid-template-columns: 56px 1fr auto auto; gap: 14px; align-items: center;
+        border: 1px solid #e5e7eb; border-radius: 10px; padding: 8px 12px; }
+    .item-sim:hover { background: #f8fafc; }
+    .item-sim .mini { width: 56px; height: 66px; object-fit: contain; border-radius: 6px; background: #f3f4f6; }
+    .item-sim .sin-mini { width: 56px; height: 66px; border-radius: 6px; background: #f3f4f6; display: flex;
+        align-items: center; justify-content: center; color: #cbd5e1; font-size: 20px; }
+    .item-sim .nombre { font-weight: 700; color: #111827; }
+    .item-sim .detalle { font-size: 12px; color: #6b7280; margin-top: 3px; }
+    .item-sim .margen-item { font-weight: 800; font-size: 16px; text-align: right; min-width: 80px; }
+    .item-sim .margen-item small { display: block; font-size: 10.5px; font-weight: 500; color: #6b7280; }
+    .item-sim .botones { display: flex; gap: 6px; }
+    .vacio { padding: 30px; text-align: center; color: #9ca3af; font-size: 13px; }
+    .cargando { padding: 40px; text-align: center; color: #6b7280; }
+
+    .toast { position: fixed; bottom: 24px; right: 24px; z-index: 1000; background: #111827; color: #fff;
+        padding: 12px 18px; border-radius: 10px; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.3);
+        opacity: 0; transform: translateY(10px); transition: all .25s; pointer-events: none; max-width: 420px; }
+    .toast.visible { opacity: 1; transform: none; }
+    .toast.error { background: #991b1b; }
+</style>
+<!-- Logger compartido (crearLogger) y compresión de fotos (comprimirImagen) -->
+<script src="utilidades.js"></script>
+<!-- Guardián de sesión: cierra al cambiar el día o tras 4 horas sin uso -->
+<script type="module" src="sesion.js"></script>
+</head>
+<body>
+
+<div class="header-top">
+    <div class="header-title-box">
+        <img src="logo.png" alt="Monastery" class="logo-header" onerror="this.style.display='none'">
+        <h2>Simulador de Costos</h2>
+    </div>
+    <div class="header-right">
+        <span class="usuario" id="usuarioActivo"></span>
+        <a href="menu.html" class="btn-back">⬅ Menú</a>
+    </div>
+</div>
+
+<div id="avisoCarga" class="aviso aviso-error" hidden></div>
+
+<div class="card">
+    <div class="barra-acciones">
+        <button class="btn-claro" id="btnNueva" type="button">🆕 Nueva simulación</button>
+        <button class="btn-verde" id="btnGuardar" type="button">💾 Guardar simulación</button>
+        <button class="btn-claro" id="btnGuardadas" type="button">📂 Simulaciones guardadas</button>
+        <span class="espacio"></span>
+        <button class="btn-oscuro" id="btnParametros" type="button">⚙️ Parámetros (V.D)</button>
+    </div>
+</div>
+
+<div id="avisoTemp" class="aviso aviso-temp" hidden>
+    <div class="texto" id="avisoTempTexto"></div>
+    <button class="btn-claro btn-mini" id="btnVerCambios" type="button">Ver cambios</button>
+    <button class="btn-claro btn-mini" id="btnRestaurar" type="button">↩ Restaurar oficiales</button>
+    <button class="btn-oscuro btn-mini" id="btnOficialAviso" type="button">Guardar como oficiales</button>
+</div>
+
+<div id="avisoVer" class="aviso aviso-ver" hidden>
+    <div class="texto" id="avisoVerTexto"></div>
+    <button class="btn-oscuro btn-mini" id="btnRecalcular" type="button">🔁 Recalcular con parámetros actuales</button>
+    <button class="btn-rojo btn-mini" id="btnEliminarVista" type="button">🗑 Eliminar</button>
+    <button class="btn-claro btn-mini" id="btnCerrarVista" type="button">✖ Cerrar</button>
+</div>
+
+<div class="card">
+    <div class="hoja">
+        <div>
+            <div class="hoja-titulo">
+                <span class="fecha" id="hojaFecha"></span>
+                <span class="nombre">SIMULADOR</span>
+                <span></span>
+            </div>
+            <table class="sim" id="tablaSim">
+                <tr class="pais">
+                    <td class="etq">País de origen</td>
+                    <td class="entrada"><select id="inPais" aria-label="País de origen"></select></td>
+                </tr>
+                <tr>
+                    <td class="etq">Categoría <span class="etiqueta-chica">Sublínea</span></td>
+                    <td class="entrada"><select id="inSublinea" aria-label="Categoría"></select></td>
+                </tr>
+                <tr>
+                    <td class="etq">Género</td>
+                    <td class="entrada"><select id="inGenero" aria-label="Género"></select></td>
+                </tr>
+                <tr>
+                    <td class="etq">Tipo <span class="etiqueta-chica">Línea: define la nacionalización de China</span></td>
+                    <td class="entrada"><select id="inLinea" aria-label="Tipo"></select></td>
+                </tr>
+                <tr>
+                    <td class="etq">Nombre Referencia</td>
+                    <td class="entrada"><input id="inNombre" type="text" maxlength="120" style="text-align:left" placeholder="Ej.: BENZO · BLACK" autocomplete="off"></td>
+                </tr>
+
+                <tr class="seccion"><td colspan="2">Costo</td></tr>
+                <tr>
+                    <td class="etq" id="etqFob">Costo FOB USD</td>
+                    <td class="entrada"><input id="inFob" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00"></td>
+                </tr>
+                <tr><td class="etq">Nacionalización</td><td class="val" id="vNac"></td></tr>
+                <tr><td class="etq" id="etqBodega">Costo en Bodega USD</td><td class="val" id="vBodega"></td></tr>
+                <tr>
+                    <td class="etq">Dólar</td>
+                    <td class="entrada"><input id="inDolar" type="text" inputmode="decimal" autocomplete="off"></td>
+                </tr>
+                <tr><td class="etq">Costo Certificados</td><td class="val" id="vCert"></td></tr>
+                <tr class="total"><td class="etq">Costo pesos</td><td class="val" id="vCostoPesos"></td></tr>
+
+                <tr class="seccion"><td colspan="2">Precio</td></tr>
+                <tr>
+                    <td class="etq">PVP <span class="fuera-lista" id="pvpFuera" hidden>· fuera de la lista</span></td>
+                    <td class="entrada">
+                        <div class="combo" id="comboPvp">
+                            <input id="inPvp" type="text" inputmode="numeric" autocomplete="off" placeholder="Elegir o digitar">
+                            <button class="combo-btn" id="btnPvpLista" type="button" title="Ver los PVP de esta categoría y género">▾</button>
+                            <div class="combo-lista" id="listaPvp"></div>
+                        </div>
+                    </td>
+                </tr>
+                <tr><td class="etq">Precio sin IVA</td><td class="val" id="vSinIva"></td></tr>
+                <tr><td class="etq">Precio Distribuidor</td><td class="val" id="vDist"></td></tr>
+                <tr><td class="etq">Precio canal propio</td><td class="val" id="vPropio"></td></tr>
+                <tr>
+                    <td class="etq">Venta distribuidores</td>
+                    <td class="entrada"><div class="pct-celda"><input id="inPctDist" type="text" inputmode="decimal" autocomplete="off"><span>%</span></div></td>
+                </tr>
+                <tr>
+                    <td class="etq">Canales propios</td>
+                    <td class="entrada"><div class="pct-celda"><input id="inPctPropio" type="text" inputmode="decimal" autocomplete="off"><span>%</span></div></td>
+                </tr>
+                <tr class="total"><td class="etq">Precio Neto Monastery</td><td class="val" id="vNeto"></td></tr>
+
+                <tr class="seccion"><td colspan="2">Resultado</td></tr>
+                <tr class="total"><td class="etq">Utilidad</td><td class="val" id="vUtilidad"></td></tr>
+                <tr><td class="etq">Margen Mínimo</td><td class="val" id="vMargenMin"></td></tr>
+                <tr class="margen"><td class="etq">Margen Monastery</td><td class="val" id="vMargen"></td></tr>
+            </table>
+            <div class="alertas" id="alertas" hidden></div>
+        </div>
+
+        <div>
+            <div class="caja-imagen" id="cajaImagen" tabindex="0" role="button" aria-label="Agregar imagen del producto">
+                <span class="titulo-img">IMAGEN</span>
+                <div id="contenidoImagen">
+                    <div class="icono-img">🖼️</div>
+                    <div><b>Haz clic, arrastra o pega (Ctrl+V)</b><br>la foto de la prenda o accesorio</div>
+                </div>
+            </div>
+            <div class="acciones-img" id="accionesImagen" hidden>
+                <button class="btn-claro btn-mini" id="btnCambiarFoto" type="button">🔄 Cambiar foto</button>
+                <button class="btn-rojo btn-mini" id="btnQuitarFoto" type="button">✖ Quitar foto</button>
+            </div>
+            <input type="file" id="inFoto" accept="image/jpeg,image/png,image/webp" hidden>
+        </div>
+    </div>
+</div>
+
+<!-- ===================== Ventana: parámetros (hoja V.D) ===================== -->
+<div class="modal-fondo" id="modalParametros">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tituloParametros">
+        <div class="modal-cab">
+            <h3 id="tituloParametros">⚙️ Parámetros (hoja V.D)</h3>
+            <button class="cerrar" data-cerrar="modalParametros" type="button" aria-label="Cerrar">×</button>
+        </div>
+        <div class="pestanas">
+            <button class="pestana activa" data-pestana="pGenerales" type="button">Generales</button>
+            <button class="pestana" data-pestana="pNac" type="button">Nacionalización</button>
+            <button class="pestana" data-pestana="pMargenes" type="button">Márgenes mínimos</button>
+            <button class="pestana" data-pestana="pPvp" type="button">Lista de PVP</button>
+        </div>
+        <div class="modal-cuerpo">
+            <p class="nota" id="notaParametros"></p>
+            <div class="panel-pestana" id="pGenerales"></div>
+            <div class="panel-pestana" id="pNac" hidden></div>
+            <div class="panel-pestana" id="pMargenes" hidden>
+                <input class="buscador" id="buscarMargen" type="search" placeholder="Buscar categoría…">
+                <div id="tablaMargenes"></div>
+            </div>
+            <div class="panel-pestana" id="pPvp" hidden>
+                <p class="nota">La lista de PVP no es temporal: alimenta el desplegable del campo PVP para todos.
+                    Escribe los precios separados por punto y coma (ej.: <b>610.000; 650.000</b>).
+                    Solo los editores de costeo pueden cambiarla.</p>
+                <input class="buscador" id="buscarPvp" type="search" placeholder="Buscar categoría…">
+                <div id="tablaPvp"></div>
+            </div>
+        </div>
+        <div class="modal-pie">
+            <span class="nota-pie" id="piePararametros"></span>
+            <button class="btn-claro" id="btnRestaurarModal" type="button">↩ Restaurar oficiales</button>
+            <button class="btn-oscuro" id="btnOficialModal" type="button">Guardar como oficiales</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===================== Ventana: simulaciones guardadas ===================== -->
+<div class="modal-fondo" id="modalGuardadas">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tituloGuardadas">
+        <div class="modal-cab">
+            <h3 id="tituloGuardadas">📂 Simulaciones guardadas</h3>
+            <button class="cerrar" data-cerrar="modalGuardadas" type="button" aria-label="Cerrar">×</button>
+        </div>
+        <div class="modal-cuerpo">
+            <input class="buscador" id="buscarSim" type="search" placeholder="Buscar por nombre de referencia, categoría, país o autor…">
+            <div id="listaGuardadas" class="lista-sim"><div class="cargando">Cargando…</div></div>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
+
+const log = crearLogger('simulador');
+
+const supabase = createClient(
+    'https://emljzsxypeqecevffmwr.supabase.co',
+    'sb_publishable_Y4Cv4QiSPSio1hO4eWvl4A_iTigJS0W',
+    { auth: { storage: window.localStorage } }
+);
+window.sbCliente = supabase;   // sesion.js reutiliza este mismo cliente
+
+const { data: { session } } = await supabase.auth.getSession();
+if (!session) { location.href = 'index.html'; throw new Error('Sin sesión'); }
+const miCorreo = (session.user?.email || '').toLowerCase();
+document.getElementById('usuarioActivo').textContent = miCorreo;
+
+// =====================================================================
+// Constantes
+// =====================================================================
+const BUCKET = 'simulador-fotos';
+const GENEROS = ['MEN', 'WOMEN', 'UNISEX', 'KIDS'];
+const LINEAS = ['PRENDAS', 'ACCESORIOS'];
+// Nombres mal escritos que existen en wip_margenes_minimos / sim_pvp_opciones solo para cruzar
+// con Excels viejos de producción. En el simulador se ofrece únicamente el nombre correcto.
+const SUBLINEAS_ALIAS = new Set(['CARD HOLER', 'POCKET HOLER', 'SWIN SHORT']);
+// Tipo (línea) de cada categoría, tomado de la columna "TIPO DE PRODUCTO" de la hoja V.D del Excel.
+// Solo es una SUGERENCIA al elegir la categoría: el usuario puede cambiarla en el campo Tipo.
+// Pendiente: llevar esta columna a la base para no tenerla escrita aquí.
+const TIPO_POR_SUBLINEA = {
+    'BACK PACK': 'ACCESORIOS', 'BELT': 'PRENDAS', 'BLUSON': 'PRENDAS', 'BODY': 'PRENDAS', 'BOXER': 'PRENDAS',
+    'SHORT': 'PRENDAS', 'CAP': 'ACCESORIOS', 'CARD HOLDER': 'ACCESORIOS', 'PANT': 'PRENDAS', 'CROPTOP': 'PRENDAS',
+    'DRESS': 'PRENDAS', 'DUFFLE BAG': 'ACCESORIOS', 'NECESER': 'ACCESORIOS', 'FANNY PACK': 'ACCESORIOS',
+    'FRAGANCE': 'ACCESORIOS', 'HANDLE BAG': 'ACCESORIOS', 'HAT': 'ACCESORIOS', 'HOODIE': 'PRENDAS', 'JEAN': 'PRENDAS',
+    'JOGGER': 'PRENDAS', 'KNITTED DRESS': 'PRENDAS', 'KNITTED TOP': 'PRENDAS', 'LONG SLEEVE': 'PRENDAS',
+    'LUGGAGE': 'ACCESORIOS', 'BRA': 'PRENDAS', 'PANTY': 'PRENDAS', 'POCKET HOLDER': 'ACCESORIOS', 'POLO': 'PRENDAS',
+    'JACKET': 'PRENDAS', 'VEST': 'PRENDAS', 'SANDAL': 'ACCESORIOS', 'SHIRT': 'PRENDAS', 'SHOULDER BAG': 'ACCESORIOS',
+    'SILK SET': 'PRENDAS', 'STILETTO': 'ACCESORIOS', 'SNEAKER': 'ACCESORIOS', 'SOCKS': 'PRENDAS',
+    'SWEATSHIRT': 'PRENDAS', 'SWIM SHORT': 'PRENDAS', 'SWIMSUIT': 'PRENDAS', 'TOP': 'PRENDAS', 'T-SHIRT': 'PRENDAS',
+    'T-SHIRT MEN': 'PRENDAS', 'T-SHIRT OVERSIZED': 'PRENDAS', 'T-SHIRT PACK': 'PRENDAS', 'T-SHIRT WOMEN': 'PRENDAS',
+    'WALLET': 'ACCESORIOS', 'SKIRT': 'PRENDAS', 'LEGGIN': 'PRENDAS',
+};
+// Parámetros generales de prod_parametros que usa la fórmula (mismos que produccion.html)
+const PARAMS_GENERALES = [
+    { clave: 'iva',                    etiqueta: 'IVA incluido en el PVP',                         tipo: 'pct' },
+    { clave: 'factor_distribuidor',    etiqueta: 'Precio distribuidor (proporción del precio sin IVA)', tipo: 'pct' },
+    { clave: 'pct_venta_distribuidor', etiqueta: 'Venta distribuidores',                           tipo: 'pct' },
+    { clave: 'pct_canal_propio',       etiqueta: 'Canales propios',                                tipo: 'pct' },
+    { clave: 'certificado_general',    etiqueta: 'Costo certificado (general)',                    tipo: 'cop' },
+    { clave: 'certificado_gorra',      etiqueta: 'Costo certificado CAP / GORRA',                  tipo: 'cop' },
+];
+
+// =====================================================================
+// Utilidades
+// =====================================================================
+/** Escapa texto para innerHTML. TODO valor de la base o del usuario pasa por aquí. */
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** Solo deja pasar enlaces https (evita "javascript:" u otros esquemas en src/href). */
+const urlSegura = u => /^https:\/\//i.test(String(u || '')) ? String(u) : '';
+/** Mayúsculas, sin tildes y con espacios simples: " Turquía " → "TURQUIA". */
+const normalizarClave = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toUpperCase().replace(/\s+/g, ' ').trim();
+const esNumero = n => typeof n === 'number' && Number.isFinite(n);
+const clonar = o => JSON.parse(JSON.stringify(o));
+const $ = id => document.getElementById(id);
+
+/**
+ * Convierte lo que digita el usuario en número, aceptando formato colombiano.
+ *   "999.900" → 999900 · "15,5" → 15.5 · "15.5" → 15.5 · "3.500,00" → 3500 · "$ 1.200.000" → 1200000
+ * Regla: si hay punto y coma, el último es el decimal; si solo hay puntos en grupos de 3, son miles.
+ * @param {string} texto
+ * @returns {number|null}  null si está vacío o no es un número
+ */
+function leerNumero(texto) {
+    let t = String(texto ?? '').replace(/[$\s%]/g, '').replace(/[^\d.,-]/g, '');
+    if (!t) return null;
+    const ultPunto = t.lastIndexOf('.'), ultComa = t.lastIndexOf(',');
+    if (ultPunto >= 0 && ultComa >= 0) {
+        const dec = ultPunto > ultComa ? '.' : ',';
+        const mil = dec === '.' ? ',' : '.';
+        t = t.split(mil).join('').replace(dec, '.');
+    } else if (ultComa >= 0) {
+        t = /^-?\d{1,3}(,\d{3})+$/.test(t) && t.split(',').length > 2 ? t.split(',').join('') : t.replace(',', '.');
+    } else if (ultPunto >= 0) {
+        if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.split('.').join('');
+    }
+    const n = Number(t);
+    return Number.isFinite(n) ? n : null;
+}
+const fmtNum = (n, dec = 2) => esNumero(n)
+    ? n.toLocaleString('es-CO', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : '';
+const fmtDinero = (n, dec = 2) => esNumero(n) ? `$ ${fmtNum(n, dec)}` : '—';
+/** 0.6 → "60 %", 0.140954 → "14,1 %" */
+function fmtPct(n, maxDec = 2) {
+    if (!esNumero(n)) return '—';
+    return `${(n * 100).toLocaleString('es-CO', { maximumFractionDigits: maxDec })} %`;
+}
+const pctAEntrada = n => esNumero(n) ? (n * 100).toLocaleString('es-CO', { maximumFractionDigits: 4, useGrouping: false }) : '';
+const fmtFechaHora = iso => iso ? new Date(iso).toLocaleString('es-CO', {
+    timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+const hoyTexto = () => new Date().toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' });
+
+let temporizadorToast = null;
+function avisar(mensaje, { error = false, ms = 3500 } = {}) {
+    const t = $('toast');
+    t.textContent = mensaje;
+    t.classList.toggle('error', error);
+    t.classList.add('visible');
+    clearTimeout(temporizadorToast);
+    temporizadorToast = setTimeout(() => t.classList.remove('visible'), ms);
+}
+/** Mensaje entendible a partir de un error de Supabase o de red. */
+const textoError = e => (e && (e.message || e.error_description || e.details)) || String(e || 'Error desconocido');
+
+// =====================================================================
+// Estado
+// =====================================================================
+/** Valores oficiales tal como están en la base. */
+let oficial = { params: {}, nac: [], margenes: [], pvp: [], trmReferencia: null };
+/** Copia de trabajo: lo que se edita en "Parámetros" vale solo para la simulación en pantalla. */
+let temp = { params: {}, nac: [], margenes: [] };
+let esEditor = false;
+let modo = 'editar';           // 'editar' | 'ver' (simulación guardada, solo lectura)
+let simVista = null;           // registro completo de la simulación abierta en modo 'ver'
+let fotoArchivo = null;        // File elegido y aún no subido
+let fotoUrlExistente = null;   // enlace de una foto ya subida (al recalcular una simulación guardada)
+let fotoPreview = null;        // object URL de la vista previa (se libera al cambiar)
+let pvpAutomatico = true;      // true = el PVP lo puso la lista; false = lo digitó el usuario
+let sucio = false;             // hay datos digitados sin guardar
+let guardando = false;
+let cacheGuardadas = [];
+
+const ENTRADAS = {
+    pais: $('inPais'), sublinea: $('inSublinea'), genero: $('inGenero'), linea: $('inLinea'), nombre: $('inNombre'),
+    fob: $('inFob'), dolar: $('inDolar'), pvp: $('inPvp'), pctDist: $('inPctDist'), pctPropio: $('inPctPropio'),
+};
+
+// =====================================================================
+// Carga de parámetros oficiales
+// =====================================================================
+async function cargarOficiales() {
+    const [p, n, m, v] = await Promise.all([
+        supabase.from('prod_parametros').select('clave, valor'),
+        supabase.from('prod_nacionalizacion').select('pais, familia, porcentaje'),
+        supabase.from('wip_margenes_minimos').select('sublinea, genero, margen'),
+        supabase.from('sim_pvp_opciones').select('sublinea, genero, pvp'),
+    ]);
+    for (const [nombre, r] of [['prod_parametros', p], ['prod_nacionalizacion', n], ['wip_margenes_minimos', m], ['sim_pvp_opciones', v]]) {
+        if (r.error) throw new Error(`${nombre}: ${textoError(r.error)}`);
+    }
+    if (!p.data.length) throw new Error('prod_parametros llegó vacía (¿sin permiso de lectura?).');
+    oficial.params = Object.fromEntries(p.data.map(r => [r.clave, r.valor === null ? null : Number(r.valor)]));
+    // familia y genero se guardan tal como vienen ('' o null) para poder actualizar la fila exacta después
+    oficial.nac = n.data.map(r => ({ pais: r.pais, familia: r.familia, porcentaje: r.porcentaje === null ? null : Number(r.porcentaje) }))
+        .sort((a, b) => String(a.pais).localeCompare(String(b.pais)) || String(a.familia ?? '').localeCompare(String(b.familia ?? '')));
+    oficial.margenes = m.data.map(r => ({ sublinea: r.sublinea, genero: r.genero, margen: r.margen === null ? null : Number(r.margen) }))
+        .sort((a, b) => String(a.sublinea).localeCompare(String(b.sublinea)) || String(a.genero ?? '').localeCompare(String(b.genero ?? '')));
+    oficial.pvp = v.data.map(r => ({ sublinea: r.sublinea, genero: r.genero ?? '', pvp: Number(r.pvp) }));
+
+    // TRM de referencia para simulaciones nuevas (misma que usa el WIP para muestras nuevas). No es crítica.
+    const { data: trm, error: eTrm } = await supabase.from('wip_parametros').select('valor').eq('clave', 'trm_usd').maybeSingle();
+    if (eTrm) log.warn('No se pudo leer la TRM de referencia (wip_parametros.trm_usd)', eTrm);
+    oficial.trmReferencia = trm && trm.valor !== null ? Number(trm.valor) : null;
+}
+
+/** Recarga solo la lista de PVP (después de editarla). */
+async function cargarPvp() {
+    const { data, error } = await supabase.from('sim_pvp_opciones').select('sublinea, genero, pvp');
+    if (error) throw error;
+    oficial.pvp = data.map(r => ({ sublinea: r.sublinea, genero: r.genero ?? '', pvp: Number(r.pvp) }));
+}
+
+async function revisarEditor() {
+    const { data, error } = await supabase.rpc('es_editor_costeo');
+    if (error) { log.warn('No se pudo verificar si el usuario es editor de costeo', error); return false; }
+    return data === true;
+}
+
+// =====================================================================
+// Lógica de cálculo (idéntica a produccion.html / hoja SIMULADOR)
+// =====================================================================
+/**
+ * % de nacionalización según país y tipo. China distingue PRENDAS (60 %) del resto (40 %).
+ * País sin fila o con % vacío → 0 % con alerta (nunca se inventa un porcentaje).
+ * @param {{nac: Array}} P
+ * @returns {{ pct: number, alerta: string|null }}
+ */
+function nacionalizacion(P, pais, linea) {
+    const paisN = normalizarClave(pais).replace(/\bITALY\b/g, 'ITALIA');
+    const esPrenda = normalizarClave(linea).includes('PRENDA');
+    const filas = P.nac.map(r => ({ ...r, paisN: normalizarClave(r.pais), familiaN: normalizarClave(r.familia) }));
+    const candidatos = filas.filter(r => paisN === r.paisN || paisN.includes(r.paisN));
+    const exactos = candidatos.filter(r => r.paisN === paisN);
+    const lista = exactos.length ? exactos : candidatos;
+    const fila = (esPrenda && lista.find(r => r.familiaN === 'PRENDAS')) || lista.find(r => r.familiaN === '');
+    if (!fila) return { pct: 0, alerta: `${paisN || 'País vacío'}: sin tarifa de nacionalización, se calculó con 0 %.` };
+    if (!esNumero(fila.porcentaje)) return { pct: 0, alerta: `${fila.paisN}: % de nacionalización sin definir, se calculó con 0 %.` };
+    return { pct: fila.porcentaje, alerta: null };
+}
+
+/**
+ * Margen mínimo por categoría + género; si no hay fila para ese género, usa la fila sin género.
+ * @returns {{ valor: number, fuente: string }|null}
+ */
+function margenMinimo(P, sublinea, genero) {
+    const s = normalizarClave(sublinea), g = normalizarClave(genero);
+    const filas = P.margenes.filter(r => normalizarClave(r.sublinea) === s && esNumero(r.margen));
+    const exacta = filas.find(r => normalizarClave(r.genero) === g);
+    if (exacta) return { valor: exacta.margen, fuente: g ? `${s} · ${g}` : s };
+    const general = filas.find(r => normalizarClave(r.genero) === '');
+    if (general) return { valor: general.margen, fuente: `${s} (sin género)` };
+    return null;
+}
+
+/** PVP registrados para categoría + género (o, si no hay, los de la categoría sin género). */
+function opcionesPvp(sublinea, genero) {
+    const s = normalizarClave(sublinea), g = normalizarClave(genero);
+    if (!s) return [];
+    const de = gen => oficial.pvp.filter(r => normalizarClave(r.sublinea) === s && normalizarClave(r.genero) === gen).map(r => r.pvp);
+    const lista = (g && de(g).length) ? de(g) : de('');
+    return [...new Set(lista)].sort((a, b) => a - b);
+}
+
+/**
+ * Calcula todas las líneas de la hoja SIMULADOR.
+ * @param {object} e  Entradas (ver leerEntradas)
+ * @param {{params: object, nac: Array, margenes: Array}} P  Parámetros a usar
+ * @returns {object}  Resultados; `listo` = true cuando hay margen calculado
+ */
+function calcular(e, P) {
+    const prm = P.params;
+    const r = { listo: false, alertas: [], tipo: e.linea || null };
+    const faltan = PARAMS_GENERALES.map(x => x.clave).filter(k => !esNumero(prm[k]));
+    if (faltan.length) { r.alertas.push(`Faltan parámetros generales: ${faltan.join(', ')}.`); return r; }
+
+    const esColombia = normalizarClave(e.pais).includes('COLOMBIA');
+    r.moneda = esColombia ? 'COP' : 'USD';
+
+    if (e.pais) {
+        const n = nacionalizacion(P, e.pais, e.linea);
+        r.nacPct = n.pct;
+        if (n.alerta) r.alertas.push(n.alerta);
+        if (normalizarClave(e.pais).includes('CHINA') && !e.linea) r.alertas.push('China: elige el Tipo (Prendas 60 % / Accesorios 40 %).');
+    } else r.nacPct = null;
+
+    const sub = normalizarClave(e.sublinea);
+    r.certificado = sub ? ((sub.includes('CAP') || sub.includes('GORRA')) ? prm.certificado_gorra : prm.certificado_general) : null;
+
+    r.costoBodega = (esNumero(e.fob) && e.fob > 0 && esNumero(r.nacPct)) ? e.fob * (1 + r.nacPct) : null;
+    const dolar = esColombia ? 1 : e.dolar;
+    if (!esColombia && esNumero(e.fob) && e.fob > 0 && !(dolar > 0)) r.alertas.push('Falta el valor del dólar para pasar el costo a pesos.');
+    r.costoPesos = (esNumero(r.costoBodega) && dolar > 0 && esNumero(r.certificado)) ? r.costoBodega * dolar + r.certificado : null;
+
+    if (esNumero(e.pvp) && e.pvp > 0) {
+        r.precioSinIva = e.pvp / (1 + prm.iva);
+        r.precioDist = r.precioSinIva * prm.factor_distribuidor;
+        r.precioPropio = r.precioSinIva;
+        r.precioNeto = r.precioDist * prm.pct_venta_distribuidor + r.precioPropio * prm.pct_canal_propio;
+    } else { r.precioSinIva = r.precioDist = r.precioPropio = r.precioNeto = null; }
+
+    const suma = prm.pct_venta_distribuidor + prm.pct_canal_propio;
+    if (Math.abs(suma - 1) > 0.0001) r.alertas.push(`Venta distribuidores + canales propios suman ${fmtPct(suma)}; deberían sumar 100 %.`);
+
+    if (esNumero(r.precioNeto) && r.precioNeto > 0 && esNumero(r.costoPesos)) {
+        r.utilidad = r.precioNeto - r.costoPesos;
+        r.margen = r.utilidad / r.precioNeto;
+        r.listo = true;
+    } else { r.utilidad = null; r.margen = null; }
+
+    const mm = sub ? margenMinimo(P, e.sublinea, e.genero) : null;
+    r.margenMinimo = mm ? mm.valor : null;
+    r.margenMinimoFuente = mm ? mm.fuente : null;
+    if (sub && !mm) r.alertas.push(`${sub}${e.genero ? ' · ' + e.genero : ''}: no tiene margen mínimo registrado.`);
+    r.cumple = (r.listo && esNumero(r.margenMinimo)) ? r.margen >= r.margenMinimo - 1e-9 : null;
+    return r;
+}
+
+// =====================================================================
+// Entradas de la hoja
+// =====================================================================
+function leerEntradas() {
+    return {
+        pais: ENTRADAS.pais.value, sublinea: ENTRADAS.sublinea.value, genero: ENTRADAS.genero.value,
+        linea: ENTRADAS.linea.value, nombre: ENTRADAS.nombre.value.trim(),
+        fob: leerNumero(ENTRADAS.fob.value), dolar: leerNumero(ENTRADAS.dolar.value), pvp: leerNumero(ENTRADAS.pvp.value),
+    };
+}
+
+/** Llena un <select>; si el valor guardado no está en la lista, lo agrega (regla §5.2: el DOM no pierde valores). */
+function llenarSelect(sel, opciones, { vacio = '— Elegir —', valor = sel.value } = {}) {
+    const lista = [...opciones];
+    if (valor && !lista.some(o => o.valor === valor)) lista.push({ valor, texto: `${valor} (no está en la lista)` });
+    sel.innerHTML = `<option value="">${esc(vacio)}</option>` +
+        lista.map(o => `<option value="${esc(o.valor)}">${esc(o.texto)}</option>`).join('');
+    sel.value = valor || '';
+}
+
+function llenarListas() {
+    const paises = [...new Set(oficial.nac.map(r => r.pais))].sort((a, b) => a.localeCompare(b));
+    llenarSelect(ENTRADAS.pais, paises.map(p => ({ valor: p, texto: p })), { vacio: '— País —' });
+    const subs = [...new Set(oficial.margenes.map(r => normalizarClave(r.sublinea)))]
+        .filter(s => s && !SUBLINEAS_ALIAS.has(s)).sort((a, b) => a.localeCompare(b));
+    llenarSelect(ENTRADAS.sublinea, subs.map(s => ({ valor: s, texto: s })), { vacio: '— Categoría —' });
+    llenarSelect(ENTRADAS.genero, GENEROS.map(g => ({ valor: g, texto: g })), { vacio: '— Género —' });
+    llenarSelect(ENTRADAS.linea, LINEAS.map(l => ({ valor: l, texto: l.charAt(0) + l.slice(1).toLowerCase() })), { vacio: '— Tipo —' });
+}
+
+/** Muestra el número digitado con formato colombiano al salir del campo. */
+function formatearAlSalir(input, dec) {
+    input.addEventListener('blur', () => {
+        const n = leerNumero(input.value);
+        if (n !== null) input.value = fmtNum(n, dec);
+    });
+}
+
+// =====================================================================
+// Pintar la hoja
+// =====================================================================
+function celda(id, valor, { vacia = false } = {}) {
+    const td = $(id);
+    td.textContent = valor;
+    td.classList.toggle('vacia', vacia || valor === '—');
+}
+
+/** Pinta resultados ya calculados. `prm` = parámetros con que se calcularon (para los % de la hoja). */
+function pintarResultados(e, r, prm) {
+    const esColombia = normalizarClave(e.pais).includes('COLOMBIA');
+    $('etqFob').textContent = esColombia ? 'Costo FOB COP' : 'Costo FOB USD';
+    $('etqBodega').textContent = esColombia ? 'Costo en Bodega COP' : 'Costo en Bodega USD';
+
+    celda('vNac', esNumero(r.nacPct) ? fmtPct(r.nacPct) : '—');
+    celda('vBodega', fmtDinero(r.costoBodega));
+    celda('vCert', fmtDinero(r.certificado));
+    celda('vCostoPesos', fmtDinero(r.costoPesos));
+    celda('vSinIva', fmtDinero(r.precioSinIva));
+    celda('vDist', fmtDinero(r.precioDist));
+    celda('vPropio', fmtDinero(r.precioPropio));
+    celda('vNeto', fmtDinero(r.precioNeto));
+    celda('vUtilidad', fmtDinero(r.utilidad));
+
+    const tdMin = $('vMargenMin');
+    tdMin.textContent = esNumero(r.margenMinimo) ? fmtPct(r.margenMinimo, 1) : '—';
+    tdMin.title = r.margenMinimoFuente ? `Tomado de: ${r.margenMinimoFuente}` : '';
+    tdMin.classList.toggle('vacia', !esNumero(r.margenMinimo));
+
+    const tdM = $('vMargen');
+    tdM.innerHTML = r.listo
+        ? `<span class="${r.cumple === false ? 'no-cumple' : r.cumple ? 'cumple' : ''}">${esc(fmtPct(r.margen, 1))}</span>${r.cumple === false ? ' <span title="Por debajo del margen mínimo">⚠️</span>' : r.cumple ? ' ✅' : ''}`
+        : '—';
+    tdM.classList.toggle('vacia', !r.listo);
+    tdM.classList.toggle('margen-ok', r.cumple === true);
+    tdM.classList.toggle('margen-bajo', r.cumple === false);
+
+    if (document.activeElement !== ENTRADAS.pctDist) ENTRADAS.pctDist.value = pctAEntrada(prm.pct_venta_distribuidor);
+    if (document.activeElement !== ENTRADAS.pctPropio) ENTRADAS.pctPropio.value = pctAEntrada(prm.pct_canal_propio);
+
+    const caja = $('alertas');
+    caja.hidden = !r.alertas.length;
+    caja.innerHTML = r.alertas.map(a => `<div>⚠️ ${esc(a)}</div>`).join('');
+}
+
+/** Recalcula con los parámetros de trabajo y pinta (modo editar). */
+function recalcular() {
+    if (modo !== 'editar') return;
+    const e = leerEntradas();
+    const r = calcular(e, temp);
+    pintarResultados(e, r, temp.params);
+    pintarEstadoPvp(e);
+    pintarAvisoTemporal();
+    $('btnGuardar').disabled = !r.listo || guardando;
+    $('btnGuardar').title = r.listo ? '' : 'Completa país, categoría, costo FOB, dólar y PVP para poder guardar.';
+    return r;
+}
+
+// ---------- PVP: lista desplegable + valor libre ----------
+function pintarEstadoPvp(e = leerEntradas()) {
+    const opciones = opcionesPvp(e.sublinea, e.genero);
+    $('pvpFuera').hidden = !(esNumero(e.pvp) && opciones.length && !opciones.includes(e.pvp));
+    $('btnPvpLista').disabled = modo !== 'editar';
+}
+function abrirListaPvp() {
+    const e = leerEntradas();
+    const opciones = opcionesPvp(e.sublinea, e.genero);
+    const lista = $('listaPvp');
+    lista.innerHTML = !e.sublinea
+        ? '<div class="combo-vacia">Primero elige la categoría.</div>'
+        : !opciones.length
+            ? `<div class="combo-vacia">${esc(e.sublinea)} no tiene PVP registrados. Digita el valor.</div>`
+            : opciones.map(p => `<button type="button" class="combo-op${p === e.pvp ? ' actual' : ''}" data-pvp="${p}">${esc(fmtDinero(p, 0))}</button>`).join('');
+    $('comboPvp').classList.add('abierto');
+}
+const cerrarListaPvp = () => $('comboPvp').classList.remove('abierto');
+
+/** Al cambiar categoría o género: si el PVP lo había puesto la lista, se reemplaza por el primero de la nueva lista. */
+function sugerirPvp() {
+    const e = leerEntradas();
+    const opciones = opcionesPvp(e.sublinea, e.genero);
+    if (pvpAutomatico || !esNumero(e.pvp)) {
+        ENTRADAS.pvp.value = opciones.length ? fmtNum(opciones[0], 0) : '';
+        pvpAutomatico = true;
+    }
+}
+
+// =====================================================================
+// Parámetros temporales vs oficiales
+// =====================================================================
+const mismoValor = (a, b) => (a === null && b === null) || (esNumero(a) && esNumero(b) && Math.abs(a - b) < 1e-9);
+const claveNac = r => `${r.pais}|${r.familia ?? ''}`;
+const claveMargen = r => `${r.sublinea}|${r.genero ?? ''}`;
+
+/** Lista de diferencias entre la copia de trabajo y la base. */
+function listarCambios() {
+    const cambios = [];
+    for (const g of PARAMS_GENERALES) {
+        const a = oficial.params[g.clave], b = temp.params[g.clave];
+        if (!mismoValor(a, b)) cambios.push({ tabla: 'prod_parametros', clave: g.clave, etiqueta: g.etiqueta, antes: a, despues: b, tipo: g.tipo });
+    }
+    const nacOf = new Map(oficial.nac.map(r => [claveNac(r), r]));
+    for (const r of temp.nac) {
+        const o = nacOf.get(claveNac(r));
+        if (o && !mismoValor(o.porcentaje, r.porcentaje))
+            cambios.push({ tabla: 'prod_nacionalizacion', fila: o, etiqueta: `Nacionalización ${r.pais}${r.familia ? ' · ' + r.familia : ''}`, antes: o.porcentaje, despues: r.porcentaje, tipo: 'pct' });
+    }
+    const marOf = new Map(oficial.margenes.map(r => [claveMargen(r), r]));
+    for (const r of temp.margenes) {
+        const o = marOf.get(claveMargen(r));
+        if (o && !mismoValor(o.margen, r.margen))
+            cambios.push({ tabla: 'wip_margenes_minimos', fila: o, etiqueta: `Margen mínimo ${r.sublinea}${r.genero ? ' · ' + r.genero : ''}`, antes: o.margen, despues: r.margen, tipo: 'pct' });
+    }
+    return cambios;
+}
+const textoValor = (v, tipo) => v === null ? 'vacío' : tipo === 'pct' ? fmtPct(v, 4) : fmtDinero(v, 0);
+
+function pintarAvisoTemporal() {
+    const cambios = listarCambios();
+    const aviso = $('avisoTemp');
+    aviso.hidden = !cambios.length || modo !== 'editar';
+    $('avisoTempTexto').innerHTML = `⚠️ <b>Simulando con ${cambios.length} parámetro(s) modificado(s)</b> que no son oficiales: ` +
+        esc(cambios.slice(0, 3).map(c => `${c.etiqueta} ${textoValor(c.antes, c.tipo)} → ${textoValor(c.despues, c.tipo)}`).join(' · ')) +
+        (cambios.length > 3 ? ` y ${cambios.length - 3} más.` : '.') +
+        (esEditor ? ' ¿Quieres dejarlos como oficiales?' : ' Solo un editor de costeo puede dejarlos como oficiales.');
+    $('btnOficialAviso').hidden = !esEditor;
+    $('btnOficialModal').disabled = !esEditor || !cambios.length;
+    $('btnOficialModal').title = esEditor ? '' : 'Solo los editores de costeo pueden cambiar los parámetros oficiales.';
+    $('btnRestaurarModal').disabled = !cambios.length;
+    $('piePararametros').textContent = cambios.length
+        ? `${cambios.length} cambio(s) temporal(es). Solo afectan esta simulación hasta que se guarden como oficiales.`
+        : 'Sin cambios: estás usando los parámetros oficiales.';
+}
+
+function restaurarOficiales() {
+    temp = { params: clonar(oficial.params), nac: clonar(oficial.nac), margenes: clonar(oficial.margenes) };
+    pintarTablasParametros();
+    recalcular();
+}
+
+/**
+ * Pasa los cambios temporales a la base. Cada cambio se verifica con .select():
+ * si RLS lo bloquea, Supabase NO da error, solo devuelve 0 filas (lección de la auditoría de seguridad).
+ */
+async function guardarComoOficiales() {
+    const cambios = listarCambios();
+    if (!cambios.length) return;
+    if (!esEditor) { avisar('Solo los editores de costeo pueden cambiar los parámetros oficiales.', { error: true }); return; }
+    const tocaMargenes = cambios.some(c => c.tabla === 'wip_margenes_minimos');
+    const resumen = cambios.map(c => `• ${c.etiqueta}: ${textoValor(c.antes, c.tipo)} → ${textoValor(c.despues, c.tipo)}`).join('\n');
+    const ok = confirm(`Vas a cambiar los parámetros OFICIALES:\n\n${resumen}\n\n` +
+        `Esto cambia también el margen real del Tablero de Producción${tocaMargenes ? ' y el margen mínimo del WIP de Diseño' : ''} ` +
+        `para todos los usuarios. Las simulaciones ya guardadas no cambian.\n\n¿Continuar?`);
+    if (!ok) return;
+
+    const fallidos = [];
+    for (const c of cambios) {
+        try {
+            let q;
+            if (c.tabla === 'prod_parametros') {
+                q = supabase.from('prod_parametros').update({ valor: c.despues }).eq('clave', c.clave);
+            } else if (c.tabla === 'prod_nacionalizacion') {
+                q = supabase.from('prod_nacionalizacion').update({ porcentaje: c.despues }).eq('pais', c.fila.pais);
+                q = c.fila.familia === null ? q.is('familia', null) : q.eq('familia', c.fila.familia);
+            } else {
+                q = supabase.from('wip_margenes_minimos').update({ margen: c.despues }).eq('sublinea', c.fila.sublinea);
+                q = c.fila.genero === null ? q.is('genero', null) : q.eq('genero', c.fila.genero);
+            }
+            const { data, error } = await q.select();
+            if (error) throw error;
+            if (!data || !data.length) throw new Error('la base no aplicó el cambio (sin permiso o la fila ya no existe)');
+        } catch (e) {
+            log.error(`[parametros] No se guardó: ${c.etiqueta}`, e);
+            fallidos.push({ ...c, motivo: textoError(e) });
+        }
+    }
+
+    try { await cargarOficiales(); }
+    catch (e) { log.error('[parametros] No se pudieron recargar los oficiales', e); }
+    // Lo que sí se guardó ya es oficial; lo que falló se mantiene como cambio temporal para no perderlo.
+    const pendientes = fallidos;
+    temp = { params: clonar(oficial.params), nac: clonar(oficial.nac), margenes: clonar(oficial.margenes) };
+    for (const c of pendientes) {
+        if (c.tabla === 'prod_parametros') temp.params[c.clave] = c.despues;
+        else if (c.tabla === 'prod_nacionalizacion') { const f = temp.nac.find(r => claveNac(r) === claveNac(c.fila)); if (f) f.porcentaje = c.despues; }
+        else { const f = temp.margenes.find(r => claveMargen(r) === claveMargen(c.fila)); if (f) f.margen = c.despues; }
+    }
+    pintarTablasParametros();
+    recalcular();
+    if (fallidos.length) {
+        alert(`No se pudieron guardar ${fallidos.length} de ${cambios.length} cambio(s):\n\n` +
+            fallidos.map(f => `• ${f.etiqueta}: ${f.motivo}`).join('\n') + '\n\nSiguen como cambios temporales.');
+    } else {
+        avisar(`✅ ${cambios.length} parámetro(s) guardado(s) como oficiales.`);
+    }
+}
+
+// ---------- Ventana de parámetros ----------
+function inputParam(valor, tipo, oficialValor, datos) {
+    const texto = tipo === 'pct' ? pctAEntrada(valor) : (esNumero(valor) ? fmtNum(valor, 0) : '');
+    const cambiado = !mismoValor(valor, oficialValor);
+    const attrs = Object.entries(datos).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ');
+    return `<input type="text" inputmode="decimal" value="${esc(texto)}" class="${cambiado ? 'cambiado' : ''}" ${attrs}
+        ${modo !== 'editar' ? 'disabled' : ''}> ${tipo === 'pct' ? '%' : ''}`;
+}
+const oficialTxt = (v, tipo) => `<span class="oficial">oficial: ${esc(textoValor(v, tipo))}</span>`;
+
+function pintarTablasParametros() {
+    $('notaParametros').textContent = modo === 'ver'
+        ? 'Estás viendo una simulación guardada: ella conserva los parámetros de su fecha. Este panel muestra los parámetros actuales (solo lectura mientras la consultas).'
+        : 'Los cambios aquí son TEMPORALES: recalculan la simulación en pantalla, pero no tocan la base hasta que un editor de costeo pulse "Guardar como oficiales".';
+
+    $('pGenerales').innerHTML = `<table class="param"><thead><tr><th>Parámetro</th><th>Valor</th><th></th></tr></thead><tbody>` +
+        PARAMS_GENERALES.map(g => `<tr><td>${esc(g.etiqueta)}</td>
+            <td class="num">${inputParam(temp.params[g.clave], g.tipo, oficial.params[g.clave], { tabla: 'params', clave: g.clave, tipo: g.tipo })}</td>
+            <td>${oficialTxt(oficial.params[g.clave], g.tipo)}</td></tr>`).join('') + '</tbody></table>';
+
+    const nacOf = new Map(oficial.nac.map(r => [claveNac(r), r]));
+    $('pNac').innerHTML = `<p class="nota">China usa la fila PRENDAS para el tipo Prendas y la fila sin tipo para lo demás. Un % vacío se calcula como 0 % con alerta.</p>
+        <table class="param"><thead><tr><th>País</th><th>Tipo</th><th>% Nacionalización</th><th></th></tr></thead><tbody>` +
+        temp.nac.map((r, i) => {
+            const o = nacOf.get(claveNac(r));
+            return `<tr><td>${esc(r.pais)}</td><td>${esc(r.familia || '—')}</td>
+                <td class="num">${inputParam(r.porcentaje, 'pct', o ? o.porcentaje : null, { tabla: 'nac', indice: i, tipo: 'pct' })}</td>
+                <td>${oficialTxt(o ? o.porcentaje : null, 'pct')}</td></tr>`;
+        }).join('') + '</tbody></table>';
+
+    pintarTablaMargenes();
+    pintarTablaPvp();
+    pintarAvisoTemporal();
+}
+
+function pintarTablaMargenes() {
+    const filtro = normalizarClave($('buscarMargen').value);
+    const marOf = new Map(oficial.margenes.map(r => [claveMargen(r), r]));
+    const filas = temp.margenes.map((r, i) => ({ r, i }))
+        .filter(({ r }) => !filtro || normalizarClave(`${r.sublinea} ${r.genero ?? ''}`).includes(filtro));
+    $('tablaMargenes').innerHTML = `<table class="param"><thead><tr><th>Categoría</th><th>Género</th><th>Margen mínimo</th><th></th></tr></thead><tbody>` +
+        (filas.length ? filas.map(({ r, i }) => {
+            const o = marOf.get(claveMargen(r));
+            return `<tr><td>${esc(r.sublinea)}</td><td>${esc(r.genero || '— cualquiera —')}</td>
+                <td class="num">${inputParam(r.margen, 'pct', o ? o.margen : null, { tabla: 'margenes', indice: i, tipo: 'pct' })}</td>
+                <td>${oficialTxt(o ? o.margen : null, 'pct')}</td></tr>`;
+        }).join('') : `<tr><td colspan="4" class="vacio">Sin resultados.</td></tr>`) + '</tbody></table>';
+}
+
+function gruposPvp() {
+    const grupos = new Map();
+    // Todas las combinaciones de márgenes (aunque no tengan PVP) + las que solo existan en la lista de PVP
+    for (const r of oficial.margenes) {
+        const s = normalizarClave(r.sublinea), g = normalizarClave(r.genero);
+        if (!SUBLINEAS_ALIAS.has(s)) grupos.set(`${s}|${g}`, { sublinea: s, genero: g, precios: [] });
+    }
+    for (const r of oficial.pvp) {
+        const s = normalizarClave(r.sublinea), g = normalizarClave(r.genero);
+        if (SUBLINEAS_ALIAS.has(s)) continue;
+        const k = `${s}|${g}`;
+        if (!grupos.has(k)) grupos.set(k, { sublinea: s, genero: g, precios: [] });
+        grupos.get(k).precios.push(r.pvp);
+    }
+    return [...grupos.values()].map(x => ({ ...x, precios: [...new Set(x.precios)].sort((a, b) => a - b) }))
+        .sort((a, b) => a.sublinea.localeCompare(b.sublinea) || a.genero.localeCompare(b.genero));
+}
+
+function pintarTablaPvp() {
+    const filtro = normalizarClave($('buscarPvp').value);
+    const filas = gruposPvp().filter(x => !filtro || normalizarClave(`${x.sublinea} ${x.genero}`).includes(filtro));
+    const texto = precios => precios.map(p => fmtNum(p, 0)).join('; ');
+    $('tablaPvp').innerHTML = `<table class="param"><thead><tr><th>Categoría</th><th>Género</th><th style="width:50%">PVP</th><th></th></tr></thead><tbody>` +
+        (filas.length ? filas.map(x => `<tr>
+            <td>${esc(x.sublinea)}</td><td>${esc(x.genero || '— cualquiera —')}</td>
+            <td>${esEditor
+                ? `<input type="text" class="ancho" value="${esc(texto(x.precios))}" data-pvp-sub="${esc(x.sublinea)}" data-pvp-gen="${esc(x.genero)}" placeholder="Sin PVP registrados">`
+                : esc(x.precios.length ? x.precios.map(p => fmtDinero(p, 0)).join(' · ') : '—')}</td>
+            <td>${esEditor ? `<button type="button" class="btn-claro btn-mini" data-guardar-pvp="${esc(x.sublinea)}|${esc(x.genero)}">Guardar</button>` : ''}</td>
+        </tr>`).join('') : `<tr><td colspan="4" class="vacio">Sin resultados.</td></tr>`) + '</tbody></table>';
+}
+
+/** "610.000; 650.000 · 790.000" → [610000, 650000, 790000] */
+function leerListaPrecios(texto) {
+    const partes = String(texto || '').split(/[;·|\n]+|,\s+/).map(s => s.trim()).filter(Boolean);
+    const precios = [], malos = [];
+    for (const p of partes) { const n = leerNumero(p); (n && n > 0) ? precios.push(Math.round(n * 100) / 100) : malos.push(p); }
+    return { precios: [...new Set(precios)].sort((a, b) => a - b), malos };
+}
+
+/** Guarda la lista de PVP de una combinación: borra los que se quitaron e inserta los nuevos (verificando filas afectadas). */
+async function guardarListaPvp(sublinea, genero, boton) {
+    const input = document.querySelector(`input[data-pvp-sub="${CSS.escape(sublinea)}"][data-pvp-gen="${CSS.escape(genero)}"]`);
+    if (!input) return;
+    const { precios, malos } = leerListaPrecios(input.value);
+    if (malos.length) { avisar(`No entendí estos valores: ${malos.join(', ')}`, { error: true }); return; }
+    const actuales = [...new Set(oficial.pvp.filter(r => normalizarClave(r.sublinea) === sublinea && normalizarClave(r.genero) === genero).map(r => r.pvp))];
+    const quitar = actuales.filter(p => !precios.includes(p));
+    const agregar = precios.filter(p => !actuales.includes(p));
+    if (!quitar.length && !agregar.length) { avisar('No hay cambios en esa lista.'); return; }
+    if (!confirm(`${sublinea}${genero ? ' · ' + genero : ''}\n\n` +
+        (agregar.length ? `Agregar: ${agregar.map(p => fmtDinero(p, 0)).join(', ')}\n` : '') +
+        (quitar.length ? `Quitar: ${quitar.map(p => fmtDinero(p, 0)).join(', ')}\n` : '') +
+        '\nLa lista de PVP es oficial para todos. ¿Guardar?')) return;
+
+    boton.disabled = true;
+    try {
+        if (quitar.length) {
+            const { data, error } = await supabase.from('sim_pvp_opciones').delete()
+                .eq('sublinea', sublinea).eq('genero', genero).in('pvp', quitar).select();
+            if (error) throw error;
+            if (!data || data.length !== quitar.length) throw new Error('la base no borró todos los precios (¿sin permiso?)');
+        }
+        if (agregar.length) {
+            const { data, error } = await supabase.from('sim_pvp_opciones')
+                .insert(agregar.map(pvp => ({ sublinea, genero, pvp }))).select();
+            if (error) throw error;
+            if (!data || data.length !== agregar.length) throw new Error('la base no insertó todos los precios');
+        }
+        avisar('✅ Lista de PVP actualizada.');
+    } catch (e) {
+        log.error('[pvp] No se pudo guardar la lista', e);
+        avisar(`No se pudo guardar la lista de PVP: ${textoError(e)}`, { error: true, ms: 6000 });
+    } finally {
+        try { await cargarPvp(); } catch (e) { log.error('[pvp] No se pudo recargar la lista', e); }
+        boton.disabled = false;
+        pintarTablaPvp();
+        recalcular();
+    }
+}
+
+// =====================================================================
+// Foto
+// =====================================================================
+function mostrarFoto(url) {
+    if (fotoPreview && fotoPreview !== url) { URL.revokeObjectURL(fotoPreview); fotoPreview = null; }
+    const cont = $('contenidoImagen');
+    const segura = url && (url.startsWith('blob:') ? url : urlSegura(url));
+    cont.innerHTML = segura
+        ? `<img src="${esc(segura)}" alt="Imagen del producto">`
+        : `<div class="icono-img">🖼️</div><div>${modo === 'editar'
+            ? '<b>Haz clic, arrastra o pega (Ctrl+V)</b><br>la foto de la prenda o accesorio' : 'Sin imagen'}</div>`;
+    $('accionesImagen').hidden = !(segura && modo === 'editar');
+    $('cajaImagen').classList.toggle('bloqueada', modo !== 'editar');
+}
+
+function elegirFoto(archivo) {
+    if (modo !== 'editar' || !archivo) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(archivo.type)) { avisar('Usa una imagen JPG, PNG o WEBP.', { error: true }); return; }
+    if (archivo.size > 20 * 1024 * 1024) { avisar('La imagen pesa más de 20 MB. Usa una más liviana.', { error: true }); return; }
+    fotoArchivo = archivo;
+    fotoUrlExistente = null;
+    if (fotoPreview) URL.revokeObjectURL(fotoPreview);
+    fotoPreview = URL.createObjectURL(archivo);
+    mostrarFoto(fotoPreview);
+    sucio = true;
+}
+
+function quitarFoto() {
+    fotoArchivo = null; fotoUrlExistente = null;
+    mostrarFoto(null);
+}
+
+/** Comprime y sube la foto. Lanza error si falla (y entonces NO se guarda la simulación). */
+async function subirFoto(archivo, nombreReferencia) {
+    const blob = await comprimirImagen(archivo, 900, 0.75);
+    const base = normalizarClave(nombreReferencia).replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'SIMULACION';
+    const nombre = `${base}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+    const { error } = await supabase.storage.from(BUCKET)
+        .upload(nombre, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' });
+    if (error) throw error;
+    const { data } = supabase.storage.from(BUCKET).getPublicUrl(nombre);
+    if (!data || !data.publicUrl) throw new Error('La foto se subió pero no se obtuvo su enlace.');
+    return data.publicUrl;
+}
+
+// =====================================================================
+// Guardar / consultar simulaciones
+// =====================================================================
+async function guardarSimulacion() {
+    if (modo !== 'editar' || guardando) return;
+    const e = leerEntradas();
+    const r = calcular(e, temp);
+    if (!e.nombre) { avisar('Escribe el Nombre Referencia para poder guardar.', { error: true }); ENTRADAS.nombre.focus(); return; }
+    if (!r.listo) { avisar('La simulación está incompleta: revisa país, categoría, costo FOB, dólar y PVP.', { error: true }); return; }
+
+    const cambios = listarCambios();
+    if (cambios.length && !confirm(`Esta simulación usa ${cambios.length} parámetro(s) modificado(s) que NO son oficiales.\n` +
+        'Se guardará así, con esos valores, y quedará marcado.\n\n¿Guardar?')) return;
+
+    guardando = true;
+    const btn = $('btnGuardar');
+    btn.disabled = true; btn.textContent = '⏳ Guardando…';
+    try {
+        let fotoUrl = fotoUrlExistente;
+        if (fotoArchivo) fotoUrl = await subirFoto(fotoArchivo, e.nombre);   // si falla, no se guarda nada
+
+        const registro = {
+            nombre_referencia: e.nombre,
+            pais: e.pais || null, linea: e.linea || null, sublinea: e.sublinea || null, genero: e.genero || null,
+            margen: r.margen, margen_minimo: r.margenMinimo,
+            entradas: { ...e },
+            parametros: {
+                params: { ...temp.params },
+                nacionalizacion: r.nacPct,
+                margen_minimo: r.margenMinimo,
+                margen_minimo_fuente: r.margenMinimoFuente,
+                modificados: cambios.map(c => `${c.etiqueta}: ${textoValor(c.antes, c.tipo)} → ${textoValor(c.despues, c.tipo)}`),
+            },
+            resultados: r,
+            foto_url: fotoUrl || null,
+        };
+        const { data, error } = await supabase.from('sim_simulaciones').insert(registro).select('id, creado_en').single();
+        if (error) throw error;
+        log.info(`[guardar] Simulación ${data.id} guardada`);
+        sucio = false;
+        fotoArchivo = null; fotoUrlExistente = fotoUrl || null;
+        cacheGuardadas = [];
+        avisar(`✅ "${e.nombre}" guardada (${fmtFechaHora(data.creado_en)}).`);
+    } catch (err) {
+        log.error('[guardar] No se pudo guardar la simulación', err);
+        avisar(`No se guardó la simulación: ${textoError(err)}`, { error: true, ms: 7000 });
+    } finally {
+        guardando = false;
+        btn.textContent = '💾 Guardar simulación';
+        recalcular();
+    }
+}
+
+/** Trae todas las simulaciones (paginado: Supabase entrega máximo 1000 filas por consulta). */
+async function traerGuardadas() {
+    const todas = [];
+    for (let desde = 0; ; desde += 1000) {
+        const { data, error } = await supabase.from('sim_simulaciones')
+            .select('id, nombre_referencia, pais, linea, sublinea, genero, margen, margen_minimo, foto_url, creado_por, creado_en')
+            .order('creado_en', { ascending: false }).range(desde, desde + 999);
+        if (error) throw error;
+        todas.push(...data);
+        if (data.length < 1000) break;
+    }
+    return todas;
+}
+
+async function abrirGuardadas() {
+    abrirModal('modalGuardadas');
+    const lista = $('listaGuardadas');
+    if (!cacheGuardadas.length) {
+        lista.innerHTML = '<div class="cargando">Cargando…</div>';
+        try { cacheGuardadas = await traerGuardadas(); }
+        catch (e) {
+            log.error('[guardadas] No se pudieron cargar', e);
+            lista.innerHTML = `<div class="vacio">No se pudieron cargar las simulaciones: ${esc(textoError(e))}</div>`;
+            return;
+        }
+    }
+    pintarGuardadas();
+    $('buscarSim').focus();
+}
+
+const puedeBorrar = s => esEditor || String(s.creado_por || '').toLowerCase() === miCorreo;
+
+function pintarGuardadas() {
+    const filtro = normalizarClave($('buscarSim').value);
+    const filas = cacheGuardadas.filter(s => !filtro ||
+        normalizarClave(`${s.nombre_referencia} ${s.sublinea} ${s.genero} ${s.pais} ${s.creado_por}`).includes(filtro));
+    $('listaGuardadas').innerHTML = !cacheGuardadas.length
+        ? '<div class="vacio">Todavía no hay simulaciones guardadas.</div>'
+        : !filas.length ? '<div class="vacio">Ninguna coincide con la búsqueda.</div>'
+        : filas.map(s => {
+            const foto = urlSegura(s.foto_url);
+            const cumple = esNumero(s.margen) && esNumero(s.margen_minimo) ? s.margen >= s.margen_minimo - 1e-9 : null;
+            return `<div class="item-sim">
+                ${foto ? `<img class="mini" src="${esc(foto)}" alt="" loading="lazy">` : '<div class="sin-mini">🖼️</div>'}
+                <div>
+                    <div class="nombre">${esc(s.nombre_referencia)}</div>
+                    <div class="detalle">${esc([s.sublinea, s.genero, s.pais].filter(Boolean).join(' · '))}</div>
+                    <div class="detalle">📅 ${esc(fmtFechaHora(s.creado_en))} · ${esc(s.creado_por || '')}</div>
+                </div>
+                <div class="margen-item ${cumple === false ? 'no-cumple' : cumple ? 'cumple' : ''}">
+                    ${esc(fmtPct(s.margen, 1))}<small>mín. ${esc(fmtPct(s.margen_minimo, 1))}</small></div>
+                <div class="botones">
+                    <button type="button" class="btn-oscuro btn-mini" data-ver="${s.id}">Ver</button>
+                    ${puedeBorrar(s) ? `<button type="button" class="btn-rojo btn-mini" data-borrar="${s.id}" title="Eliminar">🗑</button>` : ''}
+                </div>
+            </div>`;
+        }).join('');
+}
+
+async function verSimulacion(id) {
+    if (sucio && modo === 'editar' && !confirm('Tienes una simulación sin guardar. Si abres otra se perderá. ¿Continuar?')) return;
+    try {
+        const { data, error } = await supabase.from('sim_simulaciones').select('*').eq('id', id).single();
+        if (error) throw error;
+        simVista = data;
+        modo = 'ver';
+        cerrarModal('modalGuardadas');
+        pintarVista();
+    } catch (e) {
+        log.error('[guardadas] No se pudo abrir la simulación', e);
+        avisar(`No se pudo abrir la simulación: ${textoError(e)}`, { error: true });
+    }
+}
+
+/** Muestra una simulación guardada TAL COMO se calculó (no recalcula con parámetros nuevos). */
+function pintarVista() {
+    const s = simVista, e = s.entradas || {}, r = s.resultados || {}, prm = (s.parametros && s.parametros.params) || {};
+    for (const [k, el] of Object.entries(ENTRADAS)) el.disabled = true;
+    ENTRADAS.pais.value = e.pais || ''; if (e.pais && ENTRADAS.pais.value !== e.pais) llenarSelect(ENTRADAS.pais, [], { valor: e.pais, vacio: '—' });
+    for (const k of ['sublinea', 'genero', 'linea']) {
+        ENTRADAS[k].value = e[k] || '';
+        if (e[k] && ENTRADAS[k].value !== e[k]) {   // valor que ya no existe en la lista: se agrega para no perderlo
+            const op = document.createElement('option'); op.value = e[k]; op.textContent = e[k]; ENTRADAS[k].appendChild(op); ENTRADAS[k].value = e[k];
+        }
+    }
+    ENTRADAS.nombre.value = e.nombre || s.nombre_referencia || '';
+    ENTRADAS.fob.value = esNumero(e.fob) ? fmtNum(e.fob, 2) : '';
+    ENTRADAS.dolar.value = esNumero(e.dolar) ? fmtNum(e.dolar, 2) : '';
+    ENTRADAS.pvp.value = esNumero(e.pvp) ? fmtNum(e.pvp, 0) : '';
+    ENTRADAS.pctDist.value = pctAEntrada(prm.pct_venta_distribuidor);
+    ENTRADAS.pctPropio.value = pctAEntrada(prm.pct_canal_propio);
+    pintarResultados(e, { alertas: [], ...r }, prm);
+    $('pvpFuera').hidden = true;
+    $('btnPvpLista').disabled = true;
+    $('hojaFecha').textContent = fmtFechaHora(s.creado_en);
+
+    const modificados = (s.parametros && s.parametros.modificados) || [];
+    $('avisoVerTexto').innerHTML = `📄 <b>${esc(s.nombre_referencia)}</b> · guardada el ${esc(fmtFechaHora(s.creado_en))} por ${esc(s.creado_por || '—')}. ` +
+        'Se muestran los valores y parámetros de ese día.' +
+        (modificados.length ? `<br>⚠️ Se calculó con parámetros NO oficiales: ${esc(modificados.join(' · '))}` : '');
+    $('avisoVer').hidden = false;
+    $('btnEliminarVista').hidden = !puedeBorrar(s);
+    $('avisoTemp').hidden = true;
+    $('btnGuardar').disabled = true;
+    mostrarFoto(s.foto_url);
+}
+
+/** Lleva la simulación guardada a modo edición, con los parámetros ACTUALES (crea una simulación nueva al guardar). */
+function recalcularVista() {
+    const s = simVista, e = s.entradas || {};
+    modo = 'editar'; simVista = null;
+    habilitarEntradas();
+    llenarListas();
+    ENTRADAS.pais.value = e.pais || ''; ENTRADAS.sublinea.value = e.sublinea || '';
+    ENTRADAS.genero.value = e.genero || ''; ENTRADAS.linea.value = e.linea || '';
+    llenarListas();   // vuelve a llenar para conservar valores que ya no estén en las listas
+    ENTRADAS.nombre.value = e.nombre || s.nombre_referencia || '';
+    ENTRADAS.fob.value = esNumero(e.fob) ? fmtNum(e.fob, 2) : '';
+    ENTRADAS.dolar.value = esNumero(e.dolar) ? fmtNum(e.dolar, 2) : '';
+    ENTRADAS.pvp.value = esNumero(e.pvp) ? fmtNum(e.pvp, 0) : '';
+    pvpAutomatico = false;
+    fotoArchivo = null; fotoUrlExistente = urlSegura(s.foto_url) || null;
+    $('avisoVer').hidden = true;
+    $('hojaFecha').textContent = hoyTexto();
+    mostrarFoto(fotoUrlExistente);
+    sucio = true;
+    recalcular();
+    avisar('Recalculada con los parámetros actuales. Si la guardas, se crea una simulación nueva.');
+}
+
+async function eliminarSimulacion(id) {
+    const s = cacheGuardadas.find(x => x.id === id) || (simVista && simVista.id === id ? simVista : null);
+    if (!confirm(`¿Eliminar la simulación "${s ? s.nombre_referencia : id}"? No se puede deshacer.`)) return;
+    try {
+        const { data, error } = await supabase.from('sim_simulaciones').delete().eq('id', id).select('id');
+        if (error) throw error;
+        if (!data || !data.length) throw new Error('la base no la eliminó (solo puede hacerlo quien la creó o un editor de costeo)');
+        cacheGuardadas = cacheGuardadas.filter(x => x.id !== id);
+        avisar('🗑 Simulación eliminada.');
+        if (simVista && simVista.id === id) nuevaSimulacion(true);
+        if ($('modalGuardadas').classList.contains('abierto')) pintarGuardadas();
+    } catch (e) {
+        log.error('[guardadas] No se pudo eliminar', e);
+        avisar(`No se eliminó: ${textoError(e)}`, { error: true, ms: 6000 });
+    }
+}
+
+// =====================================================================
+// Nueva simulación
+// =====================================================================
+function habilitarEntradas() { for (const el of Object.values(ENTRADAS)) el.disabled = false; }
+
+function nuevaSimulacion(forzar = false) {
+    if (!forzar && sucio && modo === 'editar' && !confirm('Tienes una simulación sin guardar. ¿Empezar una nueva y descartarla?')) return;
+    modo = 'editar'; simVista = null;
+    habilitarEntradas();
+    llenarListas();
+    for (const k of ['pais', 'sublinea', 'genero', 'linea']) ENTRADAS[k].value = '';
+    ENTRADAS.nombre.value = ''; ENTRADAS.fob.value = ''; ENTRADAS.pvp.value = '';
+    ENTRADAS.dolar.value = esNumero(oficial.trmReferencia) ? fmtNum(oficial.trmReferencia, 2) : '';
+    pvpAutomatico = true;
+    quitarFoto();
+    $('avisoVer').hidden = true;
+    $('hojaFecha').textContent = hoyTexto();
+    sucio = false;
+    recalcular();
+}
+
+// =====================================================================
+// Ventanas
+// =====================================================================
+function abrirModal(id) { $(id).classList.add('abierto'); }
+function cerrarModal(id) { $(id).classList.remove('abierto'); }
+
+// =====================================================================
+// Eventos
+// =====================================================================
+function marcarSucio() { if (modo === 'editar') sucio = true; }
+
+ENTRADAS.pais.addEventListener('change', () => { marcarSucio(); recalcular(); });
+ENTRADAS.linea.addEventListener('change', () => { marcarSucio(); recalcular(); });
+ENTRADAS.sublinea.addEventListener('change', () => {
+    const tipo = TIPO_POR_SUBLINEA[ENTRADAS.sublinea.value];
+    if (tipo) ENTRADAS.linea.value = tipo;     // sugerencia del Excel; se puede cambiar
+    sugerirPvp(); marcarSucio(); recalcular();
+});
+ENTRADAS.genero.addEventListener('change', () => { sugerirPvp(); marcarSucio(); recalcular(); });
+for (const k of ['nombre', 'fob', 'dolar']) ENTRADAS[k].addEventListener('input', () => { marcarSucio(); recalcular(); });
+ENTRADAS.pvp.addEventListener('input', () => { pvpAutomatico = false; marcarSucio(); recalcular(); });
+formatearAlSalir(ENTRADAS.fob, 2);
+formatearAlSalir(ENTRADAS.dolar, 2);
+formatearAlSalir(ENTRADAS.pvp, 0);
+
+// % distribuidores / canales propios: son parámetros (temporales), igual que en la hoja del Excel
+for (const [input, clave] of [[ENTRADAS.pctDist, 'pct_venta_distribuidor'], [ENTRADAS.pctPropio, 'pct_canal_propio']]) {
+    input.addEventListener('input', () => {
+        const n = leerNumero(input.value);
+        if (n === null) return;
+        temp.params[clave] = n / 100;
+        recalcular();
+        if ($('modalParametros').classList.contains('abierto')) pintarTablasParametros();
+    });
+    input.addEventListener('blur', () => { input.value = pctAEntrada(temp.params[clave]); });
+}
+
+// Lista de PVP
+$('btnPvpLista').addEventListener('click', ev => {
+    ev.stopPropagation();
+    $('comboPvp').classList.contains('abierto') ? cerrarListaPvp() : abrirListaPvp();
+});
+$('listaPvp').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-pvp]');
+    if (!b) return;
+    ENTRADAS.pvp.value = fmtNum(Number(b.dataset.pvp), 0);
+    pvpAutomatico = true;
+    cerrarListaPvp(); marcarSucio(); recalcular();
+});
+ENTRADAS.pvp.addEventListener('keydown', ev => {
+    if (ev.key === 'ArrowDown' || (ev.altKey && ev.key === 'ArrowDown')) { ev.preventDefault(); abrirListaPvp(); }
+    if (ev.key === 'Escape') cerrarListaPvp();
+});
+document.addEventListener('click', ev => { if (!ev.target.closest('#comboPvp')) cerrarListaPvp(); });
+
+// Foto
+$('cajaImagen').addEventListener('click', () => { if (modo === 'editar') $('inFoto').click(); });
+$('cajaImagen').addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && modo === 'editar') { ev.preventDefault(); $('inFoto').click(); } });
+$('btnCambiarFoto').addEventListener('click', () => $('inFoto').click());
+$('btnQuitarFoto').addEventListener('click', () => { quitarFoto(); marcarSucio(); });
+$('inFoto').addEventListener('change', ev => { elegirFoto(ev.target.files[0]); ev.target.value = ''; });
+for (const tipo of ['dragenter', 'dragover']) $('cajaImagen').addEventListener(tipo, ev => {
+    if (modo !== 'editar') return; ev.preventDefault(); $('cajaImagen').classList.add('encima'); });
+for (const tipo of ['dragleave', 'drop']) $('cajaImagen').addEventListener(tipo, () => $('cajaImagen').classList.remove('encima'));
+$('cajaImagen').addEventListener('drop', ev => { if (modo !== 'editar') return; ev.preventDefault(); elegirFoto(ev.dataTransfer.files[0]); });
+document.addEventListener('paste', ev => {
+    if (modo !== 'editar' || document.querySelector('.modal-fondo.abierto')) return;
+    const item = [...(ev.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
+    if (item) { ev.preventDefault(); elegirFoto(item.getAsFile()); }
+});
+
+// Barra de acciones
+$('btnNueva').addEventListener('click', () => nuevaSimulacion());
+$('btnGuardar').addEventListener('click', guardarSimulacion);
+$('btnGuardadas').addEventListener('click', abrirGuardadas);
+$('btnParametros').addEventListener('click', () => { pintarTablasParametros(); abrirModal('modalParametros'); });
+$('btnVerCambios').addEventListener('click', () => { pintarTablasParametros(); abrirModal('modalParametros'); });
+$('btnRestaurar').addEventListener('click', restaurarOficiales);
+$('btnRestaurarModal').addEventListener('click', restaurarOficiales);
+$('btnOficialAviso').addEventListener('click', guardarComoOficiales);
+$('btnOficialModal').addEventListener('click', guardarComoOficiales);
+$('btnRecalcular').addEventListener('click', recalcularVista);
+$('btnCerrarVista').addEventListener('click', () => nuevaSimulacion(true));
+$('btnEliminarVista').addEventListener('click', () => simVista && eliminarSimulacion(simVista.id));
+
+// Ventanas: cerrar, pestañas, buscadores
+document.querySelectorAll('[data-cerrar]').forEach(b => b.addEventListener('click', () => cerrarModal(b.dataset.cerrar)));
+document.querySelectorAll('.modal-fondo').forEach(m => m.addEventListener('click', ev => { if (ev.target === m) cerrarModal(m.id); }));
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') document.querySelectorAll('.modal-fondo.abierto').forEach(m => cerrarModal(m.id)); });
+document.querySelectorAll('.pestana').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.pestana').forEach(x => x.classList.toggle('activa', x === b));
+    document.querySelectorAll('.panel-pestana').forEach(p => { p.hidden = p.id !== b.dataset.pestana; });
+}));
+$('buscarMargen').addEventListener('input', pintarTablaMargenes);
+$('buscarPvp').addEventListener('input', pintarTablaPvp);
+$('buscarSim').addEventListener('input', pintarGuardadas);
+
+// Edición de parámetros (delegación: las tablas se vuelven a dibujar)
+$('modalParametros').addEventListener('input', ev => {
+    const inp = ev.target;
+    if (!inp.dataset || !inp.dataset.tabla || modo !== 'editar') return;
+    const n = leerNumero(inp.value);
+    const valor = n === null ? null : (inp.dataset.tipo === 'pct' ? n / 100 : n);
+    if (inp.dataset.tabla === 'params') {
+        if (valor === null) return;          // los generales no pueden quedar vacíos
+        temp.params[inp.dataset.clave] = valor;
+        inp.classList.toggle('cambiado', !mismoValor(valor, oficial.params[inp.dataset.clave]));
+    } else if (inp.dataset.tabla === 'nac') {
+        const f = temp.nac[+inp.dataset.indice]; f.porcentaje = valor;
+        const o = oficial.nac.find(r => claveNac(r) === claveNac(f));
+        inp.classList.toggle('cambiado', !o || !mismoValor(valor, o.porcentaje));
+    } else if (inp.dataset.tabla === 'margenes') {
+        if (valor === null) return;
+        const f = temp.margenes[+inp.dataset.indice]; f.margen = valor;
+        const o = oficial.margenes.find(r => claveMargen(r) === claveMargen(f));
+        inp.classList.toggle('cambiado', !o || !mismoValor(valor, o.margen));
+    }
+    recalcular();
+});
+$('modalParametros').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-guardar-pvp]');
+    if (!b) return;
+    const [s, g] = b.dataset.guardarPvp.split('|');
+    guardarListaPvp(s, g || '', b);
+});
+$('listaGuardadas').addEventListener('click', ev => {
+    const ver = ev.target.closest('[data-ver]'); if (ver) { verSimulacion(Number(ver.dataset.ver)); return; }
+    const borrar = ev.target.closest('[data-borrar]'); if (borrar) eliminarSimulacion(Number(borrar.dataset.borrar));
+});
+
+// Avisar antes de cerrar la pestaña con una simulación sin guardar
+window.addEventListener('beforeunload', ev => {
+    if (sucio && modo === 'editar' && (ENTRADAS.nombre.value || ENTRADAS.fob.value)) { ev.preventDefault(); ev.returnValue = ''; }
+});
+
+// =====================================================================
+// Arranque
+// =====================================================================
+try {
+    await cargarOficiales();
+    esEditor = await revisarEditor();
+    restaurarOficiales();
+    nuevaSimulacion(true);
+    log.info(`Simulador listo (editor de costeo: ${esEditor ? 'sí' : 'no'})`);
+} catch (e) {
+    log.error('[inicio] No se pudieron cargar los parámetros', e);
+    const aviso = $('avisoCarga');
+    aviso.hidden = false;
+    aviso.innerHTML = `<div class="texto">❌ No se pudieron cargar los parámetros del simulador: ${esc(textoError(e))}.<br>
+        Revisa tu conexión y recarga la página (Ctrl + Shift + R). Sin parámetros no se puede calcular.</div>`;
+    for (const el of Object.values(ENTRADAS)) el.disabled = true;
+    ['btnGuardar', 'btnParametros', 'btnNueva'].forEach(id => { $(id).disabled = true; });
+}
+</script>
+</body>
+</html>

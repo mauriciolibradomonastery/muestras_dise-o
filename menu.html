@@ -269,9 +269,14 @@
             <div class="categoria">
                 <h3 class="categoria-titulo">🏭 Producción</h3>
                 <div class="grid-botones">
-                    <a href="produccion.html" class="tarjeta-menu" style="grid-column: 1 / -1; padding: 25px 12px;">
+                    <a href="produccion.html" class="tarjeta-menu" style="padding: 25px 12px;">
                         <div class="icono" style="font-size: 34px;">📈</div>
                         <div class="texto">Tablero de Producción<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;">Control y Análisis</span></div>
+                    </a>
+
+                    <a href="simulador_costos.html" class="tarjeta-menu" style="padding: 25px 12px;">
+                        <div class="icono" style="font-size: 34px;">🧮</div>
+                        <div class="texto">Simulador de Costos<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;">Margen por referencia</span></div>
                     </a>
                 </div>
             </div>
@@ -280,7 +285,7 @@
     </div>
 
     <script type="module">
-        import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm'
+        import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm'
 
         const supabaseUrl = 'https://emljzsxypeqecevffmwr.supabase.co';
         const supabaseKey = 'sb_publishable_Y4Cv4QiSPSio1hO4eWvl4A_iTigJS0W';
