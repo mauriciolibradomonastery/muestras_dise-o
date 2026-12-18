@@ -146,6 +146,7 @@ Todas las páginas cargan `../sesion.js` con `data-login="index_comex.html"` y `
   - Liberación DIAN + levante reemplazan la columna "Proceso de aduana" (levante − llegada a puerto), que se quitó.
   - Todos llevan `sinNegativos`: un negativo se marca ⚠️ como dato a revisar y queda fuera de promedio y mediana (`revisar` cuenta cuántos).
   - El sync y el SQL no cambian: todas las fechas ya llegan en `crudo`.
+  - Los encabezados se comparan por su esqueleto (`esqueleto()`: sin tildes, mayúsculas, signos ni "de/del/la/el/a/los/las"). Cuando comex unifique las columnas del consolidado de finalizadas, los 8 desfases aparecen solos. Nombres que lee: Fecha documentos, Fecha entrega documentos corregidos (o Fecha documentos corregidos), Fecha pago final, Fecha entrega proveedor, Fecha de salida origen (o Fecha de salida), Fecha de llegada a puerto, Fecha liberación DIAN, Fecha levante, Fecha salida transporte, Fecha estimada de llegada a la bodega (o Fecha llegada a bodega), Fecha activación importación (o Fecha activación).
 - **Promedio y mediana:** salen con su n, y las fechas futuras no entran en ellos.
 - **Vista guardada:** se guarda en `localStorage` con la clave `comex_desfases_vista_v1`.
 

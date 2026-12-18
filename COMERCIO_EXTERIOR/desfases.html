@@ -137,11 +137,16 @@ if (!session) location.replace('index_comex.html');
 // Columnas del informe, en su orden. Cada fecha lista las llaves posibles:
 // las pestañas activas y el "Consolidado finalizado" no usan exactamente los mismos encabezados.
 // ---------------------------------------------------------------------
-/** @type {{ id: string, nombre: string, llaves: string[] }[]} */
+/**
+ * Las llaves se comparan por su "esqueleto" (ver esqueleto()): sin tildes, mayúsculas, signos ni palabras
+ * de relleno (de, del, la…). Así, cuando comercio exterior unifique los encabezados del consolidado de
+ * finalizadas ("Fecha de levante", "Fecha salida del transporte"…), el cuadro los lee sin tocar código.
+ * @type {{ id: string, nombre: string, llaves: string[] }[]}
+ */
 const FECHAS = [
     { id: 'act', nombre: 'Activación', llaves: ['fecha activacion importacion', 'fecha activacion'] },
     { id: 'doc', nombre: 'Documentos', llaves: ['fecha documentos'] },
-    { id: 'dcor', nombre: 'Documentos corregidos', llaves: ['fecha entrega documentos corregidos'] },
+    { id: 'dcor', nombre: 'Documentos corregidos', llaves: ['fecha entrega documentos corregidos', 'fecha documentos corregidos'] },
     { id: 'pfin', nombre: 'Pago final', llaves: ['fecha pago final'] },
     { id: 'ent', nombre: 'Entrega proveedor', llaves: ['fecha entrega proveedor'] },
     { id: 'sal', nombre: 'Salida origen', llaves: ['fecha de salida origen', 'fecha de salida'] },
@@ -149,7 +154,7 @@ const FECHAS = [
     { id: 'dian', nombre: 'Liberación DIAN', llaves: ['fecha liberacion dian'] },
     { id: 'lev', nombre: 'Levante', llaves: ['fecha levante'] },
     { id: 'stra', nombre: 'Salida transporte', llaves: ['fecha salida transporte'] },
-    { id: 'bod', nombre: 'Llegada a bodega', llaves: ['fecha estimada de llegada a la bodega'] },
+    { id: 'bod', nombre: 'Llegada a bodega', llaves: ['fecha estimada de llegada a la bodega', 'fecha llegada a la bodega', 'fecha llegada a bodega'] },
 ];
 /**
  * Los 8 desfases del cuadro, en el orden y con los nombres que definió el usuario (2026-12-18).
@@ -234,13 +239,20 @@ function fechaDeTexto(t) {
     return null;
 }
 
+/** "Fecha de Liberación  DIAN" → "fecha liberacion dian": para que pequeñas diferencias de escritura no importen. */
+const RELLENO = new Set(['de', 'del', 'la', 'el', 'a', 'los', 'las']);
+function esqueleto(t) {
+    return String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ').split(' ').filter(p => p && !RELLENO.has(p)).join(' ');
+}
+
 /**
  * Lee una celda de fecha del informe.
  * @returns {{ texto: string, iso: string|null, problema: string|null }}
  */
-function leerFecha(crudo, llaves) {
-    const llave = llaves.find(k => crudo?.[k] != null && String(crudo[k]).trim() !== '');
-    const texto = llave ? String(crudo[llave]).trim() : '';
+function leerFecha(porEsqueleto, llaves) {
+    const llave = llaves.map(esqueleto).find(k => porEsqueleto.has(k));
+    const texto = llave ? porEsqueleto.get(llave) : '';
     if (!texto) return { texto: '', iso: null, problema: null };
     const iso = fechaDeTexto(texto);
     if (!iso) return { texto, iso: null, problema: null };                        // "No Aplica", "PENDIENTE"…
@@ -250,7 +262,14 @@ function leerFecha(crudo, llaves) {
 
 /** Convierte un embarque de Supabase en una fila del cuadro con sus fechas leídas. */
 function prepararFila(e) {
-    return { e, fechas: Object.fromEntries(FECHAS.map(f => [f.id, leerFecha(e.crudo, f.llaves)])) };
+    // Mapa esqueleto → texto de las celdas llenas de la fila (la primera gana si dos encabezados coinciden)
+    const porEsqueleto = new Map();
+    for (const [k, v] of Object.entries(e.crudo || {})) {
+        const t = String(v ?? '').trim();
+        const llave = esqueleto(k);
+        if (t && llave && !porEsqueleto.has(llave)) porEsqueleto.set(llave, t);
+    }
+    return { e, fechas: Object.fromEntries(FECHAS.map(f => [f.id, leerFecha(porEsqueleto, f.llaves)])) };
 }
 
 /** Días entre dos fechas de la fila (null si falta alguna). futuro = alguna fecha aún no ha pasado. */
