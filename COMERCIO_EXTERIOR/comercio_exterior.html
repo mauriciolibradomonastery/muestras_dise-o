@@ -58,6 +58,24 @@
     .filtro label, .filtro .rotulo { font-size: 11px; color: var(--texto-2); font-weight: 600; }
     .filtro input, .filtro select { padding: 7px 9px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; }
     .filtro input[type=number] { width: 80px; }
+    /* Filtros desplegables de selección múltiple */
+    .desplegable { position: relative; min-width: 190px; }
+    .desplegable > summary { list-style: none; cursor: pointer; padding: 7px 30px 7px 11px; border: 1px solid #d1d5db;
+        border-radius: 8px; background: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        max-width: 240px; position: relative; }
+    .desplegable > summary::-webkit-details-marker { display: none; }
+    .desplegable > summary::after { content: '▾'; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #6b7280; }
+    .desplegable[open] > summary { border-color: #257de0; box-shadow: 0 0 0 2px rgba(37, 125, 224, .15); }
+    .desplegable > summary.parcial { border-color: #257de0; color: #1e3a8a; font-weight: 600; }
+    .desplegable .panel { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 100%; max-height: 300px;
+        overflow-y: auto; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,.12); padding: 6px; }
+    .desplegable .acciones { display: flex; gap: 6px; padding: 4px 4px 8px; border-bottom: 1px solid #e5e7eb; margin-bottom: 4px; }
+    .desplegable .acciones button { flex: 1; font-size: 11.5px; padding: 4px 6px; border: 1px solid #d1d5db; background: #f9fafb;
+        border-radius: 6px; cursor: pointer; white-space: nowrap; }
+    .desplegable .acciones button:hover { background: #eef2ff; }
+    .desplegable .chips { display: flex; flex-direction: column; gap: 0; }
+    .desplegable .chip { border: none; border-radius: 6px; padding: 6px 8px; width: 100%; box-sizing: border-box; white-space: nowrap; background: none; }
+    .desplegable .chip:hover { background: #f3f4f6; }
     .chips { display: flex; gap: 6px; flex-wrap: wrap; }
     .chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 1px solid #d1d5db;
         border-radius: 16px; font-size: 12.5px; background: #fff; cursor: pointer; user-select: none; }
@@ -151,23 +169,23 @@
     <div class="filtros">
         <div class="filtro">
             <span class="rotulo">Tipo de operación</span>
-            <div class="chips" id="fOperacion"></div>
+            <details class="desplegable"><summary data-resumen="fOperacion">Todos</summary><div class="panel"><div class="acciones"><button type="button" data-todos="fOperacion">Seleccionar todos</button><button type="button" data-ninguno="fOperacion">Quitar todos</button></div><div class="chips" id="fOperacion"></div></div></details>
         </div>
         <div class="filtro">
             <span class="rotulo">Destino</span>
-            <div class="chips" id="fDestino"></div>
+            <details class="desplegable"><summary data-resumen="fDestino">Todos</summary><div class="panel"><div class="acciones"><button type="button" data-todos="fDestino">Seleccionar todos</button><button type="button" data-ninguno="fDestino">Quitar todos</button></div><div class="chips" id="fDestino"></div></div></details>
         </div>
         <div class="filtro">
             <span class="rotulo">Pestaña del informe</span>
-            <div class="chips" id="fHoja"></div>
+            <details class="desplegable"><summary data-resumen="fHoja">Todos</summary><div class="panel"><div class="acciones"><button type="button" data-todos="fHoja">Seleccionar todos</button><button type="button" data-ninguno="fHoja">Quitar todos</button></div><div class="chips" id="fHoja"></div></div></details>
         </div>
         <div class="filtro">
             <span class="rotulo">Vía</span>
-            <div class="chips" id="fVia"></div>
+            <details class="desplegable"><summary data-resumen="fVia">Todos</summary><div class="panel"><div class="acciones"><button type="button" data-todos="fVia">Seleccionar todos</button><button type="button" data-ninguno="fVia">Quitar todos</button></div><div class="chips" id="fVia"></div></div></details>
         </div>
         <div class="filtro">
             <span class="rotulo">País de origen</span>
-            <div class="chips" id="fPais"></div>
+            <details class="desplegable"><summary data-resumen="fPais">Todos</summary><div class="panel"><div class="acciones"><button type="button" data-todos="fPais">Seleccionar todos</button><button type="button" data-ninguno="fPais">Quitar todos</button></div><div class="chips" id="fPais"></div></div></details>
         </div>
     </div>
     <details class="parametros">
@@ -771,17 +789,60 @@ function construirFiltros() {
         document.getElementById(id).innerHTML = valores.map(v =>
             `<label class="chip"><input type="checkbox" value="${esc(v)}" ${marcado(v) ? 'checked' : ''}> ${esc(v)}</label>`).join('');
     }
+    Object.values(IDS_FILTROS).forEach(actualizarResumen);
     document.querySelectorAll('.chips input').forEach(c => c.addEventListener('change', () => {
-        const ids = { operacion: 'fOperacion', destino: 'fDestino', hoja: 'fHoja', via: 'fVia', pais: 'fPais' };
-        const guardar = { conocidos: {} };
-        for (const [clave, id] of Object.entries(ids)) {
-            guardar[clave] = marcados(id);
-            guardar.conocidos[clave] = [...document.querySelectorAll(`#${id} input`)].map(c => c.value);
-        }
-        localStorage.setItem(LLAVE_FILTROS, JSON.stringify(guardar));
-        recalcular();
+        actualizarResumen(c.closest('.chips').id);
+        guardarYRecalcular();
     }));
 }
+
+const IDS_FILTROS = { operacion: 'fOperacion', destino: 'fDestino', hoja: 'fHoja', via: 'fVia', pais: 'fPais' };
+
+/** Texto del botón del desplegable: "Todos", el valor único elegido, "3 de 5" o "Ninguno". */
+function actualizarResumen(id) {
+    const cajas = [...document.querySelectorAll(`#${id} input`)];
+    const elegidos = cajas.filter(c => c.checked).map(c => c.value);
+    const resumen = document.querySelector(`summary[data-resumen="${id}"]`);
+    resumen.textContent = elegidos.length === cajas.length ? 'Todos'
+        : !elegidos.length ? '⚠️ Ninguno'
+        : elegidos.length === 1 ? elegidos[0]
+        : `${elegidos.length} de ${cajas.length} seleccionados`;
+    resumen.title = elegidos.join(', ');
+    resumen.classList.toggle('parcial', elegidos.length !== cajas.length);
+}
+
+/** Guarda la selección en este navegador y recalcula. */
+function guardarYRecalcular() {
+    const guardar = { conocidos: {} };
+    for (const [clave, id] of Object.entries(IDS_FILTROS)) {
+        guardar[clave] = marcados(id);
+        guardar.conocidos[clave] = [...document.querySelectorAll(`#${id} input`)].map(c => c.value);
+    }
+    try { localStorage.setItem(LLAVE_FILTROS, JSON.stringify(guardar)); }
+    catch (e) { log.warn('No se pudo guardar la selección de filtros en este navegador', e); }
+    recalcular();
+}
+
+// Botones "Seleccionar todos" / "Quitar todos" (delegación: los checkboxes se recrean en cada carga)
+document.addEventListener('click', ev => {
+    const id = ev.target.dataset?.todos || ev.target.dataset?.ninguno;
+    if (id) {
+        const valor = Boolean(ev.target.dataset.todos);
+        document.querySelectorAll(`#${id} input`).forEach(c => { c.checked = valor; });
+        actualizarResumen(id);
+        guardarYRecalcular();
+        return;
+    }
+    // Clic fuera de un desplegable abierto: se cierra
+    document.querySelectorAll('details.desplegable[open]').forEach(d => { if (!d.contains(ev.target)) d.open = false; });
+});
+// Solo un desplegable abierto a la vez
+document.querySelectorAll('details.desplegable').forEach(d => d.addEventListener('toggle', () => {
+    if (d.open) document.querySelectorAll('details.desplegable[open]').forEach(o => { if (o !== d) o.open = false; });
+}));
+document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') document.querySelectorAll('details.desplegable[open]').forEach(d => { d.open = false; });
+});
 const marcados = id => [...document.querySelectorAll(`#${id} input:checked`)].map(c => c.value);
 function pasaFiltros(e) {
     const val = v => v || '(sin dato)';
