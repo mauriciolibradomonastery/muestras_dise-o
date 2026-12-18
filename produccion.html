@@ -389,7 +389,7 @@
         <table id="tablaPagos">
             <thead><tr>
                 <th onclick="ordenarPagos('proveedor')">Proveedor</th>
-                <th onclick="ordenarPagos('linea')">Línea</th>
+                <th onclick="ordenarPagos('sublinea')">Sublínea</th>
                 <th onclick="ordenarPagos('descripcion')">Descripción</th>
                 <th onclick="ordenarPagos('unidades')" class="num">Unidades preventa</th>
                 <th onclick="ordenarPagos('costo')" class="num">Costo total (x ref)</th>
@@ -401,7 +401,7 @@
             <tbody></tbody>
         </table>
     </div>
-    <div class="nota">Solo referencias que aún no llegan a bodega. Una fila = proveedor + descripción + PO (si el Excel trae la referencia partida por color o destino, aquí se suma). Costo: proveedores de Colombia en pesos (precio × unidades); los del exterior en dólares. Al ordenar por costo se compara todo en USD (Colombia convertida con la TRM del Excel). Los datos vienen del Excel de producción: para cambiar una fecha de pago, se corrige en el Excel y se sincroniza. "No aplica" = la PO no requiere anticipo. En rojo, fechas que parecen de relleno (antes de 2020). Responde a los filtros de arriba (destino, proveedor, origen y los demás).</div>
+    <div class="nota">Solo referencias que aún no llegan a bodega. Una fila = proveedor + sublínea + descripción + PO (si el Excel trae la referencia partida por color o destino, aquí se suma). Costo: proveedores de Colombia en pesos (precio × unidades); los del exterior en dólares. Al ordenar por costo se compara todo en USD (Colombia convertida con la TRM del Excel). Los datos vienen del Excel de producción: para cambiar una fecha de pago, se corrige en el Excel y se sincroniza. "No aplica" = la PO no requiere anticipo. En rojo, fechas que parecen de relleno (antes de 2020). Responde a los filtros de arriba (destino, proveedor, origen y los demás).</div>
 </div>
 
 </main>
@@ -1864,10 +1864,11 @@ function armarPagos(pendientes) {
     for (const f of pendientes) {
         const po = (f.po || '').toString().trim();
         const moneda = (f.origen || '').trim().toUpperCase() === ORIGEN_EN_PESOS ? 'COP' : 'USD';
-        const llave = [f.proveedor, f.descripcion, po, moneda].map(x => (x || '').toString().trim().toUpperCase()).join('|');
+        // La sublínea va en la llave: en los sets (ej. MORO = PANT + SHIRT) cada pieza sale en su propia fila
+        const llave = [f.proveedor, f.sublinea, f.descripcion, po, moneda].map(x => (x || '').toString().trim().toUpperCase()).join('|');
         let g = grupos.get(llave);
         if (!g) {
-            g = { proveedor: (f.proveedor || '').trim(), linea: f.linea, descripcion: f.descripcion, po, moneda,
+            g = { proveedor: (f.proveedor || '').trim(), sublinea: f.sublinea, descripcion: f.descripcion, po, moneda,
                   unidades: 0, costo: 0, costoMoneda: 0, fechaOc: null, anticipo: null, balance: null, requiere: null, filas: 0 };
             grupos.set(llave, g);
         }
@@ -1964,7 +1965,7 @@ function pintarTablaPagos() {
     const visibles = datos.slice(0, MAX_FILAS);
     const filasHtml = visibles.map(d => `<tr${d.filas > 1 ? ` title="Suma de ${d.filas} filas del Excel"` : ''}>
         <td>${texto(d.proveedor)}</td>
-        <td class="minuscula">${texto(d.linea)}</td>
+        <td class="minuscula">${texto(d.sublinea)}</td>
         <td class="minuscula">${texto(d.descripcion)}</td>
         <td class="num">${fmt(d.unidades)}</td>
         <td class="num">${dinero(d)}</td>
@@ -1998,7 +1999,7 @@ window.exportarPagos = function() {
     try {
         const estado = (f, noAplica) => !f ? (noAplica ? 'NO APLICA' : 'PENDIENTE') : f;
         const hoja = XLSX.utils.json_to_sheet(datosPagos.map(d => ({
-            'PROVEEDOR': d.proveedor, 'LÍNEA': d.linea, 'DESCRIPCIÓN': d.descripcion,
+            'PROVEEDOR': d.proveedor, 'SUBLÍNEA': d.sublinea, 'DESCRIPCIÓN': d.descripcion,
             'UNIDADES PREVENTA': d.unidades, 'MONEDA': d.moneda,
             'COSTO TOTAL X REF': d.moneda === 'COP' ? Math.round(d.costoMoneda) : Math.round(d.costoMoneda * 100) / 100,
             'TOTAL USD$ AMOUNT X REF': Math.round(d.costo * 100) / 100,
