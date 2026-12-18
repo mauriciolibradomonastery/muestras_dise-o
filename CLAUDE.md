@@ -33,7 +33,7 @@ de cada muestra y genera reportes de gestión.
   logo.png, fondo.png, favicon.png
 /apps_script/           comex_sync.gs: sincronizador Drive → Supabase (se instala en script.google.com, no en GitHub Pages)
                         Activador cada 5 min + doPost (botón "Sincronizar ahora", valida la sesión de Supabase, 1/min).
-/COMERCIO_EXTERIOR/     Módulo del área de Comercio Exterior (otro departamento: login propio, NO aparece en menu.html)
+/COMERCIO_EXTERIOR/     Módulo del área de Comercio Exterior (otro departamento: login propio, NO aparece en menu.html). Documentación técnica: COMERCIO_EXTERIOR/README.md
   index_comex.html      Login de comercio exterior
   desfases.html         Cuadro de desfases (fechas del informe + días entre pasos consecutivos, promedio/mediana arriba).
                         Lee `crudo`; columnas dinámicas según los datos visibles (el consolidado trae menos fechas).
