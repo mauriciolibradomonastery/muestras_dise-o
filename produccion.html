@@ -175,6 +175,13 @@
     .tabla-part .pista-mini { display: inline-block; width: 70px; height: 8px; background: #eef2f7; border-radius: 4px;
         overflow: hidden; vertical-align: middle; margin-right: 6px; }
     .tabla-part .pista-mini i { display: block; height: 100%; background: #1e3a8a; }
+    /* Seguimiento de pagos a las PO */
+    .resumen-pagos { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .resumen-pagos .dato { background: #f1f5f9; border-radius: 8px; padding: 8px 12px; font-size: 12px; color: #475569; }
+    .resumen-pagos .dato b { display: block; font-size: 16px; color: #1e3a8a; }
+    #tablaPagos tbody tr { cursor: default; }
+    .pago-pendiente { color: #b45309; font-weight: 600; }
+    .pago-revisar { color: #b91c1c; font-weight: 600; }
 </style>
     <!-- Guardián de sesión: cierra al cambiar el día o tras 4 horas sin uso -->
     <script type="module" src="sesion.js"></script>
@@ -203,6 +210,7 @@
     <button class="nav-item activo" data-seccion="resumen" onclick="verSeccion('resumen')">📊 Resumen ejecutivo</button>
     <button class="nav-item" data-seccion="ingresado" onclick="verSeccion('ingresado')">📦 Ingresado</button>
     <button class="nav-item" data-seccion="pendiente" onclick="verSeccion('pendiente')">⏳ Pendiente por ingresar</button>
+    <button class="nav-item" data-seccion="pagos" onclick="verSeccion('pagos')">💳 Seguimiento pagos</button>
     <div class="lateral-nota">Los filtros de arriba aplican a la sección que estés viendo.</div>
 </nav>
 <main class="principal">
@@ -371,6 +379,31 @@
     </div>
 </div>
 
+<div class="card" id="cardPagos" style="display:none">
+    <h3>
+        <span>Seguimiento de pagos a las PO (pendientes por ingresar a bodega)</span>
+        <button class="btn-claro" onclick="exportarPagos()">📥 Exportar</button>
+    </h3>
+    <div class="resumen-pagos" id="resumenPagos"></div>
+    <div class="tabla-scroll" style="max-height: 620px;">
+        <table id="tablaPagos">
+            <thead><tr>
+                <th onclick="ordenarPagos('proveedor')">Proveedor</th>
+                <th onclick="ordenarPagos('linea')">Línea</th>
+                <th onclick="ordenarPagos('descripcion')">Descripción</th>
+                <th onclick="ordenarPagos('unidades')" class="num">Unidades preventa</th>
+                <th onclick="ordenarPagos('costo')" class="num">Costo total USD (x ref)</th>
+                <th onclick="ordenarPagos('fechaOc')">Fecha OC</th>
+                <th onclick="ordenarPagos('po')">PO</th>
+                <th onclick="ordenarPagos('anticipo')">Pago anticipo (real)</th>
+                <th onclick="ordenarPagos('balance')">Pago balance (real)</th>
+            </tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+    <div class="nota">Solo referencias que aún no llegan a bodega. Una fila = proveedor + descripción + PO (si el Excel trae la referencia partida por color o destino, aquí se suma). Los datos vienen del Excel de producción: para cambiar una fecha de pago, se corrige en el Excel y se sincroniza. "No aplica" = la PO no requiere anticipo. En rojo, fechas que parecen de relleno (antes de 2020). Responde a los filtros de arriba (destino, proveedor, origen y los demás).</div>
+</div>
+
 </main>
 </div>
 
@@ -411,7 +444,9 @@ document.getElementById('usuarioActivo').textContent = session?.user?.email || '
 const BUCKET = 'fotos-referencias';
 const COLUMNAS = ['id','linea','sublinea','genero','descripcion','referencia','color','coleccion','origen','destino',
     'proveedor','hoja','unidades_reales','excedentes','segundas','unidades_preventa',
-    'fecha_real_bodega','fecha_estimada_bodega','numero_factura'].join(',');
+    'fecha_real_bodega','fecha_estimada_bodega','numero_factura',
+    // Seguimiento de pagos: PO, costo y fechas de pago (la del balance llega dentro de "extras")
+    'po','total_usd','fecha_oc','fecha_pago_anticipo','requiere_anticipo','extras'].join(',');
 
 const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const SIN_FECHA = 'sin-fecha';
@@ -821,6 +856,7 @@ function refrescar() {
     pintarKpis(ingMes, penMes);
     ultimoIng = ingMes; ultimoPen = penMes;
     pintarParticipacion();
+    pintarPagos(pendientes);
     document.getElementById('mesActivo').textContent = mesSeleccionado ? `Mes filtrado: ${nombreMes(mesSeleccionado)}` : '';
     document.getElementById('chipAtrasadas').innerHTML = soloAtrasadas
         ? '<span class="chip" onclick="alternarAtrasadas()">solo atrasadas ✕</span>' : '';
@@ -1789,18 +1825,191 @@ window.exportar = function(cual) {
     XLSX.writeFile(libro, nombre);
 };
 
+// ---------- Seguimiento de pagos a las PO ----------
+// Fuente: la misma tabla produccion (sincronizada desde el Excel). No se escribe nada en la base:
+// la pestaña solo lee, así nadie puede cambiar un pago por error desde la página.
+//   · Costo total      = total_usd          (columna "TOTAL USD$ AMOUNT X REF" del Excel)
+//   · Fecha OC         = fecha_oc           ("DATE OC")
+//   · Pago anticipo    = fecha_pago_anticipo ("REAL PAY ADVANCE DATE")
+//   · Pago balance     = extras["REAL PAY DATE Balance"] (no tiene columna propia en la base)
+const CLAVE_BALANCE = 'REAL PAY DATE Balance';
+const ANIO_MIN_FECHA_VALIDA = 2020;   // antes de esto suele ser una fecha de relleno (ej. 01/01/2000)
+/** @type {Array<object>} */ let datosPagos = [];
+let ordenPagos = { col: 'proveedor', asc: true };
+
+/**
+ * Normaliza una fecha que puede venir como 'AAAA-MM-DD', 'AAAA-MM-DDThh:mm' o texto libre.
+ * @param {unknown} v
+ * @returns {string|null} 'AAAA-MM-DD', el texto tal cual si no es fecha, o null si está vacío
+ */
+function fechaPago(v) {
+    if (v === null || v === undefined) return null;
+    const t = String(v).trim();
+    if (!t) return null;
+    const m = t.match(/^(\d{4}-\d{2}-\d{2})/);
+    return m ? m[1] : t;
+}
+
+/**
+ * Agrupa las filas pendientes por proveedor + descripción + PO y arma los datos de la tabla.
+ * @param {Array<object>} pendientes - filas sin fecha real de bodega, ya filtradas
+ * @returns {Array<object>}
+ */
+function armarPagos(pendientes) {
+    const grupos = new Map();
+    for (const f of pendientes) {
+        const po = (f.po || '').toString().trim();
+        const llave = [f.proveedor, f.descripcion, po].map(x => (x || '').toString().trim().toUpperCase()).join('|');
+        let g = grupos.get(llave);
+        if (!g) {
+            g = { proveedor: (f.proveedor || '').trim(), linea: f.linea, descripcion: f.descripcion, po,
+                  unidades: 0, costo: 0, fechaOc: null, anticipo: null, balance: null, requiere: null, filas: 0 };
+            grupos.set(llave, g);
+        }
+        g.filas += 1;
+        g.unidades += num(f.unidades_preventa);
+        g.costo += num(f.total_usd);
+        const oc = fechaPago(f.fecha_oc);
+        if (oc && (!g.fechaOc || oc < g.fechaOc)) g.fechaOc = oc;          // la más antigua
+        g.anticipo = g.anticipo || fechaPago(f.fecha_pago_anticipo);
+        g.balance = g.balance || fechaPago(f.extras ? f.extras[CLAVE_BALANCE] : null);
+        const req = (f.requiere_anticipo || '').toString().trim().toLowerCase();
+        if (req) g.requiere = g.requiere === 'si' ? 'si' : req;            // si alguna fila dice "si", manda
+    }
+    return [...grupos.values()];
+}
+
+/** ¿La fecha luce de relleno o mal escrita? */
+const fechaRara = f => !/^\d{4}-\d{2}-\d{2}$/.test(f) || Number(f.slice(0, 4)) < ANIO_MIN_FECHA_VALIDA;
+
+/**
+ * Celda de una fecha de pago: la fecha, "Pendiente", "No aplica" o la fecha marcada para revisar.
+ * @param {string|null} f
+ * @param {boolean} noAplica
+ */
+function celdaPago(f, noAplica) {
+    if (!f) return noAplica ? '<span class="futuro">No aplica</span>' : '<span class="pago-pendiente">Pendiente</span>';
+    if (fechaRara(f)) return `<span class="pago-revisar" title="Fecha a revisar en el Excel">${esc(/^\d{4}-/.test(f) ? fechaCorta(f) : f)} ⚠</span>`;
+    return `<span class="cumple">${fechaCorta(f)}</span>`;
+}
+
+function pintarPagos(pendientes) {
+    try {
+        datosPagos = armarPagos(pendientes);
+
+        // Resumen por PO (una PO puede tener varias referencias)
+        const porPo = new Map();
+        datosPagos.forEach(d => {
+            const llave = `${d.proveedor.toUpperCase()}|${d.po || '(sin PO)'}`;
+            const p = porPo.get(llave) || { anticipo: false, balance: false, requiere: false, noAplica: true };
+            p.anticipo = p.anticipo || !!d.anticipo;
+            p.balance = p.balance || !!d.balance;
+            if (d.requiere !== 'no') p.noAplica = false;
+            porPo.set(llave, p);
+        });
+        const pos = [...porPo.values()];
+        const conAnticipo = pos.filter(p => p.anticipo).length;
+        const requierenAnticipo = pos.filter(p => !p.noAplica).length;
+        const conBalance = pos.filter(p => p.balance).length;
+        const costo = datosPagos.reduce((s, d) => s + d.costo, 0);
+        const proveedores = new Set(datosPagos.map(d => d.proveedor.toUpperCase())).size;
+        document.getElementById('resumenPagos').innerHTML = datosPagos.length ? `
+            <div class="dato"><b>${fmt(pos.length)}</b>PO abiertas · ${fmt(proveedores)} proveedores</div>
+            <div class="dato"><b>US$ ${fmt(costo)}</b>costo total pendiente por ingresar</div>
+            <div class="dato"><b>${fmt(conAnticipo)} de ${fmt(requierenAnticipo)}</b>PO con anticipo pagado (de las que lo requieren)</div>
+            <div class="dato"><b>${fmt(conBalance)} de ${fmt(pos.length)}</b>PO con balance pagado</div>` : '';
+
+        pintarTablaPagos();
+    } catch (e) {
+        console.error('[produccion/pagos] No se pudo armar la tabla de pagos:', e);
+        document.querySelector('#tablaPagos tbody').innerHTML =
+            '<tr><td colspan="9" class="vacio">No se pudo armar el seguimiento de pagos. Recarga la página; si sigue, avísale a Mauricio.</td></tr>';
+    }
+}
+
+function pintarTablaPagos() {
+    const tbody = document.querySelector('#tablaPagos tbody');
+    const datos = [...datosPagos];
+    const { col, asc } = ordenPagos;
+    datos.sort((a, b) => {
+        const x = a[col], y = b[col];
+        if (typeof x === 'number' || typeof y === 'number') return asc ? num(x) - num(y) : num(y) - num(x);
+        // Vacíos siempre al final, sin importar el sentido
+        const sx = (x || '').toString(), sy = (y || '').toString();
+        if (!sx && sy) return 1;
+        if (sx && !sy) return -1;
+        const c = sx.localeCompare(sy, 'es', { numeric: true });
+        if (c) return asc ? c : -c;
+        return (a.proveedor + a.po + a.descripcion).localeCompare(b.proveedor + b.po + b.descripcion, 'es', { numeric: true });
+    });
+
+    if (!datos.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="vacio">No hay referencias pendientes por ingresar con estos filtros.</td></tr>';
+        return;
+    }
+    const usd = n => Number(n || 0).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const visibles = datos.slice(0, MAX_FILAS);
+    const filasHtml = visibles.map(d => `<tr${d.filas > 1 ? ` title="Suma de ${d.filas} filas del Excel"` : ''}>
+        <td>${texto(d.proveedor)}</td>
+        <td class="minuscula">${texto(d.linea)}</td>
+        <td class="minuscula">${texto(d.descripcion)}</td>
+        <td class="num">${fmt(d.unidades)}</td>
+        <td class="num">${usd(d.costo)}</td>
+        <td>${d.fechaOc ? (fechaRara(d.fechaOc) ? celdaPago(d.fechaOc, false) : fechaCorta(d.fechaOc)) : '—'}</td>
+        <td>${d.po ? esc(d.po) : '<span class="pago-revisar">Sin PO</span>'}</td>
+        <td>${celdaPago(d.anticipo, d.requiere === 'no')}</td>
+        <td>${celdaPago(d.balance, false)}</td>
+    </tr>`).join('');
+    const aviso = datos.length > MAX_FILAS
+        ? `<tr class="sub-total-row"><td colspan="9">Se muestran ${fmt(MAX_FILAS)} de ${fmt(datos.length)} filas. Usa los filtros o exporta a Excel para verlas todas.</td></tr>`
+        : '';
+    const total = `<tr class="total-row">
+        <td colspan="3">Total (${fmt(datos.length)} filas)</td>
+        <td class="num">${fmt(datos.reduce((s, d) => s + d.unidades, 0))}</td>
+        <td class="num">${usd(datos.reduce((s, d) => s + d.costo, 0))}</td>
+        <td colspan="4"></td>
+    </tr>`;
+    tbody.innerHTML = filasHtml + aviso + total;
+}
+
+window.ordenarPagos = function(col) {
+    ordenPagos.asc = (ordenPagos.col === col) ? !ordenPagos.asc : !['unidades', 'costo'].includes(col);
+    ordenPagos.col = col;
+    pintarTablaPagos();
+};
+
+window.exportarPagos = function() {
+    try {
+        const estado = (f, noAplica) => !f ? (noAplica ? 'NO APLICA' : 'PENDIENTE') : f;
+        const hoja = XLSX.utils.json_to_sheet(datosPagos.map(d => ({
+            'PROVEEDOR': d.proveedor, 'LÍNEA': d.linea, 'DESCRIPCIÓN': d.descripcion,
+            'UNIDADES PREVENTA': d.unidades, 'TOTAL USD$ AMOUNT X REF': Math.round(d.costo * 100) / 100,
+            'DATE OC': d.fechaOc || '', 'PO': d.po,
+            'REAL PAY ADVANCE DATE': estado(d.anticipo, d.requiere === 'no'),
+            'REAL PAY DATE BALANCE': estado(d.balance, false),
+        })));
+        const libro = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(libro, hoja, 'Pagos PO');
+        XLSX.writeFile(libro, `Seguimiento_pagos_PO_${hoy}.xlsx`);
+    } catch (e) {
+        console.error('[produccion/pagos] No se pudo exportar:', e);
+        alert('No se pudo exportar el seguimiento de pagos: ' + e.message);
+    }
+};
+
 // ---------- Secciones del menú lateral ----------
 const SECCIONES = {
     resumen:   ['kpis', 'cardParticipacion', 'cardGrafico', 'cardCumplimiento'],
     ingresado: ['kpis', 'cardParticipacion', 'cardIngresoMes', 'cardHistorico', 'cardIngresadas'],
     pendiente: ['kpis', 'cardParticipacion', 'cardPlan', 'cardPendientes'],
+    pagos:     ['cardPagos'],
 };
 let seccionActual = 'resumen';
 
 window.verSeccion = function(seccion) {
     seccionActual = seccion;
     const visibles = SECCIONES[seccion] || [];
-    ['kpis','cardParticipacion','cardGrafico','cardCumplimiento','cardIngresoMes','cardHistorico','cardPlan','cardIngresadas','cardPendientes'].forEach(id => {
+    ['kpis','cardParticipacion','cardGrafico','cardCumplimiento','cardIngresoMes','cardHistorico','cardPlan','cardIngresadas','cardPendientes','cardPagos'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = visibles.includes(id) ? '' : 'none';
     });
