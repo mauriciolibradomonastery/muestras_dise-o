@@ -29,9 +29,15 @@ de cada muestra y genera reportes de gestión.
   utilidades.js         Logger (crearLogger), crearRecargaAgrupada (agrupa recargas tras editar/importar)
                         y subirFotoInventario (comprime y sube la foto a Storage).
                         Lo usan dashboard, salidas y formulario.
-  comercio_exterior.html  Lead time de importaciones (activas / finalizadas / calidad de datos) → tabla `comex_embarques`
+  comercio_exterior.html  Solo redirige a /COMERCIO_EXTERIOR/ (enlace viejo, 2026-12-18)
   logo.png, fondo.png, favicon.png
 /apps_script/           comex_sync.gs: sincronizador Drive → Supabase (se instala en script.google.com, no en GitHub Pages)
+/COMERCIO_EXTERIOR/     Módulo del área de Comercio Exterior (otro departamento: login propio, NO aparece en menu.html)
+  index_comex.html      Login de comercio exterior
+  comercio_exterior.html  Lead time (activas / finalizadas / calidad de datos) → tabla `comex_embarques`.
+                        Usa ../sesion.js con data-login="index_comex.html" y ../utilidades.js.
+                        ⚠️ El login separado NO es control de acceso: la sesión de Supabase es la misma
+                        para todo el sitio. La separación real por área debe hacerse con RLS.
 /PATRONAJE/             Módulo del Departamento Técnico
   index_patronaje.html  Login de patronaje
   patronaje.html        Tabla de trabajo (la página crítica) → tabla `dpto_tecnico`

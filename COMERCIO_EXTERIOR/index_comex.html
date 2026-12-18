@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Comercio Exterior · Monastery</title>
+    <link rel="icon" type="image/png" href="../favicon.png">
+    <script src="../utilidades.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0; padding: 0;
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh;
+            background-color: #121212;
+            background-image: linear-gradient(rgba(18, 18, 18, 0.70), rgba(18, 18, 18, 0.95)), url('../fondo.png');
+            background-size: cover; background-position: center; background-attachment: fixed;
+            color: #ffffff;
+        }
+        .login-container {
+            background-color: rgba(30, 30, 30, 0.85);
+            padding: 40px; border-radius: 12px;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.9);
+            width: 100%; max-width: 380px; text-align: center;
+            border: 1px solid #444; backdrop-filter: blur(8px);
+            box-sizing: border-box; margin: 16px;
+        }
+        .logo { width: 65px; margin-bottom: 15px; border-radius: 4px; }
+        h2 { color: #4da3ff; margin: 0 0 5px; font-size: 24px; font-weight: 800; }
+        p.subtitle { color: #9ca3af; font-size: 13px; margin-bottom: 30px; }
+        .form-group { text-align: left; margin-bottom: 18px; }
+        label { display: block; font-size: 12px; margin-bottom: 6px; font-weight: bold; color: #d1d5db; }
+        input {
+            width: 100%; padding: 12px; border-radius: 6px; border: 1px solid #555;
+            background-color: rgba(0, 0, 0, 0.6); color: #fff; box-sizing: border-box;
+            font-size: 14px; outline: none; transition: 0.2s;
+        }
+        input:focus { border-color: #4da3ff; box-shadow: 0 0 0 2px rgba(77, 163, 255, 0.25); }
+        button {
+            width: 100%; padding: 12px; background-color: #257de0; color: white;
+            border: none; border-radius: 6px; font-size: 15px; font-weight: bold;
+            cursor: pointer; transition: 0.2s; margin-top: 10px;
+        }
+        button:hover { background-color: #1d68bd; }
+        button:disabled { background-color: #444; cursor: not-allowed; color: #888; }
+        #mensaje { margin-top: 15px; font-size: 13px; color: #ff6b6b; display: none; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="login-container">
+        <img src="../logo.png" alt="Monastery" class="logo" onerror="this.style.display='none'">
+        <h2>🚢 Comercio Exterior</h2>
+        <p class="subtitle">Portal exclusivo del área de Comercio Exterior</p>
+
+        <form id="formLogin" novalidate>
+            <div class="form-group">
+                <label for="email">Correo electrónico</label>
+                <input type="email" id="email" placeholder="usuario@monastery.com.co" autocomplete="username">
+            </div>
+            <div class="form-group">
+                <label for="password">Contraseña</label>
+                <input type="password" id="password" placeholder="••••••••" autocomplete="current-password">
+            </div>
+            <button id="btnLogin" type="submit">Ingresar</button>
+        </form>
+        <div id="mensaje" role="alert"></div>
+    </div>
+
+    <script type="module">
+        import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
+
+        const log = crearLogger('comex-login');
+        const DESTINO = 'comercio_exterior.html';
+        const TEXTO_BOTON = 'Ingresar';
+
+        const supabase = createClient(
+            'https://emljzsxypeqecevffmwr.supabase.co',
+            'sb_publishable_Y4Cv4QiSPSio1hO4eWvl4A_iTigJS0W',
+            { auth: { storage: window.localStorage } }
+        );
+
+        const msg = document.getElementById('mensaje');
+        const btn = document.getElementById('btnLogin');
+
+        /** @param {string} texto */
+        function mostrarError(texto) {
+            msg.textContent = texto;   // textContent: nunca se interpreta como HTML
+            msg.style.display = 'block';
+        }
+
+        /** Si ya hay una sesión válida, entra directo al tablero. */
+        async function chequearSesion() {
+            try {
+                const { data: { session }, error } = await supabase.auth.getSession();
+                if (error) throw error;
+                if (session) location.replace(DESTINO);
+            } catch (e) {
+                log.warn('No se pudo leer la sesión guardada; se pide ingresar de nuevo', e);
+            }
+        }
+
+        /** @param {SubmitEvent} evento */
+        async function iniciarSesion(evento) {
+            evento.preventDefault();
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+
+            if (!email || !password) {
+                mostrarError('⚠️ Ingresa correo y contraseña.');
+                return;
+            }
+
+            btn.textContent = 'Verificando...';
+            btn.disabled = true;
+            msg.style.display = 'none';
+
+            try {
+                const { error } = await supabase.auth.signInWithPassword({ email, password });
+                if (error) {
+                    // Mensaje genérico a propósito: no revela si el correo existe.
+                    log.warn('Ingreso rechazado', { estado: error.status, codigo: error.code });
+                    mostrarError('❌ Correo o contraseña incorrectos.');
+                    return;
+                }
+                log.info('Ingreso correcto');
+                btn.textContent = '✅ Ingresando...';
+                location.replace(DESTINO);
+            } catch (e) {
+                log.error('Fallo de red o del servicio al iniciar sesión', e);
+                mostrarError('⚠️ No hay conexión con el servidor. Intenta de nuevo en un momento.');
+            } finally {
+                if (btn.textContent !== '✅ Ingresando...') {
+                    btn.textContent = TEXTO_BOTON;
+                    btn.disabled = false;
+                }
+            }
+        }
+
+        document.getElementById('formLogin').addEventListener('submit', iniciarSesion);
+        chequearSesion();
+    </script>
+</body>
+</html>
