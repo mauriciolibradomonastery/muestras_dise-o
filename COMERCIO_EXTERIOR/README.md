@@ -4,7 +4,7 @@ Tablero de **lead time de importaciones y exportaciones** para el área de Comer
 Lee el "Informe de Importaciones & Exportaciones" de Google Drive y muestra en qué etapa
 está cada embarque, cuánto se demora cada etapa y qué embarques van atrasados.
 
-> Última actualización: 2026-12-18 · Producción: `main` → GitHub Pages
+> Última actualización: 2026-12-18 (tarde: aduana retirada, tarjetas como filtro, 8 desfases) · Producción: `main` → GitHub Pages
 > URL: `https://mauriciolibradomonastery.github.io/muestras_dise-o/COMERCIO_EXTERIOR/index_comex.html`
 
 ---
@@ -36,7 +36,7 @@ GitHub Pages  COMERCIO_EXTERIOR/*.html   (todo el cálculo ocurre en el navegado
 | `COMERCIO_EXTERIOR/index_comex.html` | Login propio del área. Si ya hay sesión, redirige al tablero. Fondo: foto de Unsplash (Albert Stoynov). |
 | `COMERCIO_EXTERIOR/comercio_exterior.html` | Tablero principal: pestañas Activas, Finalizadas, Calidad de datos, Cómo se calcula y el enlace a la Guía. |
 | `COMERCIO_EXTERIOR/desfases.html` | Cuadro de desfases: 8 desfases fijos entre fechas del informe + ciclo total, con promedio y mediana arriba. |
-| `COMERCIO_EXTERIOR/guia.html` | Guía de lectura para usuarios (sin capturas ni nombres reales, ver §8). |
+| `COMERCIO_EXTERIOR/guia.html` | Guía de lectura para usuarios: Activas, Finalizadas y Cuadro de desfases (sin capturas ni nombres reales, ver §8). Actualizarla cuando cambien las reglas. |
 | `comercio_exterior.html` (raíz) | Solo redirige al login del módulo (enlace antiguo). |
 | `apps_script/comex_sync.gs` | Sincronizador Drive → Supabase. **Se instala en script.google.com**, no se sirve desde Pages. |
 | `sql/21_comercio_exterior.sql` | Tablas, RLS y funciones. Es idempotente. |
@@ -178,8 +178,17 @@ Todas las páginas cargan `../sesion.js` con `data-login="index_comex.html"` y `
 2. **Cuenta del Apps Script:** el script corre en una cuenta personal. Conviene moverlo a una cuenta compartida del área.
 3. **Calidad del informe:**
    - normalizar los nombres de proveedor (hay duplicados como "Co., Ltd" y "Co., Ltd.");
-   - agregar al consolidado las columnas de fecha que le faltan;
+   - agregar al consolidado las columnas que le faltan, con los mismos encabezados de las activas: Fecha entrega documentos corregidos, Fecha liberación DIAN, Fecha levante, Fecha salida transporte (la página ya las reconoce);
    - corregir las fechas al revés y los tránsitos de 0 días.
+4. **Hallazgos de la validación (2026-12-18), abiertos:**
+   - la bodega proyectada sale optimista: sumar medianas de etapas no da la mediana del total;
+   - el lead time típico de finalizadas mezcla modos y tipos (exportación aérea vs. importación marítima); conviene segmentarlo;
+   - un P90 con muy pocos embarques (ej. 5 en importación aérea) no es confiable;
+   - no hay historia: la sincronización reemplaza todo y no hay clave por embarque, así que no se mide cumplimiento contra la fecha comprometida.
+5. **Preguntas abiertas al usuario:**
+   - ¿las fechas de abril y mayo de 2025 son embarques reales o errores de digitación?
+   - ¿comex puede agregar un ID único por embarque, o asegurar que el No. Impo siempre esté lleno?
+   - en despachos parciales, ¿cada despacho es un embarque o se mide la factura completa?
 
 ## 10. Publicación
 - **Se trabaja en la rama `comercio-exterior-lead-time`.**

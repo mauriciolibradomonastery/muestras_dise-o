@@ -55,10 +55,10 @@
 
 <div class="portada">
   <h1>🚢 Cómo leer el tablero de Comercio Exterior</h1>
-  <div class="sub">Pestañas <b>Activas</b> y <b>Finalizadas</b> · Guía rápida para el equipo · Monastery · Diciembre 2026</div>
+  <div class="sub">Pestañas <b>Activas</b>, <b>Finalizadas</b> y <b>Cuadro de desfases</b> · Guía rápida para el equipo · Monastery · Diciembre 2026</div>
 </div>
 
-<div class="indice-caja"><b>Contenido</b><ul class="indice"><li><a href="#s0">Antes de empezar: 4 ideas que se repiten en todo el tablero</a></li><li><a href="#s1">1. Tarjetas de resumen (arriba)</a></li><li><a href="#s2">2. ¿En qué etapa están los embarques activos?</a></li><li><a href="#s3">3. 🔔 Alertas</a></li><li><a href="#s4">4. 📋 Resumen por estado del proceso</a></li><li><a href="#s5">5. Tabla de embarques activos</a></li><li><a href="#s6">6. Tarjetas de finalizados</a></li><li><a href="#s7">7. ¿Dónde se va el tiempo? y ¿Qué etapa es menos predecible?</a></li><li><a href="#s8">8. Lead time total por mes de llegada y etapa más larga de cada embarque</a></li><li><a href="#s9">9. Resumen por operación, vía, destino y país de origen</a></li><li><a href="#s10">10. Proveedores: tiempo de entrega (E1)</a></li><li><a href="#s11">11. Detalle de embarques finalizados</a></li><li><a href="#s12">Rutina sugerida</a></li></ul></div>
+<div class="indice-caja"><b>Contenido</b><ul class="indice"><li><a href="#s0">Antes de empezar: 4 ideas que se repiten en todo el tablero</a></li><li><a href="#s1">1. Tarjetas de resumen (arriba)</a></li><li><a href="#s2">2. ¿En qué etapa están los embarques activos?</a></li><li><a href="#s3">3. 🔔 Alertas</a></li><li><a href="#s4">4. 📋 Resumen por estado del proceso</a></li><li><a href="#s5">5. Tabla de embarques activos</a></li><li><a href="#s6">6. Tarjetas de finalizados</a></li><li><a href="#s7">7. ¿Dónde se va el tiempo? y ¿Qué etapa es menos predecible?</a></li><li><a href="#s8">8. Lead time total por mes de llegada y etapa más larga de cada embarque</a></li><li><a href="#s9">9. Resumen por operación, vía, destino y país de origen</a></li><li><a href="#s10">10. Proveedores: tiempo de entrega (E1)</a></li><li><a href="#s11">11. Detalle de embarques finalizados</a></li><li><a href="#s12">12. 📊 Cuadro de desfases</a></li><li><a href="#s13">Rutina sugerida</a></li></ul></div>
 <h2 id="s0">Antes de empezar: 4 ideas que se repiten en todo el tablero</h2>
 <table>
   <tr><th>Concepto</th><th>Qué significa</th></tr>
@@ -200,7 +200,40 @@
 </table>
 <div class="caja"><b>Para qué sirve esta pestaña:</b> (1) prometer fechas realistas usando la mediana y el escenario lento de la ruta; (2) saber qué etapa atacar (hoy: el tránsito en marítimo y el proveedor en aéreo); (3) detectar fechas mal llenadas que dañan los indicadores de las activas.</div>
 
-<h2 id="s12">Rutina sugerida</h2>
+<div class="parte">Parte C · Cuadro de desfases: paso a paso</div>
+<h2 id="s12">12. 📊 Cuadro de desfases</h2>
+<p>Se abre con el botón <b>📊 Cuadro de desfases</b> del encabezado, en una pestaña aparte. Muestra, embarque por embarque, las fechas del informe y <b>cuántos días pasaron entre dos pasos del proceso</b>. Sirve para ver en qué paso concreto se pierde el tiempo, con más detalle que las 4 etapas del tablero.</p>
+<h3>Los 8 desfases</h3>
+<p>Cada encabezado dice el nombre del desfase y, debajo, la resta que lo calcula (también en el Excel que se descarga).</p>
+<table>
+  <tr><th>Desfase</th><th>Cálculo (días)</th></tr>
+  <tr><td>1. Corrección de documentos</td><td>F. documentos corregidos − F. documentos</td></tr>
+  <tr><td>2. Entrega proveedor</td><td>F. entrega proveedor − F. pago final</td></tr>
+  <tr><td>3. Salida de origen</td><td>F. salida de origen − F. entrega proveedor</td></tr>
+  <tr><td>4. Tránsito internacional</td><td>F. llegada a puerto − F. salida de origen</td></tr>
+  <tr><td>5. Liberación DIAN</td><td>F. liberación DIAN − F. llegada a puerto</td></tr>
+  <tr><td>6. Levante</td><td>F. levante − F. liberación DIAN</td></tr>
+  <tr><td>7. Salida de puerto</td><td>F. salida transporte − F. levante</td></tr>
+  <tr><td>8. Llegada a bodega</td><td>F. llegada a bodega − F. salida transporte</td></tr>
+  <tr><td>Ciclo total (referencia)</td><td>F. llegada a bodega − F. activación</td></tr>
+</table>
+<h3>Cómo leerlo</h3>
+<ul>
+  <li><b>Fila Promedio</b> (arriba): el promedio de cada desfase; el más alto lleva ▲. <b>Fila Mediana</b>: el valor típico, con <b>n</b> = cuántos embarques tienen las dos fechas. Si n es pequeño, el número es poco confiable.</li>
+  <li><b>Recuadro de hallazgo</b>: dice cuál es el paso que más demora y cuáles desfases no se pueden calcular con los filtros elegidos.</li>
+  <li><b>Filtros</b>: Activas / Finalizadas / Todas y Importaciones / Exportaciones / Todas. <b>Lee siempre un solo tipo a la vez</b>: importación y exportación tienen tiempos muy distintos y el cuadro no los mezcla en el análisis.</li>
+  <li><b>"Ocultar las columnas de fechas"</b> deja solo los desfases, para verlos más fácil. <b>📥 Exportar Excel</b> descarga lo que ves.</li>
+  <li>Un desfase <b>sin datos se oculta solo</b> (por ejemplo, si el informe no trae esa fecha).</li>
+</ul>
+<div class="ojo"><b>Negativos ⚠️:</b> si un desfase da negativo, se marca con ⚠️ como <b>dato a revisar</b> y no entra en el promedio ni en la mediana. Dos casos conocidos:
+<ul>
+  <li><b>Exportación:</b> la liberación DIAN y el levante pueden hacerse en Colombia <b>antes</b> de zarpar, así que esos desfases salen negativos. Léelos con el filtro de tipo puesto.</li>
+  <li><b>Entrega proveedor − pago final</b> sale negativo en muchas importaciones: el proveedor entrega antes del pago final y la carga espera ese pago para salir. Se mantiene la fórmula porque así se ve ese tiempo de espera.</li>
+</ul></div>
+<div class="caja"><b>¿Por qué la suma de los 8 no da el ciclo total?</b> Porque ningún desfase mide <i>activación → documentos</i> ni <i>documentos corregidos → pago final</i>. El ciclo total queda como referencia aparte.</div>
+<div class="ojo"><b>Finalizadas:</b> hoy el <i>Consolidado finalizado</i> no trae las columnas Fecha entrega documentos corregidos, Fecha liberación DIAN, Fecha levante ni Fecha salida transporte, así que para finalizadas solo salen algunos desfases. Cuando comercio exterior las agregue con esos mismos nombres, los 8 aparecerán solos, sin cambiar la página.</div>
+
+<h2 id="s13">Rutina sugerida</h2>
 <h3>Todos los días (5 minutos) · Activas</h3>
 <ol>
   <li>Mira las <b>tarjetas</b>: ¿subieron los atrasados?</li>
@@ -215,6 +248,7 @@
   <li>Revisa el <b>lead time por mes</b>, filtrando por operación y vía, para ver si el ciclo mejora.</li>
   <li>Revisa la tabla de <b>proveedores</b> con 2 o más embarques y lleva los más lentos a la negociación.</li>
   <li>Corrige en el Excel las fechas <b>tachadas</b> y los tránsitos de 0 días.</li>
+  <li>Abre el <b>📊 Cuadro de desfases</b> por tipo (importación y luego exportación): mira el paso con ▲ y revisa los ⚠️.</li>
 </ol>
 <div class="caja"><b>Datos siempre al día:</b> el tablero se sincroniza solo con el Excel de Drive cada 5 minutos, y el botón <b>⚡ Sincronizar ahora</b> trae los cambios en el momento (máximo una vez por minuto). La hora de la última sincronización aparece arriba a la derecha.</div>
 
