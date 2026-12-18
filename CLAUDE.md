@@ -36,6 +36,7 @@ de cada muestra y genera reportes de gestión.
 /COMERCIO_EXTERIOR/     Módulo del área de Comercio Exterior (otro departamento: login propio, NO aparece en menu.html)
   index_comex.html      Login de comercio exterior
   desfases.html         Cuadro de desfases (fechas del informe + días entre pasos consecutivos, promedio/mediana arriba).
+  guia.html             Guía de lectura del tablero (botón junto a "Cómo se calcula"). Sin capturas ni nombres reales: el repo es público; la versión con capturas es un PDF fuera del repo.
                         Lee `crudo`; columnas dinámicas según los datos visibles (el consolidado trae menos fechas).
   comercio_exterior.html  Lead time (activas / finalizadas / calidad de datos) → tabla `comex_embarques`.
                         Usa ../sesion.js con data-login="index_comex.html" y ../utilidades.js.

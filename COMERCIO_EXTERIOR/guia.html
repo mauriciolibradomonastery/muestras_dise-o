@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comercio Exterior · Guía de lectura - Monastery</title>
+<link rel="icon" type="image/png" href="../favicon.png">
+<script src="../utilidades.js"></script>
+<script type="module" src="../sesion.js" data-login="index_comex.html"></script>
+<style>
+  @page { size: A4; margin: 16mm 14mm 16mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; color: #1f2937; font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 22pt; margin: 0 0 4px; color: #0f172a; }
+  h2 { font-size: 14pt; color: #1e3a8a; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #dbe4ff; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 12px 0 4px; color: #111827; break-after: avoid; }
+  p { margin: 4px 0 8px; }
+  .sub { color: #6b7280; font-size: 10pt; margin-bottom: 14px; }
+  .portada { border-left: 6px solid #257de0; padding: 4px 0 4px 14px; margin-bottom: 16px; }
+  .captura { width: 100%; border: 1px solid #e5e7eb; border-radius: 6px; margin: 6px 0 10px; break-inside: avoid; }
+  .bloque { break-inside: avoid; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9.8pt; break-inside: auto; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid #e5e7eb; }
+  th { background: #f1f5f9; font-weight: 700; }
+  tr { break-inside: avoid; }
+  td:first-child { font-weight: 600; width: 27%; }
+  .caja { background: #eef4ff; border-left: 4px solid #257de0; border-radius: 6px; padding: 8px 12px; margin: 8px 0 12px; break-inside: avoid; }
+  .ojo { background: #fff7ed; border-left: 4px solid #f2a600; border-radius: 6px; padding: 8px 12px; margin: 8px 0 12px; break-inside: avoid; }
+  .ejemplo { background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 6px; padding: 8px 12px; margin: 8px 0 12px; break-inside: avoid; }
+  .pill { display: inline-block; border-radius: 10px; padding: 0 8px; font-weight: 700; font-size: 9pt; }
+  .rojo { background: #fde2e2; color: #991b1b; } .amarillo { background: #fef3c7; color: #92400e; }
+  .verde { background: #dcfce7; color: #166534; } .gris { background: #e5e7eb; color: #374151; }
+  .salto { break-before: page; }
+  .parte { background: #1e3a8a; color: #fff; font-weight: 700; font-size: 11.5pt; padding: 6px 12px; border-radius: 6px; margin: 14px 0 4px; }
+  ol, ul { margin: 4px 0 8px 18px; padding: 0; }
+  li { margin-bottom: 3px; }
+  .pie { color: #9ca3af; font-size: 8.5pt; margin-top: 20px; border-top: 1px solid #e5e7eb; padding-top: 6px; }
+  @media screen {
+    html { background: #eef1f6; }
+    body { max-width: 920px; margin: 24px auto; background: #fff; padding: 28px 36px 36px; border-radius: 14px;
+           box-shadow: 0 1px 3px rgba(15,23,42,.08); font-size: 15px; }
+    .barra { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+    .barra a, .barra button { text-decoration: none; border: 1px solid #d1d5db; background: #fff; color: #1f2937; border-radius: 8px;
+           padding: 7px 13px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .barra a:hover, .barra button:hover { background: #f3f4f6; }
+    .indice { columns: 2; font-size: 14px; margin: 6px 0 14px; }
+    .indice a { color: #1e3a8a; }
+    h2 { scroll-margin-top: 12px; }
+  }
+  @media print { .barra, .indice-caja { display: none; } }
+</style>
+</head>
+<body>
+<div class="barra"><span class="muted"></span><a href="comercio_exterior.html">← Volver al tablero</a></div>
+
+<div class="portada">
+  <h1>🚢 Cómo leer el tablero de Comercio Exterior</h1>
+  <div class="sub">Pestañas <b>Activas</b> y <b>Finalizadas</b> · Guía rápida para el equipo · Monastery · Diciembre 2026</div>
+</div>
+
+<div class="indice-caja"><b>Contenido</b><ul class="indice"><li><a href="#s0">Antes de empezar: 4 ideas que se repiten en todo el tablero</a></li><li><a href="#s1">1. Tarjetas de resumen (arriba)</a></li><li><a href="#s2">2. ¿En qué etapa están los embarques activos?</a></li><li><a href="#s3">3. 🔔 Alertas</a></li><li><a href="#s4">4. 📋 Resumen por estado del proceso</a></li><li><a href="#s5">5. Tabla de embarques activos</a></li><li><a href="#s6">6. Tarjetas de finalizados</a></li><li><a href="#s7">7. ¿Dónde se va el tiempo? y ¿Qué etapa es menos predecible?</a></li><li><a href="#s8">8. Lead time total por mes de llegada y etapa más larga de cada embarque</a></li><li><a href="#s9">9. Resumen por operación, vía, destino y país de origen</a></li><li><a href="#s10">10. Proveedores: tiempo de entrega (E1)</a></li><li><a href="#s11">11. Detalle de embarques finalizados</a></li><li><a href="#s12">Rutina sugerida</a></li></ul></div>
+<h2 id="s0">Antes de empezar: 4 ideas que se repiten en todo el tablero</h2>
+<table>
+  <tr><th>Concepto</th><th>Qué significa</th></tr>
+  <tr><td>Las 4 etapas</td><td><b>E1</b> Producción a entrega del proveedor (activación → entrega) · <b>E2</b> Entrega a zarpe (entrega → salida de origen) · <b>E3</b> Tránsito internacional (salida → llegada a puerto) · <b>E4</b> Puerto a bodega (llegada a puerto → llegada a bodega).</td></tr>
+  <tr><td>Mediana ("lo típico")</td><td>Lo que normalmente dura una etapa. Si ordenamos los embarques ya finalizados del más rápido al más lento, es el del medio: la mitad tardó menos y la otra mitad más.</td></tr>
+  <tr><td>Escenario lento (P90)</td><td>9 de cada 10 embarques finalizados tardaron menos que esto. Pasar este número es una demora seria.</td></tr>
+  <tr><td>Tolerancia</td><td>Días de gracia sobre la mediana antes de marcar "en riesgo". Se configura en <i>Supuestos del cálculo</i> y se guarda en cada navegador.</td></tr>
+</table>
+<div class="caja"><b>¿Contra qué se compara cada embarque?</b> Contra los embarques <b>ya finalizados del mismo tipo y vía</b>: una importación marítima contra importaciones marítimas, una exportación aérea contra exportaciones aéreas. Si ese grupo tiene menos de 3 embarques, se compara contra toda su vía y, si tampoco alcanza, contra todos.</div>
+
+<div class="parte">Parte A · Activas: lo que está en curso hoy</div>
+<h2 id="s1">1. Tarjetas de resumen (arriba)</h2>
+<table>
+  <tr><th>Tarjeta</th><th>Cómo leerla</th></tr>
+  <tr><td>Embarques activos</td><td>Cuántos embarques están en curso con los filtros elegidos, cuántos son importaciones y cuántos exportaciones, y cuántas unidades suman. <i>Ejemplo: 20 embarques = 12 importaciones + 8 exportaciones, 42.521 unidades.</i></td></tr>
+  <tr><td><span class="pill rojo">● Atrasados</span></td><td>Llevan en su etapa más días que el <b>escenario lento</b>, o su fecha estimada de bodega <b>ya pasó</b>. Son los que hay que atender primero.</td></tr>
+  <tr><td><span class="pill amarillo">● En riesgo</span></td><td>Superan la <b>mediana + tolerancia</b>, o con los tiempos típicos llegarían a bodega varios días <b>después</b> de la fecha que dice el Excel. Aún se pueden rescatar.</td></tr>
+  <tr><td><span class="pill verde">● A tiempo</span></td><td>Van dentro de lo normal.</td></tr>
+  <tr><td>Fecha de bodega vencida</td><td>La fecha estimada de llegada a bodega ya pasó y el embarque sigue en activas. Dos posibilidades: <b>llegó y falta pasarlo a finalizados</b>, o <b>no ha llegado y hay que actualizar la fecha</b> en el Excel.</td></tr>
+</table>
+<div class="ojo"><b>Regla rápida:</b> Atrasados + En riesgo + A tiempo + "sin referencia" = Embarques activos. Si el número de atrasados sube de una semana a otra, algo se está trabando.</div>
+
+<h2 id="s2">2. ¿En qué etapa están los embarques activos?</h2>
+<p>Cada barra es una etapa del proceso y su largo es <b>cuántos embarques están hoy en esa etapa</b>. Los colores dicen cómo van esos embarques:</p>
+<ul>
+  <li><span class="pill rojo">Atrasado</span> <span class="pill amarillo">En riesgo</span> <span class="pill verde">A tiempo</span> <span class="pill gris">Sin referencia</span> (no hay suficientes finalizados para comparar, o falta la fecha de activación).</li>
+  <li><b>"Sin activar"</b>: el embarque aún no tiene fecha de activación cumplida.</li>
+  <li><b>"En bodega (por confirmar)"</b>: su fecha de bodega ya pasó pero sigue en activas (ver tarjeta "Fecha de bodega vencida").</li>
+</ul>
+<div class="caja"><b>Para qué sirve:</b> mirar dónde se concentra el rojo y el amarillo. Esa es la etapa en la que hay que enfocar las llamadas de seguimiento esta semana.</div>
+
+<h2 id="s3">3. 🔔 Alertas</h2>
+<p>Es la <b>lista de pendientes concretos</b>, de lo más grave (🔴) a lo menos grave (🟡, ℹ️). Cada alerta tiene dos líneas:</p>
+<ol>
+  <li><b>Qué pasa</b> (la primera línea, en negro).</li>
+  <li><b>De quién</b> (la línea gris): tipo de operación · proveedor · factura.</li>
+</ol>
+<table>
+  <tr><th>Tipo de alerta</th><th>Qué hacer</th></tr>
+  <tr><td>"Lleva X días en E1…; el escenario lento es Y"</td><td>Está más demorado que 9 de cada 10 embarques en esa etapa. Llamar al responsable de esa etapa (proveedor, agente, aduana…).</td></tr>
+  <tr><td>"Con los tiempos típicos llegaría a bodega hacia el…"</td><td>La fecha del Excel parece optimista. Confirmar con el proveedor o agente y, si aplica, ajustar la fecha estimada.</td></tr>
+  <tr><td>"Sin novedad en Observaciones hace N días"</td><td>Nadie ha escrito nada sobre ese embarque en más de 7 días. Suele ser el que se está olvidando: pedir actualización.</td></tr>
+  <tr><td>"La fecha de bodega ya pasó…"</td><td>O llegó (pasarlo a finalizados) o no llegó (actualizar la fecha).</td></tr>
+  <tr><td>"Llegó a puerto y no tiene pago de impuestos"</td><td>Riesgo de bodegaje en puerto. Revisar con financiera.</td></tr>
+</table>
+
+<h2 id="s4">4. 📋 Resumen por estado del proceso</h2>
+<p>El Excel es un <b>consecutivo de tareas</b>: activación → documentos → pago final → entrega proveedor → cotización → asignación → recogida → reserva → salida de origen → llegada a puerto → liberación DIAN → proceso aduana → pago impuestos → levante → salida transporte → llegada a bodega. <i>(El anticipo no entra en el consecutivo.)</i> Si un campo no tiene fecha, esa tarea está pendiente.</p>
+
+<h3>Tabla izquierda: ¿en qué tarea está detenido cada embarque?</h3>
+<table>
+  <tr><th>Columna</th><th>Cómo leerla</th></tr>
+  <tr><td>Estado del proceso</td><td>La <b>primera tarea sin fecha después de la última tarea cumplida</b>. Ejemplo: "Pendiente por llegada a puerto" = ya zarpó y aún no llega.</td></tr>
+  <tr><td>Embarques / Unidades</td><td>Cuántos embarques y cuántas unidades están detenidos en esa tarea.</td></tr>
+  <tr><td>Días esperando (mediana)</td><td>Cuántos días llevan, típicamente, desde que cumplieron la tarea anterior. Un número alto indica que esa tarea se está demorando.</td></tr>
+  <tr><td>🔴🟡</td><td>Cuántos de esos embarques están atrasados o en riesgo.</td></tr>
+</table>
+
+<h3>Tabla derecha: ¿qué tareas están sin fecha?</h3>
+<table>
+  <tr><th>Columna</th><th>Cómo leerla</th></tr>
+  <tr><td>Embarques</td><td>Cuántos embarques tienen esa tarea sin fecha, en cualquier posición.</td></tr>
+  <tr><td>Es su estado actual</td><td>En cuántos esa es justo la tarea siguiente (está detenido ahí).</td></tr>
+  <tr><td>Quedó atrás</td><td>En cuántos el embarque <b>ya avanzó</b> pero esa tarea quedó sin fecha. Suele ser un <b>dato que faltó registrar</b> en el Excel (ej. un pago final sin fecha cuando ya zarpó).</td></tr>
+</table>
+<div class="ojo"><b>Ojo con "Quedó atrás":</b> si una tarea tiene muchos embarques sin fecha y la mayoría ya avanzaron, probablemente no es una demora sino un <b>campo que no se está llenando</b>. Llenarlo mejora todos los indicadores.</div>
+<p><b>Tip:</b> haz clic en cualquier fila de estas dos tablas y la tabla de embarques de abajo se filtra sola. Los filtros de esta tarjeta (estado, tarea pendiente, etapa actual, última novedad y búsqueda) se limpian con <b>🧹 Limpiar filtros</b>.</p>
+
+<h2 id="s5">5. Tabla de embarques activos</h2>
+<p>Un renglón por embarque, ordenado de más grave a menos grave.</p>
+<table>
+  <tr><th>Columna</th><th>Cómo leerla</th></tr>
+  <tr><td>Semáforo</td><td>Atrasado / En riesgo / A tiempo (mismas reglas de las tarjetas).</td></tr>
+  <tr><td>Estado del proceso</td><td>La tarea pendiente. Debajo: si está <i>programada</i> (fecha futura en el Excel), cuántos días lleva desde la última tarea y "Otras sin fecha" (tareas que quedaron vacías atrás).</td></tr>
+  <tr><td>Última novedad</td><td>La última anotación de la columna Observaciones, con su fecha y hace cuántos días. ⚠️ si lleva más de 7 días sin novedad. El botón <b>📜 Ver bitácora</b> (al final del renglón) abre todo el historial.</td></tr>
+  <tr><td>Operación, Impo, Proveedor, Origen → destino, Vía, Unid., Activación</td><td>Datos del Excel para identificar el embarque.</td></tr>
+  <tr><td>Etapa actual</td><td>En cuál de las 4 etapas (E1 a E4) está hoy, con su color.</td></tr>
+  <tr><td>Días en etapa</td><td>Cuántos días lleva en la etapa actual.</td></tr>
+  <tr><td>Mediana</td><td>Cuánto dura normalmente esa etapa para embarques como este.</td></tr>
+  <tr><td>Desfase</td><td><b>Días en etapa − Mediana.</b> Negativo = aún tiene margen. Positivo = ya va más lento de lo normal. Fondo amarillo = supera la tolerancia; rojo = supera el escenario lento.</td></tr>
+  <tr><td>Bodega estimada</td><td>La fecha que tiene el Excel.</td></tr>
+  <tr><td>Bodega proyectada</td><td>La que calcula el tablero: <i>inicio de la etapa actual + lo que normalmente dura (o lo que ya lleva, si es más) + lo que normalmente duran las etapas que faltan</i>.</td></tr>
+  <tr><td>Desfase proyección</td><td>Proyectada − estimada. Positivo = la fecha del Excel probablemente no se cumpla.</td></tr>
+</table>
+
+<div class="parte">Parte B · Finalizadas: lo que ya llegó a bodega (la historia)</div>
+<p>Esta pestaña sale de la hoja <b>Consolidado finalizado</b>. No sirve para perseguir embarques sino para <b>aprender de lo que ya pasó</b>: cuánto dura de verdad cada etapa, cuál es la más lenta y la menos predecible, y qué proveedores se demoran. Además, <b>de aquí salen las medianas y el escenario lento con los que se juzga a las activas</b>: si la historia cambia, cambian los semáforos de la Parte A.</p>
+<div class="caja"><b>Recuadro "Hallazgos" (arriba de las tarjetas):</b> resume en una frase, por separado para importaciones y exportaciones, la etapa donde más tiempo se va y la menos predecible. Es la conclusión para llevar a una reunión.</div>
+
+<h2 id="s6">6. Tarjetas de finalizados</h2>
+<table>
+  <tr><th>Tarjeta</th><th>Cómo leerla</th></tr>
+  <tr><td>Embarques finalizados</td><td>Cuántos embarques terminados entran en el análisis con los filtros elegidos, separados en importaciones y exportaciones.</td></tr>
+  <tr><td>Lead time típico (mediana)</td><td>Cuántos días dura normalmente un embarque <b>completo</b>, de la activación a la llegada a bodega.</td></tr>
+  <tr><td>Escenario lento (P90)</td><td>9 de cada 10 embarques llegaron antes de este número. Es el plazo "seguro" para prometer una fecha.</td></tr>
+  <tr><td>Etapa más larga (mediana)</td><td>La etapa que, típicamente, se lleva más días.</td></tr>
+  <tr><td>Con las 4 etapas completas</td><td>Cuántos embarques tienen todas las fechas bien llenas. Solo esos sirven para comparar etapa por etapa; los demás cuentan para lo que sí tengan.</td></tr>
+</table>
+<div class="ojo"><b>¿Por qué 71 no es la suma de las 4 etapas?</b> Cada mediana se calcula por separado y con los embarques que tienen ese dato. La mediana del total y la suma de las medianas casi nunca coinciden; eso es normal.</div>
+
+<h2 id="s7">7. ¿Dónde se va el tiempo? y ¿Qué etapa es menos predecible?</h2>
+<h3>Gráfico izquierdo: ¿Dónde se va el tiempo?</h3>
+<p>Una barra por <b>tipo de operación y vía</b> (entre paréntesis, cuántos embarques). Cada color es una etapa y su largo es la mediana de días. El largo total de la barra es aproximadamente el viaje típico completo.</p>
+<h3>Gráfico derecho: ¿Qué etapa es menos predecible?</h3>
+<p>Por cada etapa hay dos barras: <b>azul = lo típico (mediana)</b> y <b>morada = el escenario lento (P90)</b>. <b>Mientras más separadas, más incierta es la etapa</b>: a veces dura poco y a veces muchísimo, y por eso es difícil prometer fechas.</p>
+
+<h2 id="s8">8. Lead time total por mes de llegada y etapa más larga de cada embarque</h2>
+<h3>Gráfico izquierdo: Lead time total por mes de llegada</h3>
+<p>Cada barra es un mes (el mes en que los embarques llegaron a bodega) y su altura es la mediana de días de activación a bodega. <b>Entre paréntesis, cuántos embarques llegaron ese mes</b>: un mes con 2 o 3 embarques puede subir o bajar mucho por uno solo, así que no saques conclusiones de esos meses.</p>
+<h3>Gráfico derecho: Etapa más larga de cada embarque</h3>
+<p>Toma cada embarque con las 4 etapas completas, mira cuál fue su etapa más demorada y cuenta. Responde: <b>"cuando un embarque se demora, ¿dónde suele ser?"</b></p>
+
+<h2 id="s9">9. Resumen por operación, vía, destino y país de origen</h2>
+<p>Es la misma información de los gráficos, pero en números y bajado al detalle de cada ruta. Cada celda se lee así: <b>mediana / escenario lento (cuántos embarques)</b>. En negrita va el grupo (operación · vía · todos) y debajo cada ruta <i>origen → destino</i>. "—" significa que no hay datos.</p>
+<div class="ojo"><b>Cuidado con los grupos pequeños:</b> si entre paréntesis dice (1) o (2), el número es de uno o dos embarques, no un promedio confiable. Un tránsito de <b>0 / 0</b> días (por ejemplo, Colombia → México) casi siempre es una <b>fecha mal digitada</b> (salida y llegada el mismo día) y vale la pena revisarla en el Excel.</div>
+
+<h2 id="s10">10. Proveedores: tiempo de entrega (E1)</h2>
+<p>Mide solo la <b>E1</b> (de la activación a la entrega del proveedor), que es la etapa que más depende de la negociación con cada proveedor. Ordenada del más lento al más rápido.</p>
+<table>
+  <tr><th>Columna</th><th>Cómo leerla</th></tr>
+  <tr><td>Embarques</td><td>Cuántos embarques finalizados tiene ese proveedor. Con 1 embarque es un dato, no una tendencia.</td></tr>
+  <tr><td>Mediana E1 (días)</td><td>Lo que normalmente se demora ese proveedor en entregar.</td></tr>
+  <tr><td>Máximo</td><td>Su peor entrega.</td></tr>
+  <tr><td>vs. mediana general</td><td>Cuántos días más (+) o menos (−) que lo típico de todos los proveedores. Fondo amarillo = supera la tolerancia.</td></tr>
+</table>
+<div class="ojo"><b>Nombres duplicados:</b> el mismo proveedor puede aparecer dos veces si está escrito distinto en el Excel (por ejemplo, "Imp&amp;Exp. Co. Ltd." y "Imp. &amp; Exp. Co., Ltd."). Así sus embarques quedan partidos. Conviene escribir siempre el nombre igual.</div>
+
+<h2 id="s11">11. Detalle de embarques finalizados</h2>
+<p>Un renglón por embarque, del más reciente al más antiguo (según su llegada a bodega).</p>
+<table>
+  <tr><th>Columna</th><th>Cómo leerla</th></tr>
+  <tr><td>Operación, Impo, Proveedor, Origen → destino, Vía, Unid.</td><td>Datos del Excel. Debajo de la operación aparece la pestaña de la que venía.</td></tr>
+  <tr><td>Activación / Bodega</td><td>Inicio y fin real del embarque.</td></tr>
+  <tr><td>E1 a E4</td><td>Días que duró cada etapa. <span class="pill amarillo">Amarillo</span> = más que la mediana de su tipo y vía + tolerancia. <span class="pill rojo">Rojo</span> = más que el escenario lento. <s>Tachado</s> = fechas al revés (dan días negativos) y no entran en los cálculos. "—" = falta una fecha.</td></tr>
+  <tr><td>Total</td><td>Días de activación a bodega.</td></tr>
+  <tr><td>Desfase total</td><td><b>Total − mediana del total de su tipo y vía.</b> Positivo = tardó más que lo típico; negativo = fue más rápido.</td></tr>
+  <tr><td>Reparto</td><td>Barra con los 4 colores de las etapas, proporcional a lo que duró cada una. De un vistazo se ve dónde se fue el tiempo en ese embarque.</td></tr>
+</table>
+<div class="caja"><b>Para qué sirve esta pestaña:</b> (1) prometer fechas realistas usando la mediana y el escenario lento de la ruta; (2) saber qué etapa atacar (hoy: el tránsito en marítimo y el proveedor en aéreo); (3) detectar fechas mal llenadas que dañan los indicadores de las activas.</div>
+
+<h2 id="s12">Rutina sugerida</h2>
+<h3>Todos los días (5 minutos) · Activas</h3>
+<ol>
+  <li>Mira las <b>tarjetas</b>: ¿subieron los atrasados?</li>
+  <li>En el <b>gráfico de etapas</b>, identifica dónde se concentra el rojo/amarillo.</li>
+  <li>Recorre las <b>alertas rojas</b> y los embarques que aparecen varias veces.</li>
+  <li>En el <b>resumen por estado</b>, revisa "Quedó atrás": son fechas por llenar en el Excel.</li>
+  <li>Filtra la tabla por <b>Última novedad → "Más de 7 días sin novedad"</b> y pide actualización de esos embarques.</li>
+</ol>
+<h3>Una vez al mes · Finalizadas</h3>
+<ol>
+  <li>Lee el recuadro de <b>Hallazgos</b>: ¿cambió la etapa más lenta o la menos predecible?</li>
+  <li>Revisa el <b>lead time por mes</b>, filtrando por operación y vía, para ver si el ciclo mejora.</li>
+  <li>Revisa la tabla de <b>proveedores</b> con 2 o más embarques y lleva los más lentos a la negociación.</li>
+  <li>Corrige en el Excel las fechas <b>tachadas</b> y los tránsitos de 0 días.</li>
+</ol>
+<div class="caja"><b>Datos siempre al día:</b> el tablero se sincroniza solo con el Excel de Drive cada 5 minutos, y el botón <b>⚡ Sincronizar ahora</b> trae los cambios en el momento (máximo una vez por minuto). La hora de la última sincronización aparece arriba a la derecha.</div>
+
+<div class="pie">Tablero de Comercio Exterior · Monastery. La versión en PDF de esta guía incluye capturas y ejemplos con datos reales; esta página no los muestra porque el sitio es público y los datos comerciales solo se ven después de iniciar sesión.</div>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
+const log = crearLogger('comex-guia');
+try {
+    const supabase = createClient('https://emljzsxypeqecevffmwr.supabase.co', 'sb_publishable_Y4Cv4QiSPSio1hO4eWvl4A_iTigJS0W',
+        { auth: { storage: window.localStorage } });
+    window.sbCliente = supabase;   // sesion.js reutiliza este cliente
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) location.replace('index_comex.html');
+} catch (err) {
+    log.error('No se pudo verificar la sesión', err);
+    location.replace('index_comex.html');
+}
+</script>
+</body>
+</html>
