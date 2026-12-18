@@ -23,7 +23,7 @@
  * SI ALGO FALLA
  *   · "Token de sincronización inválido": repite los pasos 1 y 3.
  *   · "No se encontró la pestaña": alguien cambió el nombre de la pestaña;
- *     ajusta PESTANAS abajo.
+ *     ajusta PESTANAS_ACTIVAS / PESTANA_FINALIZADAS abajo.
  *   · Si una pestaña llega vacía, Supabase NO borra los datos anteriores.
  *   · Las ejecuciones fallidas se ven en Apps Script → Ejecuciones, y Google
  *     te avisa por correo.
@@ -36,10 +36,12 @@ const CONFIG = {
   // Llave pública (la misma de las páginas web). No da acceso a datos: la
   // función comex_cargar exige además el TOKEN_SYNC secreto.
   SUPABASE_KEY: 'sb_publishable_Y4Cv4QiSPSio1hO4eWvl4A_iTigJS0W',
-  PESTANAS: [
-    { nombre: 'Importaciones', estado: 'activa' },
-    { nombre: 'Consolidado finalizado', estado: 'finalizada' },
-  ],
+  // Activas: TODAS las pestañas en curso se envían juntas (una sola carga atómica).
+  //   Importaciones y CI Blu = llegan a Colombia (CI Blu: se paga al proveedor por un tercero).
+  //   Exportaciones = viajan del origen a Estados Unidos, México o Aruba.
+  PESTANAS_ACTIVAS: ['Importaciones', 'CI Blu', 'Exportaciones EE.UU.', 'Exportaciones Mexico', 'Exportaciones Aruba'],
+  // Finalizadas: el consolidado de las 5 pestañas anteriores.
+  PESTANA_FINALIZADAS: 'Consolidado finalizado',
   COLUMNA_CLAVE_MIN: 3,   // una fila necesita al menos 3 celdas con datos para contar
 };
 
@@ -56,15 +58,21 @@ function sincronizarComex() {
   }
   try {
     const libro = SpreadsheetApp.openById(CONFIG.ID_INFORME);
-    const resumen = [];
-    for (const p of CONFIG.PESTANAS) {
-      const hoja = libro.getSheetByName(p.nombre);
-      if (!hoja) throw new Error(`No se encontró la pestaña "${p.nombre}" en el informe.`);
-      const filas = leerPestana(hoja);
-      const n = enviar(token, p.estado, filas);
-      resumen.push(`${p.estado}s=${n}`);
-    }
-    console.info(`[comex] Sincronización correcta: ${resumen.join(', ')}`);
+    const pestana = nombre => {
+      const hoja = libro.getSheetByName(nombre);
+      if (!hoja) throw new Error(`No se encontró la pestaña "${nombre}" en el informe.`);
+      return hoja;
+    };
+    // Se leen TODAS antes de enviar: si una pestaña falta, no se toca nada en Supabase.
+    const activas = CONFIG.PESTANAS_ACTIVAS.flatMap(nombre =>
+      leerPestana(pestana(nombre)).map(f => ({ ...f, _hoja: nombre })));
+    const finalizadas = leerPestana(pestana(CONFIG.PESTANA_FINALIZADAS));
+
+    // Sin filas activas no se envía (Supabase rechazaría el arreglo vacío para no borrar por error)
+    const nAct = activas.length ? enviar(token, 'activa', activas) : 0;
+    if (!activas.length) console.warn('[comex] Ninguna pestaña activa trae filas: se conservan las activas anteriores.');
+    const nFin = enviar(token, 'finalizada', finalizadas);
+    console.info(`[comex] Sincronización correcta: activas=${nAct}, finalizadas=${nFin}`);
   } finally {
     candado.releaseLock();
   }

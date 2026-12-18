@@ -108,8 +108,8 @@
     .linea-etapas { display: flex; height: 14px; border-radius: 4px; overflow: hidden; min-width: 140px; gap: 2px; }
     .linea-etapas i { display: block; height: 100%; }
     .leyenda { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: #374151; margin-bottom: 10px; }
-    #tablaActivas td:nth-child(3), #tablaFinalizadas td:nth-child(3) { min-width: 190px; }
-    #tablaActivas td:nth-child(8) { min-width: 170px; }
+    #tablaActivas td:nth-child(4), #tablaFinalizadas td:nth-child(3) { min-width: 190px; }
+    #tablaActivas td:nth-child(9) { min-width: 170px; }
     .obs { max-width: 360px; font-size: 11.5px; color: #4b5563; }
     .obs summary { cursor: pointer; color: #1e3a8a; }
     .aviso-error { background: #fee2e2; color: #991b1b; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; display: none; }
@@ -141,7 +141,15 @@
 <div class="card">
     <div class="filtros">
         <div class="filtro">
-            <span class="rotulo">Operación (pestaña del informe)</span>
+            <span class="rotulo">Tipo de operación</span>
+            <div class="chips" id="fOperacion"></div>
+        </div>
+        <div class="filtro">
+            <span class="rotulo">Destino</span>
+            <div class="chips" id="fDestino"></div>
+        </div>
+        <div class="filtro">
+            <span class="rotulo">Pestaña del informe</span>
             <div class="chips" id="fHoja"></div>
         </div>
         <div class="filtro">
@@ -171,8 +179,8 @@
 </div>
 
 <div class="pestanas" role="tablist">
-    <button class="pestana activa" data-sec="secActivas" onclick="verSeccion(this)">🚢 Importaciones activas <span class="cuenta" id="cActivas">0</span></button>
-    <button class="pestana" data-sec="secFinalizadas" onclick="verSeccion(this)">✅ Importaciones finalizadas <span class="cuenta" id="cFinalizadas">0</span></button>
+    <button class="pestana activa" data-sec="secActivas" onclick="verSeccion(this)">🚢 Activas <span class="cuenta" id="cActivas">0</span></button>
+    <button class="pestana" data-sec="secFinalizadas" onclick="verSeccion(this)">✅ Finalizadas <span class="cuenta" id="cFinalizadas">0</span></button>
     <button class="pestana" data-sec="secCalidad" onclick="verSeccion(this)">🧹 Calidad de datos <span class="cuenta" id="cCalidad">0</span></button>
     <button class="pestana" data-sec="secAyuda" onclick="verSeccion(this)">ℹ️ Cómo se calcula</button>
 </div>
@@ -219,7 +227,7 @@
     <div class="rejilla-2">
         <div class="card">
             <h3>¿Dónde se va el tiempo?</h3>
-            <p class="sub">Mediana de días por etapa (embarque típico), por vía.</p>
+            <p class="sub">Mediana de días por etapa (embarque típico), por tipo de operación y vía.</p>
             <div class="leyenda" id="leyendaEtapas"></div>
             <div class="lienzo"><canvas id="gEtapas"></canvas></div>
         </div>
@@ -244,7 +252,7 @@
     </div>
 
     <div class="card">
-        <h3>Resumen por vía y país</h3>
+        <h3>Resumen por operación, vía, destino y país de origen</h3>
         <p class="sub">Mediana / escenario lento en días. Entre paréntesis, cuántos embarques tienen el dato.</p>
         <div class="tabla-scroll"><table id="tablaResumen"></table></div>
     </div>
@@ -277,8 +285,17 @@
 <section id="secAyuda" class="seccion">
     <div class="card explica">
         <h3>Cómo se calcula</h3>
-        <p><b>Fuente:</b> archivo "Informe de Importaciones &amp; Exportaciones" en Google Drive. Las importaciones activas salen de la
-            pestaña <code>Importaciones</code> y las finalizadas de <code>Consolidado finalizado</code>. Esta página nunca modifica el archivo.</p>
+        <p><b>Fuente:</b> archivo "Informe de Importaciones &amp; Exportaciones" en Google Drive. Esta página nunca modifica el archivo.</p>
+        <ul>
+            <li><b>Activas</b> (en curso) salen de 5 pestañas:
+                <code>Importaciones</code> y <code>CI Blu</code> → <b>Importación</b>: producto del exterior que llega a Colombia
+                (en CI Blu se trae o se paga al proveedor por medio de un tercero);
+                <code>Exportaciones EE.UU.</code>, <code>Exportaciones Mexico</code> y <code>Exportaciones Aruba</code> → <b>Exportación</b>:
+                producto que viaja desde su origen (China, Perú, Colombia…) hacia Estados Unidos, México o Aruba.</li>
+            <li><b>Finalizadas</b> salen de <code>Consolidado finalizado</code>, que reúne lo que ya terminó su proceso en esas 5 pestañas.
+                Su primera columna dice de qué pestaña venía, y de ahí salen el tipo de operación y el destino.</li>
+        </ul>
+        <p>Importaciones y exportaciones se comparan cada una contra su propia historia (y por vía): un aéreo a México no se mide contra un marítimo a Colombia.</p>
         <p><b>Etapas</b> (días calendario entre hitos):</p>
         <ul>
             <li><span class="punto" style="background:var(--etapa-1)"></span><b>E1 Producción a entrega del proveedor:</b> Fecha activación → Fecha entrega proveedor.</li>
@@ -343,9 +360,7 @@ const ESTADO = {
 };
 const PARAM_DEFECTO = { tol: 3, pct: 90, min: '2025-09-01', max: '2027-12-31' };
 const LLAVE_PARAM = 'comex_parametros_v1';
-const LLAVE_FILTROS = 'comex_filtros_v1';
-/** Por defecto se analizan importaciones; las exportaciones quedan disponibles en el filtro. */
-const HOJAS_POR_DEFECTO = ['Importaciones', 'CI Blu'];
+const LLAVE_FILTROS = 'comex_filtros_v2';
 const DIA_MS = 86400000;
 const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 
@@ -493,28 +508,40 @@ function leerFiltrosGuardados() {
 }
 function construirFiltros() {
     const guardados = leerFiltrosGuardados();
+    // Por defecto todo marcado. Un valor nuevo (que no existía cuando se guardó el filtro) entra marcado.
+    const marcado = clave => v => !guardados?.[clave] || guardados[clave].includes(v) || !guardados.conocidos?.[clave]?.includes(v);
     const grupos = [
-        ['fHoja', 'hoja', v => !guardados ? HOJAS_POR_DEFECTO.includes(v) || !v.startsWith('Export') && v !== 'Sin pestaña' : guardados.hoja?.includes(v) ?? true],
-        ['fVia', 'via', v => guardados?.via ? guardados.via.includes(v) : true],
-        ['fPais', 'pais_origen', v => guardados?.pais ? guardados.pais.includes(v) : true],
-    ];
+        ['fOperacion', 'tipo_operacion', 'operacion'],
+        ['fDestino', 'destino', 'destino'],
+        ['fHoja', 'hoja', 'hoja'],
+        ['fVia', 'via', 'via'],
+        ['fPais', 'pais_origen', 'pais'],
+    ].map(([id, campo, clave]) => [id, campo, marcado(clave)]);
     for (const [id, campo, marcado] of grupos) {
         const valores = [...new Set(embarques.map(e => e[campo] || '(sin dato)'))].sort((a, b) => a.localeCompare(b, 'es'));
         document.getElementById(id).innerHTML = valores.map(v =>
             `<label class="chip"><input type="checkbox" value="${esc(v)}" ${marcado(v) ? 'checked' : ''}> ${esc(v)}</label>`).join('');
     }
     document.querySelectorAll('.chips input').forEach(c => c.addEventListener('change', () => {
-        localStorage.setItem(LLAVE_FILTROS, JSON.stringify({
-            hoja: marcados('fHoja'), via: marcados('fVia'), pais: marcados('fPais') }));
+        const ids = { operacion: 'fOperacion', destino: 'fDestino', hoja: 'fHoja', via: 'fVia', pais: 'fPais' };
+        const guardar = { conocidos: {} };
+        for (const [clave, id] of Object.entries(ids)) {
+            guardar[clave] = marcados(id);
+            guardar.conocidos[clave] = [...document.querySelectorAll(`#${id} input`)].map(c => c.value);
+        }
+        localStorage.setItem(LLAVE_FILTROS, JSON.stringify(guardar));
         recalcular();
     }));
 }
 const marcados = id => [...document.querySelectorAll(`#${id} input:checked`)].map(c => c.value);
 function pasaFiltros(e) {
-    const hojas = marcados('fHoja'), vias = marcados('fVia'), paises = marcados('fPais');
-    return hojas.includes(e.hoja || '(sin dato)') && vias.includes(e.via || '(sin dato)')
-        && paises.includes(e.pais_origen || '(sin dato)');
+    const val = v => v || '(sin dato)';
+    return marcados('fOperacion').includes(val(e.tipo_operacion)) && marcados('fDestino').includes(val(e.destino))
+        && marcados('fHoja').includes(val(e.hoja)) && marcados('fVia').includes(val(e.via))
+        && marcados('fPais').includes(val(e.pais_origen));
 }
+/** Grupo de comparación: importación y exportación tienen tiempos distintos, igual que marítimo y aéreo. */
+const grupoRef = e => `${e.tipo_operacion || 'Sin tipo'} · ${e.via || 'Sin vía'}`;
 
 // ---------------------------------------------------------------------
 // Preparación: valida fechas y calcula días por etapa
@@ -583,11 +610,12 @@ function recalcular() {
         const fin = visibles.filter(e => e.estado === 'finalizada');
         const act = visibles.filter(e => e.estado === 'activa');
 
-        // Referencia para las activas: TODOS los finalizados de importación de la misma vía
-        // (no depende del filtro de fechas, para que la referencia no cambie al mirar un mes)
+        // Referencia: finalizados del MISMO tipo de operación y vía (no depende del filtro de
+        // fechas, para que la vara de medir no cambie al mirar un solo mes).
         const refBase = preparados.filter(e => e.estado === 'finalizada' && pasaFiltros(e));
-        const ref = { _todas: estadisticas(refBase) };
-        for (const via of new Set(refBase.map(e => e.via))) ref[via] = estadisticas(refBase.filter(e => e.via === via));
+        const ref = { _todas: estadisticas(refBase), _via: {} };
+        for (const g of new Set(refBase.map(grupoRef))) ref[g] = estadisticas(refBase.filter(e => grupoRef(e) === g));
+        for (const v of new Set(refBase.map(e => e.via))) ref._via[v] = estadisticas(refBase.filter(e => e.via === v));
 
         const desde = document.getElementById('fDesde').value, hasta = document.getElementById('fHasta').value;
         const finPeriodo = fin.filter(e => (!desde || (e.f.fecha_bodega && e.f.fecha_bodega >= desde))
@@ -610,8 +638,10 @@ function recalcular() {
 // ---------------------------------------------------------------------
 /** Referencia de la vía del embarque; si la vía no tiene suficientes finalizados, la general. */
 function referenciaDe(e, ref) {
-    const r = ref[e.via];
-    return r && r.total.n >= 3 ? { r, origen: e.via } : { r: ref._todas, origen: 'todas las vías' };
+    const g = grupoRef(e);
+    if (ref[g] && ref[g].total.n >= 3) return { r: ref[g], origen: g };
+    if (ref._via[e.via] && ref._via[e.via].total.n >= 3) return { r: ref._via[e.via], origen: `${e.via} (todas las operaciones)` };
+    return { r: ref._todas, origen: 'todos los embarques' };
 }
 
 /** Analiza un embarque activo: etapa actual, días, desfase, proyección y alertas. */
@@ -621,7 +651,7 @@ function analizarActiva(e, ref) {
     let idx = -1;
     HITOS.forEach((h, i) => { if (e.f[h] && e.f[h] <= HOY) idx = i; });
     const alertas = [];
-    const ident = `${e.no_impo ? 'Impo ' + e.no_impo + ' · ' : ''}${e.proveedor || 'Sin proveedor'}`;
+    const ident = `${e.tipo_operacion === 'Exportación' ? 'Exportación a ' + (e.destino || '?') : e.hoja === 'CI Blu' ? 'CI Blu' : 'Importación'} · ${e.no_impo ? 'Impo ' + e.no_impo + ' · ' : ''}${e.proveedor || 'Sin proveedor'}`;
 
     if (idx === -1) {
         return { ...e, ident, etapaIdx: -1, etapaNombre: 'Sin activar', diasEtapa: null, med: null, lento: null,
@@ -676,11 +706,11 @@ function analizarActiva(e, ref) {
     }
     if (!estimada) alertas.push({ nivel: 'alerta', texto: 'No tiene fecha estimada de llegada a bodega.', ident });
 
-    // Impuestos: llegó a puerto y siguen pendientes
-    if (e.f.fecha_llegada_puerto && e.f.fecha_llegada_puerto <= HOY && !e.f.fecha_pago_impuestos) {
+    // Impuestos: llegó a puerto y siguen pendientes (solo importaciones: en exportaciones suele "No Aplica")
+    if (e.tipo_operacion === 'Importación' && e.f.fecha_llegada_puerto && e.f.fecha_llegada_puerto <= HOY && !e.f.fecha_pago_impuestos) {
         const d = diasEntre(e.f.fecha_llegada_puerto, HOY);
         alertas.push({ nivel: d > param.tol ? 'critico' : 'alerta',
-            texto: `Llegó a puerto hace ${d} días y no tiene pago de impuestos${e.impuestos_estado === 'pendiente' ? ' (PENDIENTE)' : ''}.`, ident });
+            texto: `Llegó a puerto hace ${d} día${d === 1 ? '' : 's'} y no tiene pago de impuestos${e.impuestos_estado === 'pendiente' ? ' (PENDIENTE)' : ''}.`, ident });
     }
     // Hitos saltados: zarpó sin fecha de entrega del proveedor
     if (idx >= 2 && !e.f.fecha_entrega_proveedor)
@@ -707,7 +737,8 @@ function pintarActivas(act, ref) {
     const unidades = analizadas.reduce((s, a) => s + (a.cantidad > 0 ? Number(a.cantidad) : 0), 0);
     const vencidas = analizadas.filter(a => a.f.fecha_bodega && a.f.fecha_bodega < HOY).length;
     document.getElementById('kpisActivas').innerHTML = [
-        ['Embarques activos', fmt(analizadas.length), `${fmt(unidades)} unidades`],
+        ['Embarques activos', fmt(analizadas.length),
+            `${fmt(analizadas.filter(a => a.tipo_operacion === 'Importación').length)} importaciones · ${fmt(analizadas.filter(a => a.tipo_operacion === 'Exportación').length)} exportaciones · ${fmt(unidades)} unid.`],
         ['🔴 Atrasados', fmt(n('critico')), 'más que el escenario lento o fecha vencida'],
         ['🟡 En riesgo', fmt(n('alerta')), `sobre la mediana + ${param.tol} días`],
         ['🟢 A tiempo', fmt(n('ok')), 'dentro de lo típico'],
@@ -721,7 +752,7 @@ function pintarActivas(act, ref) {
     });
     const top = Object.entries(porEtapa).sort((a, b) => b[1] - a[1])[0];
     document.getElementById('hallazgoActivas').innerHTML = !analizadas.length
-        ? 'No hay importaciones activas con los filtros elegidos.'
+        ? 'No hay embarques activos con los filtros elegidos.'
         : top ? `<b>Hallazgo:</b> ${fmt(top[1])} de los ${fmt(n('critico') + n('alerta'))} embarques atrasados o en riesgo están en <b>${esc(top[0])}</b>.`
               : '<b>Hallazgo:</b> todos los embarques activos van dentro de los tiempos típicos.';
 
@@ -749,18 +780,19 @@ function pintarActivas(act, ref) {
         : '<li class="muted">Sin alertas.</li>';
 
     // Tabla
-    const cab = ['Estado', 'Impo', 'Proveedor', 'País', 'Vía', 'Unid.', 'Activación', 'Etapa actual', 'Días en etapa',
+    const cab = ['Estado', 'Operación', 'Impo', 'Proveedor', 'Origen → destino', 'Vía', 'Unid.', 'Activación', 'Etapa actual', 'Días en etapa',
         'Mediana', 'Desfase', 'Bodega estimada', 'Bodega proyectada', 'Desfase proyección', 'Observaciones'];
     document.getElementById('tablaActivas').innerHTML = `<thead><tr>${cab.map((c, i) =>
-        `<th class="${[5, 8, 9, 10, 13].includes(i) ? 'num' : ''}">${c}</th>`).join('')}</tr></thead><tbody>` +
+        `<th class="${[6, 9, 10, 11, 14].includes(i) ? 'num' : ''}">${c}</th>`).join('')}</tr></thead><tbody>` +
         analizadas.map(a => {
             const clase = a.lento != null && a.diasEtapa > a.lento ? 'd-critico' : a.med != null && a.diasEtapa > a.med + param.tol ? 'd-alerta' : '';
             const ultimaObs = (a.observaciones || '').split(/(?=\b(?:Ene|Feb|Mar|Abr|May|Jun|Jul|Ago|Sep|Oct|Nov|Dic)\.? \d{1,2}:)/i).pop()?.trim();
             return `<tr>
                 <td>${insignia(a.estado)}</td>
+                <td>${esc(a.tipo_operacion || '—')}<div class="muted">${esc(a.hoja)}</div></td>
                 <td>${esc(a.no_impo || '—')}</td>
                 <td>${esc(a.proveedor || '—')}<div class="muted">${esc(a.orden_compra || '')}</div></td>
-                <td>${esc(a.pais_origen || '—')}</td>
+                <td>${esc(a.pais_origen || '—')} → ${esc(a.destino || '—')}</td>
                 <td>${esc(a.via || '—')}</td>
                 <td class="num">${fmt(a.cantidad)}</td>
                 <td>${fechaCorta(a.f.fecha_activacion)}</td>
@@ -787,28 +819,36 @@ function pintarFinalizadas(fin, ref) {
     // KPIs
     const etapaMayor = ETAPAS.map(et => ({ et, med: est[et.id].med ?? -1 })).sort((a, b) => b.med - a.med)[0];
     document.getElementById('kpisFinalizadas').innerHTML = [
-        ['Embarques finalizados', fmt(fin.length), `${fmt(est.total.n)} con lead time total`],
+        ['Embarques finalizados', fmt(fin.length),
+            `${fmt(fin.filter(e => e.tipo_operacion === 'Importación').length)} importaciones · ${fmt(fin.filter(e => e.tipo_operacion === 'Exportación').length)} exportaciones`],
         ['Lead time típico (mediana)', `${fmt(est.total.med)} d`, 'activación → bodega'],
         [`Escenario lento (P${param.pct})`, `${fmt(est.total.lento)} d`, `${param.pct}% tarda menos que esto`],
         ['Etapa más larga (mediana)', etapaMayor.med >= 0 ? `${fmt(etapaMayor.med)} d` : '—', etapaMayor.med >= 0 ? etapaMayor.et.nombre : 'sin datos'],
         ['Con las 4 etapas completas', fmt(completos.length), 'base del análisis por etapa'],
     ].map(([t, v, nota]) => `<div class="kpi"><div class="titulo">${t}</div><div class="valor">${v}</div><div class="nota">${esc(nota)}</div></div>`).join('');
 
-    // Hallazgo: etapa con mayor peso y etapa con mayor incertidumbre
-    const sumaMed = ETAPAS.reduce((s, et) => s + (est[et.id].med || 0), 0);
-    const incierta = ETAPAS.map(et => ({ et, brecha: (est[et.id].lento ?? 0) - (est[et.id].med ?? 0) })).sort((a, b) => b.brecha - a.brecha)[0];
+    // Hallazgo por tipo de operación (importación y exportación no se mezclan: tiempos muy distintos)
+    const frase = (nombre, lista) => {
+        const s = estadisticas(lista);
+        const mayor = ETAPAS.map(et => ({ et, med: s[et.id].med ?? -1 })).sort((a, b) => b.med - a.med)[0];
+        if (mayor.med < 0) return '';
+        const suma = ETAPAS.reduce((t, et) => t + (s[et.id].med || 0), 0);
+        const inc = ETAPAS.map(et => ({ et, brecha: (s[et.id].lento ?? 0) - (s[et.id].med ?? 0) })).sort((a, b) => b.brecha - a.brecha)[0];
+        return `<div><b>${esc(nombre)} (${lista.length}):</b> donde más tiempo se va es <b>${esc(mayor.et.nombre)}</b>,
+            ${fmt(mayor.med)} días típicos (${suma ? fmt(100 * mayor.med / suma) : '—'}% de la suma de medianas). La menos predecible es
+            <b>${esc(inc.et.nombre)}</b>: en el escenario lento tarda ${fmt(inc.brecha)} días más que lo típico.</div>`;
+    };
+    const tipos = [...new Set(fin.map(e => e.tipo_operacion).filter(Boolean))].sort((a, b) => b.localeCompare(a));
     document.getElementById('hallazgoFinalizadas').innerHTML = !fin.length ? 'No hay embarques finalizados con los filtros elegidos.' :
-        `<b>Hallazgo:</b> <b>${esc(etapaMayor.et.nombre)}</b> es donde más tiempo se va: ${fmt(etapaMayor.med)} días típicos
-        (${sumaMed ? fmt(100 * etapaMayor.med / sumaMed) : '—'}% de la suma de medianas). La etapa menos predecible es
-        <b>${esc(incierta.et.nombre)}</b>: en el escenario lento se demora ${fmt(incierta.brecha)} días más que lo típico.`;
+        '<b>Hallazgos</b>' + tipos.map(t => frase(t === 'Importación' ? 'Importaciones' : 'Exportaciones', fin.filter(e => e.tipo_operacion === t))).join('');
 
     // Leyenda de etapas (identidad nunca solo por color: el nombre va al lado)
     document.getElementById('leyendaEtapas').innerHTML = ETAPAS.map(et =>
         `<span><span class="punto" style="background:${et.color}"></span>${esc(et.nombre)}</span>`).join('');
 
     // Gráfico 1: mediana por etapa, apilado por vía
-    const vias = [...new Set(fin.map(e => e.via).filter(Boolean))].sort();
-    const estVia = Object.fromEntries(vias.map(v => [v, estadisticas(fin.filter(e => e.via === v))]));
+    const vias = [...new Set(fin.filter(e => e.via).map(grupoRef))].sort();
+    const estVia = Object.fromEntries(vias.map(v => [v, estadisticas(fin.filter(e => grupoRef(e) === v))]));
     dibujar('gEtapas', {
         type: 'bar',
         data: { labels: vias.map(v => `${v} (${estVia[v].total.n})`),
@@ -850,12 +890,15 @@ function pintarFinalizadas(fin, ref) {
     });
 
     // Tabla resumen por vía y país
+    // Nivel 1: operación · vía. Nivel 2: origen → destino (solo si hay más de una combinación)
     const grupos = [];
     for (const v of vias) {
-        grupos.push({ nombre: `<b>${esc(v)}</b> · todos`, lista: fin.filter(e => e.via === v) });
-        const paises = [...new Set(fin.filter(e => e.via === v).map(e => e.pais_origen || '(sin dato)'))].sort();
-        if (paises.length > 1) paises.forEach(p => grupos.push({ nombre: `&nbsp;&nbsp;${esc(v)} · ${esc(p)}`,
-            lista: fin.filter(e => e.via === v && (e.pais_origen || '(sin dato)') === p) }));
+        const delGrupo = fin.filter(e => e.via && grupoRef(e) === v);
+        grupos.push({ nombre: `<b>${esc(v)}</b> · todos`, lista: delGrupo });
+        const ruta = e => `${e.pais_origen || '(sin dato)'} → ${e.destino || '(sin dato)'}`;
+        const rutas = [...new Set(delGrupo.map(ruta))].sort();
+        if (rutas.length > 1) rutas.forEach(rt => grupos.push({ nombre: `&nbsp;&nbsp;&nbsp;${esc(rt)}`,
+            lista: delGrupo.filter(e => ruta(e) === rt) }));
     }
     const celda = s => s.n ? `${fmt(s.med)} / ${fmt(s.lento)} <span class="muted">(${s.n})</span>` : '<span class="muted">—</span>';
     document.getElementById('tablaResumen').innerHTML = `<thead><tr><th>Grupo</th>${ETAPAS.map(et =>
@@ -875,12 +918,12 @@ function pintarFinalizadas(fin, ref) {
             <td class="num ${medE1 != null && x.med > medE1 + param.tol ? 'd-alerta' : ''}">${medE1 == null ? '—' : (x.med - medE1 > 0 ? '+' : '') + fmt(x.med - medE1)}</td></tr>`).join('') + '</tbody>';
 
     // Detalle
-    const cab = ['Operación', 'Impo', 'Proveedor', 'País', 'Vía', 'Unid.', 'Activación', 'Bodega',
+    const cab = ['Operación', 'Impo', 'Proveedor', 'Origen → destino', 'Vía', 'Unid.', 'Activación', 'Bodega',
         ...ETAPAS.map(et => et.corto), 'Total', 'Desfase total', 'Reparto'];
     const ordenados = [...fin].sort((a, b) => (b.f.fecha_bodega || '').localeCompare(a.f.fecha_bodega || ''));
     document.getElementById('tablaFinalizadas').innerHTML = `<thead><tr>${cab.map((c, i) => `<th class="${i >= 5 && i !== 6 && i !== 7 && i < 15 ? 'num' : ''}">${c}</th>`).join('')}</tr></thead><tbody>` +
         ordenados.map(e => {
-            const r = (ref[e.via] && ref[e.via].total.n >= 3) ? ref[e.via] : ref._todas;
+            const { r } = referenciaDe(e, ref);
             const celdaEtapa = et => {
                 if (e.negativas[et.id] != null) return `<td class="num d-neg" title="Fechas al revés">${e.negativas[et.id]}</td>`;
                 const d = e.etapas[et.id];
@@ -893,8 +936,8 @@ function pintarFinalizadas(fin, ref) {
             const suma = ETAPAS.reduce((s, et) => s + (e.etapas[et.id] || 0), 0);
             const barra = suma ? `<div class="linea-etapas" title="${ETAPAS.map(et => `${et.corto}: ${e.etapas[et.id] ?? '—'}`).join(' · ')}">${ETAPAS.map(et =>
                 e.etapas[et.id] ? `<i style="width:${100 * e.etapas[et.id] / suma}%;background:${et.color}"></i>` : '').join('')}</div>` : '';
-            return `<tr><td>${esc(e.hoja)}</td><td>${esc(e.no_impo || '—')}</td><td>${esc(e.proveedor || '—')}</td>
-                <td>${esc(e.pais_origen || '—')}</td><td>${esc(e.via || '—')}</td><td class="num">${fmt(e.cantidad)}</td>
+            return `<tr><td>${esc(e.tipo_operacion || '—')}<div class="muted">${esc(e.hoja)}</div></td><td>${esc(e.no_impo || '—')}</td><td>${esc(e.proveedor || '—')}</td>
+                <td>${esc(e.pais_origen || '—')} → ${esc(e.destino || '—')}</td><td>${esc(e.via || '—')}</td><td class="num">${fmt(e.cantidad)}</td>
                 <td>${fechaCorta(e.f.fecha_activacion)}</td><td>${fechaCorta(e.f.fecha_bodega)}</td>
                 ${ETAPAS.map(celdaEtapa).join('')}
                 <td class="num"><b>${fmt(e.total)}</b></td>
@@ -920,7 +963,7 @@ function pintarCalidad(lista) {
     ].map(([t, v, nota]) => `<div class="kpi"><div class="titulo">${t}</div><div class="valor">${v}</div><div class="nota">${esc(nota)}</div></div>`).join('');
     document.getElementById('tablaCalidad').innerHTML = `<thead><tr><th>Estado</th><th>Pestaña</th><th class="num">Fila</th><th>Impo</th>
         <th>Proveedor</th><th>Campo</th><th>Valor en el informe</th><th>Problema</th></tr></thead><tbody>` +
-        (filas.length ? filas.map(f => `<tr><td>${f.e.estado === 'activa' ? 'Activa' : 'Finalizada'}</td><td>${esc(f.e.estado === 'activa' ? 'Importaciones' : 'Consolidado finalizado')}</td>
+        (filas.length ? filas.map(f => `<tr><td>${f.e.estado === 'activa' ? 'Activa' : 'Finalizada'}</td><td>${esc(f.e.estado === 'activa' ? f.e.hoja : 'Consolidado finalizado')}</td>
             <td class="num">${esc(f.e.fila ?? '—')}</td><td>${esc(f.e.no_impo || '—')}</td><td>${esc(f.e.proveedor || '—')}</td>
             <td>${esc(f.campo)}</td><td>${esc(f.valor)}</td><td>${esc(f.problema)}</td></tr>`).join('')
             : '<tr><td colspan="8" class="muted">Sin problemas con los filtros elegidos. 🎉</td></tr>') + '</tbody>';
@@ -959,13 +1002,13 @@ window.exportarExcel = function () {
     try {
         const libro = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(exportable.activas.map(a => ({
-            Estado: ESTADO[a.estado].texto, Impo: a.no_impo, Proveedor: a.proveedor, Pais: a.pais_origen, Via: a.via,
+            Estado: ESTADO[a.estado].texto, Operacion: a.tipo_operacion, Pestana: a.hoja, Destino: a.destino, Impo: a.no_impo, Proveedor: a.proveedor, Pais: a.pais_origen, Via: a.via,
             Unidades: a.cantidad, Activacion: a.f.fecha_activacion, 'Etapa actual': a.etapaNombre, 'Dias en etapa': a.diasEtapa,
             Mediana: a.med, Desfase: a.desfase, 'Bodega estimada': a.f.fecha_bodega, 'Bodega proyectada': a.proyectada,
             'Desfase proyeccion': a.desfaseProy, Alertas: a.alertas.map(x => x.texto).join(' | '),
         }))), 'Activas');
         XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(exportable.finalizadas.map(e => ({
-            Operacion: e.hoja, Impo: e.no_impo, Proveedor: e.proveedor, Pais: e.pais_origen, Via: e.via, Unidades: e.cantidad,
+            Operacion: e.tipo_operacion, Pestana: e.hoja, Destino: e.destino, Impo: e.no_impo, Proveedor: e.proveedor, Pais: e.pais_origen, Via: e.via, Unidades: e.cantidad,
             Activacion: e.f.fecha_activacion, 'Entrega proveedor': e.f.fecha_entrega_proveedor, Salida: e.f.fecha_salida,
             'Llegada puerto': e.f.fecha_llegada_puerto, Bodega: e.f.fecha_bodega,
             ...Object.fromEntries(ETAPAS.map(et => [et.nombre, e.etapas[et.id]])), Total: e.total,

@@ -4,8 +4,12 @@
 -- QUÉ HACE
 --   1. Crea comex_embarques: una fila por embarque del "Informe de
 --      Importaciones & Exportaciones" (Google Drive).
---        estado = 'activa'      → pestaña Importaciones (embarques en curso)
---        estado = 'finalizada'  → pestaña Consolidado finalizado
+--        estado = 'activa'      → pestañas en curso: Importaciones, CI Blu,
+--                                 Exportaciones EE.UU., Exportaciones Mexico, Exportaciones Aruba
+--        estado = 'finalizada'  → pestaña Consolidado finalizado (consolida las 5 anteriores)
+--      tipo_operacion: Importación = llega a Colombia (Importaciones; CI Blu = se paga al
+--      proveedor por medio de un tercero) · Exportación = viaja del origen (China, Perú...)
+--      a Estados Unidos, México o Aruba. destino se deduce de la pestaña.
 --   2. Lee las fechas tal como las escriben las personas ("25-sep-26",
 --      "31-12-26", "PENDIENTE", "No Aplica") con comex_fecha(). Lo que no se
 --      entiende NO se inventa: queda en NULL y se anota en la columna errores,
@@ -41,6 +45,8 @@ create table if not exists public.comex_embarques (
     id                       bigint generated always as identity primary key,
     estado                   text not null check (estado in ('activa', 'finalizada')),
     hoja                     text not null,          -- Importaciones, CI Blu, Exportaciones EE.UU., ...
+    tipo_operacion           text,                   -- Importación | Exportación (según la pestaña)
+    destino                  text,                   -- Colombia | Estados Unidos | México | Aruba
     fila                     integer,                -- fila del archivo (para ubicarla rápido)
     pais_origen              text,
     no_impo                  text,
@@ -186,6 +192,25 @@ returns text language sql immutable set search_path to '' as $$
         else initcap(btrim(p_texto))
     end $$;
 
+-- Tipo de operación y destino según la pestaña del informe (decidido 2026-12-18)
+create or replace function public.comex_operacion(p_hoja text)
+returns text language sql immutable set search_path to '' as $$
+    select case
+        when translate(lower(btrim(coalesce(p_hoja, ''))), 'áéíóú', 'aeiou') like 'export%' then 'Exportación'
+        when translate(lower(btrim(coalesce(p_hoja, ''))), 'áéíóú', 'aeiou') in ('importaciones', 'ci blu', 'ci blue') then 'Importación'
+        else null
+    end $$;
+
+create or replace function public.comex_destino(p_hoja text)
+returns text language sql immutable set search_path to '' as $$
+    select case
+        when translate(lower(btrim(coalesce(p_hoja, ''))), 'áéíóú', 'aeiou') in ('importaciones', 'ci blu', 'ci blue') then 'Colombia'
+        when lower(p_hoja) like '%ee.uu%' or lower(p_hoja) like '%eeuu%' or lower(p_hoja) like '%estados unidos%' then 'Estados Unidos'
+        when translate(lower(p_hoja), 'áéíóú', 'aeiou') like '%mexico%' then 'México'
+        when lower(p_hoja) like '%aruba%' then 'Aruba'
+        else null
+    end $$;
+
 -- ---------------------------------------------------------------------
 -- 3. Reemplazo atómico de un estado completo
 -- ---------------------------------------------------------------------
@@ -193,6 +218,7 @@ returns text language sql immutable set search_path to '' as $$
 -- normalizados (minúsculas, sin tildes, sin espacios dobles). Si un encabezado
 -- se repite, el segundo llega con sufijo " #2" (pasa con "Origen" en el
 -- Consolidado: el primero es la pestaña de origen y el segundo el país).
+-- En activas, cada fila trae "_hoja" con la pestaña de donde salió.
 -- Se aceptan los dos nombres que usa el archivo para cada fecha.
 create or replace function public.comex_reemplazar(p_estado text, p_filas jsonb, p_origen text default 'sql')
 returns integer language plpgsql security definer set search_path to '' as $$
@@ -232,18 +258,20 @@ begin
     ), g as (
         select f.*,
             case when p_estado = 'finalizada' then coalesce(nullif(btrim(r->>'origen'), ''), 'Sin pestaña')
-                 else 'Importaciones' end as v_hoja,
+                 else coalesce(nullif(btrim(r->>'_hoja'), ''), 'Importaciones') end as v_hoja,
             case when p_estado = 'finalizada' then r->>'origen #2' else r->>'origen' end as v_pais
         from f
     )
     insert into public.comex_embarques (
-        estado, hoja, fila, pais_origen, no_impo, proveedor, factura, orden_compra, via, tipo, cantidad,
+        estado, hoja, tipo_operacion, destino, fila, pais_origen, no_impo, proveedor, factura, orden_compra, via, tipo, cantidad,
         fecha_activacion, fecha_documentos, fecha_anticipo, fecha_pago_final, fecha_entrega_proveedor,
         fecha_reserva, fecha_salida, fecha_llegada_puerto, fecha_pago_impuestos, impuestos_estado,
         fecha_levante, fecha_salida_transporte, fecha_bodega, observaciones, errores, crudo)
     select
         p_estado,
         v_hoja,
+        public.comex_operacion(v_hoja),
+        public.comex_destino(v_hoja),
         coalesce((r->>'_fila')::int, ord + 1),
         public.comex_pais(v_pais),
         nullif(btrim(r->>'no. impo'), ''),
@@ -327,7 +355,15 @@ end; $$;
 revoke all on function public.comex_nuevo_token() from public, anon, authenticated;
 
 revoke all on function public.comex_fecha(text), public.comex_numero(text),
-    public.comex_via(text), public.comex_pais(text) from anon;
+    public.comex_via(text), public.comex_pais(text),
+    public.comex_operacion(text), public.comex_destino(text) from anon;
+
+-- Si la tabla ya existía de una versión anterior de este script
+alter table public.comex_embarques add column if not exists tipo_operacion text;
+alter table public.comex_embarques add column if not exists destino text;
+update public.comex_embarques
+   set tipo_operacion = public.comex_operacion(hoja), destino = public.comex_destino(hoja)
+ where tipo_operacion is null;
 
 commit;
 
@@ -349,6 +385,6 @@ commit;
 -- drop function if exists public.comex_nuevo_token();
 -- drop function if exists public.comex_reemplazar(text, jsonb, text);
 -- drop function if exists public.comex_fecha(text), public.comex_numero(text),
---     public.comex_via(text), public.comex_pais(text);
+--     public.comex_via(text), public.comex_pais(text), public.comex_operacion(text), public.comex_destino(text);
 -- drop table if exists public.comex_embarques, public.comex_sincronizaciones, public.comex_config;
 -- commit;
