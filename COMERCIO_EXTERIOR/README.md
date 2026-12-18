@@ -35,7 +35,7 @@ GitHub Pages  COMERCIO_EXTERIOR/*.html   (todo el cálculo ocurre en el navegado
 |---|---|
 | `COMERCIO_EXTERIOR/index_comex.html` | Login propio del área. Si ya hay sesión, redirige al tablero. Fondo: foto de Unsplash (Albert Stoynov). |
 | `COMERCIO_EXTERIOR/comercio_exterior.html` | Tablero principal: pestañas Activas, Finalizadas, Calidad de datos, Cómo se calcula y el enlace a la Guía. |
-| `COMERCIO_EXTERIOR/desfases.html` | Cuadro de desfases: fechas del informe + días entre pasos consecutivos, con promedio y mediana arriba. |
+| `COMERCIO_EXTERIOR/desfases.html` | Cuadro de desfases: 8 desfases fijos entre fechas del informe + ciclo total, con promedio y mediana arriba. |
 | `COMERCIO_EXTERIOR/guia.html` | Guía de lectura para usuarios (sin capturas ni nombres reales, ver §8). |
 | `comercio_exterior.html` (raíz) | Solo redirige al login del módulo (enlace antiguo). |
 | `apps_script/comex_sync.gs` | Sincronizador Drive → Supabase. **Se instala en script.google.com**, no se sirve desde Pages. |
@@ -56,7 +56,7 @@ Todas las páginas cargan `../sesion.js` con `data-login="index_comex.html"` y `
 
 - **Finalizadas:** la pestaña `Consolidado finalizado`. Su columna A dice de qué pestaña venía el embarque y la B el país.
   - Allí, "Fecha estimada de llegada a la bodega" es la fecha **REAL** de llegada (confirmado por el usuario).
-  - Al consolidado le faltan varias columnas de fecha que sí existen en las activas. Por eso `desfases.html` arma sus columnas según los datos que hay.
+  - Al consolidado le faltan varias columnas de fecha que sí existen en las activas (documentos corregidos, liberación DIAN, levante, salida transporte). Por eso `desfases.html` oculta los desfases que no se pueden calcular y los nombra en el hallazgo.
 - **Regla de negocio:** el Excel es un **consecutivo de tareas**. Una tarea sin fecha está pendiente, y una fecha en el futuro significa que esa tarea está programada.
 
 ## 4. Supabase (proyecto `emljzsxypeqecevffmwr`)
@@ -139,9 +139,13 @@ Todas las páginas cargan `../sesion.js` con `data-login="index_comex.html"` y `
   - **Desfase total:** total − mediana del total de su referencia.
 
 ### Cuadro de desfases (`desfases.html`)
-- **Columnas:** las fechas siguen el orden de `FECHAS`, con llaves alternativas porque las activas y el consolidado no tienen los mismos encabezados.
-- **Desfase:** son los días entre columnas visibles consecutivas. El anticipo está marcado `fueraDelCalculo`.
-- **Proceso de aduana (2026-12-18):** la columna "Fecha proceso aduana" se retira del informe. El tiempo de aduana se calcula como `fecha levante − fecha de llegada a puerto` para importaciones y exportaciones, con un desfase por tipo (`aduana_imp`, `aduana_exp`, marcados `tramo`); nunca un número mezclado. Los negativos (`sinNegativos`) se marcan ⚠️ como dato a revisar y quedan fuera de promedio y mediana (`revisar` cuenta cuántos). Cada columna solo aparece si la vista tiene embarques de ese tipo con las dos fechas, y no entra en "el paso que más demora" porque repite los días de DIAN, impuestos y levante. El sync y el SQL no dependían de esa columna: no cambian.
+- **Columnas:** solo las fechas que usan los desfases (`FECHAS`), con llaves alternativas porque las activas y el consolidado no tienen los mismos encabezados. Cotización, asignación, recogida, reserva, anticipo y pago de impuestos ya no se muestran aquí (siguen en el tablero).
+- **Desfases (2026-12-18, definidos por el usuario):** `DESFASES_BASE`, en este orden: corrección de documentos (documentos corregidos − documentos), entrega proveedor (entrega proveedor − pago final), salida de origen (salida origen − entrega proveedor), tránsito internacional (llegada a puerto − salida origen), liberación DIAN (liberación DIAN − llegada a puerto), levante (levante − liberación DIAN), salida de puerto (salida transporte − levante), llegada a bodega (llegada a bodega − salida transporte). Más el ciclo total (bodega − activación) como referencia.
+  - Cada desfase tiene sus dos fechas fijas; si una de las dos columnas no tiene datos en la vista, el desfase se oculta y se nombra en el hallazgo.
+  - La suma de los 8 no es el ciclo total: ninguno mide activación → documentos ni documentos corregidos → pago final.
+  - Liberación DIAN + levante reemplazan la columna "Proceso de aduana" (levante − llegada a puerto), que se quitó.
+  - Todos llevan `sinNegativos`: un negativo se marca ⚠️ como dato a revisar y queda fuera de promedio y mediana (`revisar` cuenta cuántos).
+  - El sync y el SQL no cambian: todas las fechas ya llegan en `crudo`.
 - **Promedio y mediana:** salen con su n, y las fechas futuras no entran en ellos.
 - **Vista guardada:** se guarda en `localStorage` con la clave `comex_desfases_vista_v1`.
 

@@ -104,14 +104,16 @@
 
 <div class="tabla-scroll" id="contenedor"><div class="cargando">Cargando embarques…</div></div>
 <p class="muted" style="margin-top:10px">
-    Cada desfase es <b>fecha del paso − fecha del paso anterior</b> en el orden del proceso, en días calendario.
-    El anticipo se muestra pero no entra al cálculo (se paga antes de la activación y no hace parte de la secuencia).
-    Si falta una de las dos fechas, el desfase queda vacío y no entra al promedio.
-    Solo aparecen las columnas que tienen datos: el consolidado de finalizadas no trae cotización, asignación, recogida, DIAN, levante ni salida de transporte, así que ahí los desfases saltan al paso anterior que sí existe.
-    El <b>proceso de aduana</b> no tiene columna propia: se calcula como <b>fecha de levante − fecha de llegada a puerto</b>, con una columna para importaciones y otra para exportaciones (nunca un solo número mezclado), junto al ciclo total. No compite como paso, porque esos días ya están en los pasos de DIAN, impuestos y levante.
-    En aduana, un valor negativo (⚠️) es un <b>dato a revisar</b> (levante anterior a la llegada a puerto): se muestra, pero no entra al promedio ni a la mediana.
+    El cuadro tiene <b>8 desfases</b>, en días calendario: corrección de documentos (documentos corregidos − documentos), entrega proveedor (entrega proveedor − pago final),
+    salida de origen (salida origen − entrega proveedor), tránsito internacional (llegada a puerto − salida origen), liberación DIAN (liberación DIAN − llegada a puerto),
+    levante (levante − liberación DIAN), salida de puerto (salida transporte − levante) y llegada a bodega (llegada a bodega − salida transporte).
+    El <b>ciclo total</b> (bodega − activación) queda como referencia y <b>no es la suma de los 8</b>: ningún desfase mide activación → documentos ni documentos corregidos → pago final.
+    Liberación DIAN + levante equivalen al antiguo "proceso de aduana" (levante − llegada a puerto).
+    En exportaciones, la liberación DIAN y el levante pueden hacerse en Colombia antes de zarpar, así que esos dos desfases se leen mejor con el filtro de tipo puesto.
+    Si falta una de las dos fechas, el desfase queda vacío y no entra al promedio. Los desfases sin ningún dato con los filtros elegidos no se muestran:
+    el consolidado de finalizadas no trae documentos corregidos, liberación DIAN, levante ni salida de transporte.
+    Un valor negativo (⚠️) es un <b>dato a revisar</b> (la segunda fecha es anterior a la primera): se muestra, pero no entra al promedio ni a la mediana.
     Los desfases hacia una fecha futura (programada) se muestran en gris y tampoco entran al promedio, porque aún no han pasado.
-    Un valor negativo (rojo) indica que el paso ocurrió antes que el anterior (por ejemplo, un anticipo pagado antes de la activación).
     Celda amarilla: el embarque supera el promedio de ese paso en más del doble.
 </p>
 
@@ -138,50 +140,48 @@ const FECHAS = [
     { id: 'act', nombre: 'Activación', llaves: ['fecha activacion importacion', 'fecha activacion'] },
     { id: 'doc', nombre: 'Documentos', llaves: ['fecha documentos'] },
     { id: 'dcor', nombre: 'Documentos corregidos', llaves: ['fecha entrega documentos corregidos'] },
-    // Anticipo: se muestra, pero NO entra a los desfases (definido por el usuario 2026-12-18: se paga
-    // antes de la activación y no hace parte de la secuencia del proceso).
-    { id: 'ant', nombre: 'Anticipo', llaves: ['fecha de anticipo'], fueraDelCalculo: true },
     { id: 'pfin', nombre: 'Pago final', llaves: ['fecha pago final'] },
     { id: 'ent', nombre: 'Entrega proveedor', llaves: ['fecha entrega proveedor'] },
-    { id: 'cot', nombre: 'Cotización', llaves: ['fecha cotizacion'] },
-    { id: 'asig', nombre: 'Asignación', llaves: ['fecha asignacion'] },
-    { id: 'rec', nombre: 'Recogida agente de carga', llaves: ['fecha recogida agente de carga'] },
-    { id: 'res', nombre: 'Reserva', llaves: ['fecha reserva'] },
     { id: 'sal', nombre: 'Salida origen', llaves: ['fecha de salida origen', 'fecha de salida'] },
     { id: 'pto', nombre: 'Llegada a puerto', llaves: ['fecha de llegada a puerto'] },
     { id: 'dian', nombre: 'Liberación DIAN', llaves: ['fecha liberacion dian'] },
-    { id: 'imp', nombre: 'Pago impuestos', llaves: ['fecha pago impuestos', 'pago impuestos'] },
     { id: 'lev', nombre: 'Levante', llaves: ['fecha levante'] },
     { id: 'stra', nombre: 'Salida transporte', llaves: ['fecha salida transporte'] },
     { id: 'bod', nombre: 'Llegada a bodega', llaves: ['fecha estimada de llegada a la bodega'] },
 ];
 /**
- * Desfases: cada fecha contra la anterior, y al final el ciclo total.
- * Solo se usan las columnas que EXISTEN en los embarques que se están viendo: el "Consolidado finalizado"
- * no trae cotización, asignación, recogida, DIAN, levante ni salida de transporte. Si se restara
- * contra una columna que no existe, todos esos desfases quedarían vacíos y se perdería el tramo completo.
- * @param {{ id: string, nombre: string }[]} columnas
+ * Los 8 desfases del cuadro, en el orden y con los nombres que definió el usuario (2026-12-18).
+ * Cada uno es fecha "hasta" − fecha "desde", en días calendario. Ya no se encadenan solas las columnas
+ * visibles: cada desfase tiene sus dos fechas fijas, así el número significa siempre lo mismo.
+ * Notas para quien lea el código:
+ *  - Ningún desfase mide activación → documentos ni documentos corregidos → pago final, así que la suma
+ *    de los 8 NO es igual al ciclo total (bodega − activación). El ciclo total se deja como referencia.
+ *  - Liberación DIAN + Levante = levante − llegada a puerto: reemplazan la columna "Proceso de aduana".
+ *  - Un negativo (el paso ocurrió antes que el anterior) es un dato a revisar: se marca con ⚠️ y no entra
+ *    al promedio ni a la mediana. Lo mismo vale para el ciclo total.
  */
-function definirDesfases(columnas, lista) {
+const DESFASES_BASE = [
+    { id: 'correccion', desde: 'doc', hasta: 'dcor', nombre: 'Corrección de documentos', formula: 'documentos corregidos − documentos' },
+    { id: 'entrega', desde: 'pfin', hasta: 'ent', nombre: 'Entrega proveedor', formula: 'entrega proveedor − pago final' },
+    { id: 'salida', desde: 'ent', hasta: 'sal', nombre: 'Salida de origen', formula: 'salida origen − entrega proveedor' },
+    { id: 'transito', desde: 'sal', hasta: 'pto', nombre: 'Tránsito internacional', formula: 'llegada a puerto − salida origen' },
+    { id: 'dian', desde: 'pto', hasta: 'dian', nombre: 'Liberación DIAN', formula: 'liberación DIAN − llegada a puerto' },
+    { id: 'levante', desde: 'dian', hasta: 'lev', nombre: 'Levante', formula: 'levante − liberación DIAN' },
+    { id: 'salida_puerto', desde: 'lev', hasta: 'stra', nombre: 'Salida de puerto', formula: 'salida transporte − levante' },
+    { id: 'bodega', desde: 'stra', hasta: 'bod', nombre: 'Llegada a bodega', formula: 'llegada a bodega − salida transporte' },
+    { id: 'total', desde: 'act', hasta: 'bod', nombre: 'Ciclo total', formula: 'bodega − activación', total: true },
+].map(d => ({ ...d, sinNegativos: true }));
+
+/**
+ * Desfases que se muestran: solo los que tienen sus dos fechas en los embarques que se están viendo.
+ * El "Consolidado finalizado" no trae documentos corregidos, liberación DIAN, levante ni salida de
+ * transporte: esos desfases se ocultan ahí (se listan en una nota) en lugar de mostrar columnas vacías.
+ * @param {{ id: string }[]} columnas
+ */
+function definirDesfases(columnas) {
     const hay = id => columnas.some(c => c.id === id);
-    // Proceso de aduana (decisión del usuario 2026-12-18): ya no es una columna del informe, se calcula como
-    // levante − llegada a puerto, para importaciones Y exportaciones, pero con un indicador por tipo: en exportación
-    // el levante puede hacerse en Colombia antes de zarpar, así que mezclar los dos tipos daría un número sin sentido.
-    // Es un tramo que agrupa varios pasos (DIAN, impuestos, levante): se muestra junto al ciclo total y NO compite
-    // en "el paso que más demora", para no contar los mismos días dos veces.
-    const aduana = !(hay('pto') && hay('lev')) ? [] : TIPOS_ADUANA
-        .filter(t => lista.some(f => f.e.tipo_operacion === t.tipo && f.fechas.pto.iso && f.fechas.lev.iso))
-        .map(t => ({ id: `aduana_${t.sufijo}`, desde: 'pto', hasta: 'lev', tipo: t.tipo, tramo: true, sinNegativos: true,
-            nombre: `Proceso de aduana · ${t.tipo.toLowerCase()} (levante − llegada a puerto)` }));
-    return [
-        ...columnas.slice(1).map((f, i) => ({ id: `${columnas[i].id}_${f.id}`, desde: columnas[i].id, hasta: f.id,
-            nombre: `${f.nombre} − ${columnas[i].nombre}` })),
-        ...aduana,
-        { id: 'total', desde: 'act', hasta: 'bod', nombre: 'Ciclo total (bodega − activación)', total: true },
-    ];
+    return DESFASES_BASE.filter(d => hay(d.desde) && hay(d.hasta));
 }
-/** Un indicador de aduana por tipo de operación (nunca un solo número mezclado). */
-const TIPOS_ADUANA = [{ tipo: 'Importación', sufijo: 'imp' }, { tipo: 'Exportación', sufijo: 'exp' }];
 
 const HOY = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
 const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -248,7 +248,6 @@ function prepararFila(e) {
 
 /** Días entre dos fechas de la fila (null si falta alguna). futuro = alguna fecha aún no ha pasado. */
 function desfaseDe(fila, d) {
-    if (d.tipo && fila.e.tipo_operacion !== d.tipo) return null;   // aduana: cada embarque solo en la columna de su tipo
     const a = fila.fechas[d.desde].iso, b = fila.fechas[d.hasta].iso;
     if (!a || !b) return null;
     return { dias: diaNum(b) - diaNum(a), futuro: a > HOY || b > HOY };
@@ -298,7 +297,7 @@ function visibles() {
 function resumen(lista, DESFASES) {
     return Object.fromEntries(DESFASES.map(d => {
         const reales = lista.map(f => desfaseDe(f, d)).filter(x => x && !x.futuro);
-        // Aduana: un negativo (levante antes de la llegada a puerto) es un dato a revisar, no un tiempo:
+        // Un negativo (el paso ocurrió antes que el anterior) es un dato a revisar, no un tiempo:
         // se marca en la tabla y se deja fuera del promedio y la mediana (revisar = cuántos quedaron fuera).
         const v = reales.filter(x => !(d.sinNegativos && x.dias < 0)).map(x => x.dias).sort((a, b) => a - b);
         const revisar = reales.length - v.length;
@@ -309,22 +308,24 @@ function resumen(lista, DESFASES) {
     }));
 }
 
-/** Frase del hallazgo con la mediana de aduana por tipo, su n y los datos a revisar. */
-function textoAduana(DESFASES, res) {
-    const partes = DESFASES.filter(d => d.tramo).map(d => {
-        const r = res[d.id];
-        const base = r.n ? `${esc(d.tipo.toLowerCase())}: mediana <b>${fmt1(r.med)} días</b> (n=${r.n})` : `${esc(d.tipo.toLowerCase())}: sin datos válidos`;
-        return r.revisar ? `${base}, ${r.revisar} negativo${r.revisar === 1 ? '' : 's'} a revisar` : base;
-    });
-    return partes.length ? ` Proceso de aduana (levante − llegada a puerto) · ${partes.join(' · ')}.` : '';
+/** Cuántos negativos quedaron fuera del promedio, por desfase. */
+function textoRevisar(DESFASES, res) {
+    const partes = DESFASES.filter(d => res[d.id].revisar).map(d => `${esc(d.nombre)} (${res[d.id].revisar})`);
+    return partes.length ? ` <span class="negativo">⚠️ Negativos a revisar, fuera del promedio: ${partes.join(', ')}.</span>` : '';
+}
+
+/** Desfases que no se pueden calcular con estos filtros porque falta una de sus fechas en el informe. */
+function textoOcultos(DESFASES) {
+    const ocultos = DESFASES_BASE.filter(d => !DESFASES.includes(d));
+    return ocultos.length ? ` <span class="muted">Sin datos con estos filtros (el informe no trae alguna de sus fechas): ${ocultos.map(d => esc(d.nombre)).join(', ')}.</span>` : '';
 }
 
 function pintar() {
     const lista = visibles();
     const FECHAS_VIS = columnasConDatos(lista);
-    const DESFASES = definirDesfases(FECHAS_VIS.filter(f => !f.fueraDelCalculo), lista);
+    const DESFASES = definirDesfases(FECHAS_VIS);
     const res = resumen(lista, DESFASES);
-    const pasos = DESFASES.filter(d => !d.total && !d.tramo && res[d.id].prom != null);
+    const pasos = DESFASES.filter(d => !d.total && res[d.id].prom != null);
     const mayor = pasos.length ? pasos.reduce((a, b) => (res[b.id].prom > res[a.id].prom ? b : a)) : null;
 
     // Hallazgo
@@ -337,22 +338,22 @@ function pintar() {
             ? `<b>${lista.length} embarques ${esc(etiqueta)}.</b> El paso que más demora en promedio es <b>${esc(mayor.nombre)}</b>: ` +
               `${fmt1(res[mayor.id].prom)} días (con ${res[mayor.id].n} embarques que tienen ambas fechas). ` +
               `Le siguen ${top3.slice(1).map(d => `${esc(d.nombre)} (${fmt1(res[d.id].prom)} d)`).join(' y ') || '—'}. ` +
-              `Ciclo total promedio: <b>${fmt1(res.total.prom)} días</b>.` +
-              textoAduana(DESFASES, res)
+              (res.total ? `Ciclo total promedio: <b>${fmt1(res.total.prom)} días</b> (no es la suma de los 8 desfases: ninguno mide activación → documentos ni documentos corregidos → pago final).` : '') +
+              textoRevisar(DESFASES, res) + textoOcultos(DESFASES)
             : `<b>${lista.length} embarques ${esc(etiqueta)}.</b> Ningún paso tiene las dos fechas cumplidas todavía.`;
 
     // Encabezados: 3 filas (títulos, promedio, mediana). Fechas solo tienen título.
     const ident = [['Origen', 'f1 fija'], ['No. Impo', 'f2 fija'], ['Proveedor', 'f3 fija'], ['Estado', ''], ['Factura - Referencia', ''],
         ['Orden de compra', ''], ['Vía', ''], ['Tipo', ''], ['Cantidad', 'num']];
     const thIdent = (fila) => ident.map(([t, c]) => `<th class="${c}">${fila === 0 ? esc(t) : fila === 1 ? (t === 'Origen' ? 'Promedio' : '') : (t === 'Origen' ? 'Mediana' : '')}</th>`).join('');
-    const thFechas = (fila) => FECHAS_VIS.map(f => `<th class="grupo-fecha col-fecha">${fila === 0 ? `Fecha ${esc(f.nombre.toLowerCase())}${f.fueraDelCalculo ? '<div class="muted">(no entra al cálculo)</div>' : ''}` : ''}</th>`).join('');
+    const thFechas = (fila) => FECHAS_VIS.map(f => `<th class="grupo-fecha col-fecha">${fila === 0 ? `Fecha ${esc(f.nombre.toLowerCase())}` : ''}</th>`).join('');
     const thDesf = (fila) => DESFASES.map(d => {
         const r = res[d.id];
-        const clase = `grupo-desfase num ${d.total || d.tramo ? 'total' : ''} ${fila === 1 && mayor && d.id === mayor.id ? 'mayor' : ''}`;
-        const contenido = fila === 0 ? `Δ ${esc(d.nombre)}`
+        const clase = `grupo-desfase num ${d.total ? 'total' : ''} ${fila === 1 && mayor && d.id === mayor.id ? 'mayor' : ''}`;
+        const contenido = fila === 0 ? `Δ ${esc(d.nombre)}<div class="muted">${esc(d.formula)}</div>`
             : fila === 1 ? (r.prom == null ? '—' : `${fmt1(r.prom)} d${mayor && d.id === mayor.id ? ' ▲' : ''}`)
             : (r.med == null ? '—' : `${fmt1(r.med)} d <span class="muted">(n=${r.n})</span>`);
-        return `<th class="${clase}" title="${esc(d.nombre)}">${contenido}</th>`;
+        return `<th class="${clase}" title="${esc(`${d.nombre}: ${d.formula}`)}">${contenido}</th>`;
     }).join('');
 
     const cuerpo = lista.map(f => {
@@ -365,13 +366,13 @@ function pintar() {
         }).join('');
         const celdasDesf = DESFASES.map(d => {
             const x = desfaseDe(f, d);
-            if (!x) return `<td class="num vacio ${d.total || d.tramo ? 'total' : ''}">—</td>`;
+            if (!x) return `<td class="num vacio ${d.total ? 'total' : ''}">—</td>`;
             const prom = res[d.id].prom;
             const alto = !x.futuro && prom != null && prom > 0 && x.dias > 2 * prom && x.dias - prom >= 5;
-            const clase = ['num', d.total || d.tramo ? 'total' : '', x.futuro ? 'futuro' : '', x.dias < 0 ? 'negativo' : '', alto ? 'alto' : ''].join(' ');
+            const clase = ['num', d.total ? 'total' : '', x.futuro ? 'futuro' : '', x.dias < 0 ? 'negativo' : '', alto ? 'alto' : ''].join(' ');
             const revisar = d.sinNegativos && x.dias < 0 && !x.futuro;
             const nota = x.futuro ? 'Incluye una fecha futura: no entra al promedio'
-                : revisar ? 'Dato a revisar: el levante es anterior a la llegada a puerto. No entra al promedio ni a la mediana.' : '';
+                : revisar ? `Dato a revisar: ${d.formula} da negativo (la segunda fecha es anterior a la primera). No entra al promedio ni a la mediana.` : '';
             return `<td class="${clase}" title="${nota}">${x.dias}${revisar ? ' ⚠️' : ''}</td>`;
         }).join('');
         return `<tr>
@@ -426,15 +427,15 @@ document.getElementById('btnExcel').addEventListener('click', () => {
     try {
         const lista = visibles();
         const FECHAS_VIS = columnasConDatos(lista);
-        const DESFASES = definirDesfases(FECHAS_VIS.filter(f => !f.fueraDelCalculo), lista);
+        const DESFASES = definirDesfases(FECHAS_VIS);
         const res = resumen(lista, DESFASES);
         const fila = f => ({
             Estado: f.e.estado, Pestana: f.e.hoja, Origen: f.e.pais_origen, 'No. Impo': f.e.no_impo, Proveedor: f.e.proveedor,
             'Factura - Referencia': f.e.factura, 'Orden de compra': f.e.orden_compra, Via: f.e.via, Tipo: f.e.tipo, Cantidad: f.e.cantidad,
             ...Object.fromEntries(FECHAS_VIS.map(fd => [`Fecha ${fd.nombre}`, f.fechas[fd.id].iso || f.fechas[fd.id].texto || ''])),
-            ...Object.fromEntries(DESFASES.map(d => [`Δ ${d.nombre}`, desfaseDe(f, d)?.dias ?? ''])),
+            ...Object.fromEntries(DESFASES.map(d => [`Δ ${d.nombre} (${d.formula})`, desfaseDe(f, d)?.dias ?? ''])),
         });
-        const filaResumen = (nombre, campo) => ({ Estado: nombre, ...Object.fromEntries(DESFASES.map(d => [`Δ ${d.nombre}`, res[d.id][campo] == null ? '' : Math.round(res[d.id][campo] * 10) / 10])) });
+        const filaResumen = (nombre, campo) => ({ Estado: nombre, ...Object.fromEntries(DESFASES.map(d => [`Δ ${d.nombre} (${d.formula})`, res[d.id][campo] == null ? '' : Math.round(res[d.id][campo] * 10) / 10])) });
         const hoja = XLSX.utils.json_to_sheet([filaResumen('PROMEDIO', 'prom'), filaResumen('MEDIANA', 'med'), ...lista.map(fila)]);
         const libro = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(libro, hoja, 'Desfases');
