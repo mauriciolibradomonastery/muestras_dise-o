@@ -84,6 +84,9 @@
         white-space: nowrap; cursor: pointer; }
     td.num, th.num { text-align: right; white-space: nowrap; }
     tbody tr:hover { background: #f9fafb; }
+    tr.clic { cursor: pointer; }
+    tr.elegida { background: #eef2ff !important; font-weight: 600; }
+    .pendientes { font-size: 11px; color: #92400e; margin-top: 3px; }
     .muted { color: #9ca3af; }
     .punto { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
 
@@ -108,8 +111,9 @@
     .linea-etapas { display: flex; height: 14px; border-radius: 4px; overflow: hidden; min-width: 140px; gap: 2px; }
     .linea-etapas i { display: block; height: 100%; }
     .leyenda { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: #374151; margin-bottom: 10px; }
-    #tablaActivas td:nth-child(4), #tablaFinalizadas td:nth-child(3) { min-width: 190px; }
-    #tablaActivas td:nth-child(9) { min-width: 170px; }
+    #tablaActivas td:nth-child(5), #tablaFinalizadas td:nth-child(3) { min-width: 190px; }
+    #tablaActivas td:nth-child(2) { min-width: 210px; }
+    #tablaActivas td:nth-child(10) { min-width: 170px; }
     .obs { max-width: 360px; font-size: 11.5px; color: #4b5563; }
     .obs summary { cursor: pointer; color: #1e3a8a; }
     .aviso-error { background: #fee2e2; color: #991b1b; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; display: none; }
@@ -202,6 +206,23 @@
             <h3>🔔 Alertas</h3>
             <p class="sub">Ordenadas de más grave a menos grave.</p>
             <div class="tabla-scroll" style="max-height:290px"><ul class="alertas" id="listaAlertas"></ul></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>📋 Resumen por estado del proceso</h3>
+        <p class="sub">El estado sale del consecutivo del informe: es la primera tarea <b>sin fecha</b> después de la última tarea cumplida.
+            Clic en una fila para filtrar la tabla de abajo. "Otras tareas sin fecha" cuenta las que quedaron vacías más atrás en el consecutivo
+            (por ejemplo, un pago final sin fecha cuando el embarque ya zarpó).</p>
+        <div class="filtros" style="margin-bottom:12px">
+            <div class="filtro"><label for="fEstadoProceso">Estado del proceso</label>
+                <select id="fEstadoProceso"><option value="">Todos</option></select></div>
+            <div class="filtro"><label for="fTareaPendiente">Tiene pendiente (cualquier posición)</label>
+                <select id="fTareaPendiente"><option value="">Cualquiera</option></select></div>
+        </div>
+        <div class="rejilla-2">
+            <div class="tabla-scroll" style="max-height:380px"><table id="tablaEstados"></table></div>
+            <div class="tabla-scroll" style="max-height:380px"><table id="tablaTareas"></table></div>
         </div>
     </div>
 
@@ -310,6 +331,11 @@
         <p><b>Activas:</b> una fecha cuenta como cumplida si ya pasó (es hoy o anterior). Las fechas futuras del informe se toman como estimadas.
             Semáforo: 🔴 lleva más días que el escenario lento, o la fecha estimada de bodega ya pasó · 🟡 supera la mediana + tolerancia,
             o la proyección llega después de la fecha estimada · 🟢 dentro de lo normal.</p>
+        <p><b>Estado del proceso (activas):</b> el informe es un consecutivo de tareas (activación, documentos, anticipo, pago final,
+            entrega del proveedor, cotización, asignación, recogida, reserva, salida, llegada a puerto, liberación DIAN, aduana, impuestos,
+            levante, salida de transporte, bodega). Un campo sin fecha (o con PENDIENTE) es una tarea pendiente; "No Aplica" se salta.
+            El estado es la primera tarea pendiente después de la última tarea ya cumplida; si esa tarea tiene una fecha futura, aparece como programada.
+            Las tareas vacías que quedaron más atrás se muestran como "otras sin fecha".</p>
         <p><b>Límite conocido:</b> el informe guarda una sola fecha por hito y la reemplaza cuando se reprograma; por eso no se puede medir
             "plan contra real" por etapa en los finalizados. Recomendación: congelar una fecha compromiso al activar cada importación.</p>
         <p><b>Fechas descartadas:</b> las que no se pueden leer (ej. <code>30-0626</code>), las que están fuera del rango válido
@@ -358,6 +384,90 @@ const ESTADO = {
     ok: { icono: '🟢', texto: 'A tiempo', clase: 'ok', color: '#0aac23', peso: 1 },
     sin: { icono: '⚪', texto: 'Sin referencia', clase: 'sin', color: '#9ca3af', peso: 0 },
 };
+/**
+ * Tareas en el ORDEN del informe (consecutivo de columnas de las pestañas activas).
+ * Llave = encabezado normalizado tal como llega en `crudo`. "Dias Transito" no es una tarea.
+ * Regla del negocio (2026-12-18): si un campo no tiene fecha, esa tarea está pendiente.
+ */
+const TAREAS = [
+    ['fecha activacion importacion', 'Activación'],
+    ['fecha documentos', 'Documentos'],
+    ['fecha entrega documentos corregidos', 'Documentos corregidos'],
+    ['fecha de anticipo', 'Anticipo'],
+    ['fecha pago final', 'Pago final'],
+    ['fecha entrega proveedor', 'Entrega proveedor'],
+    ['fecha cotizacion', 'Cotización'],
+    ['fecha asignacion', 'Asignación de agente'],
+    ['fecha recogida agente de carga', 'Recogida agente de carga'],
+    ['fecha reserva', 'Reserva'],
+    ['fecha de salida origen', 'Salida de origen'],
+    ['fecha de llegada a puerto', 'Llegada a puerto'],
+    ['fecha liberacion dian', 'Liberación DIAN'],
+    ['fecha proceso aduana', 'Proceso aduana'],
+    ['fecha pago impuestos', 'Pago impuestos'],
+    ['fecha levante', 'Levante'],
+    ['fecha salida transporte', 'Salida transporte'],
+    ['fecha estimada de llegada a la bodega', 'Llegada a bodega'],
+];
+const ESTADO_COMPLETO = 'Todas las tareas con fecha';
+
+/** Lee una celda del informe: '' / PENDIENTE → pendiente · No Aplica → no aplica · fecha → hecha o programada. */
+function clasificarCelda(texto) {
+    const t = String(texto ?? '').trim();
+    const n = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (!t || n.startsWith('pend')) return { tipo: 'pendiente' };
+    if (/^(no aplica|n\/?a|-)$/.test(n)) return { tipo: 'noaplica' };
+    const iso = fechaDeTexto(t);
+    if (!iso) return { tipo: 'hecha', iso: null };          // texto raro: se da por hecho (ya aparece en Calidad de datos)
+    return iso <= HOY ? { tipo: 'hecha', iso } : { tipo: 'programada', iso };
+}
+
+/** Misma lectura de fechas que comex_fecha() en Supabase (25-sep-26, 31-12-26, 2026-09-25). */
+function fechaDeTexto(t) {
+    const s = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    const dos = a => (a < 100 ? 2000 + a : a);
+    const valida = (y, m, d) => {
+        const f = new Date(Date.UTC(y, m - 1, d));
+        return f.getUTCFullYear() === y && f.getUTCMonth() === m - 1 && f.getUTCDate() === d ? f.toISOString().slice(0, 10) : null;
+    };
+    let m = s.match(/^(\d{1,2})[-/ .]+([a-z]{3,})\.?[-/ .]+(\d{2}|\d{4})$/);
+    if (m) {
+        const mes = MESES.indexOf(m[2].slice(0, 3)) + 1 || ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[2].slice(0, 3)) + 1;
+        return mes ? valida(dos(+m[3]), mes, +m[1]) : null;
+    }
+    m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/);
+    if (m) return valida(dos(+m[3]), +m[2], +m[1]);
+    m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (m) return valida(+m[1], +m[2], +m[3]);
+    return null;
+}
+
+/**
+ * Estado del proceso según el consecutivo:
+ *  - estado: primera tarea sin fecha (o con fecha futura) DESPUÉS de la última tarea cumplida.
+ *  - rezagadas: tareas sin fecha que quedaron atrás en el consecutivo.
+ *  - esperandoDesde: fecha de la última tarea cumplida (para medir cuántos días lleva en ese estado).
+ */
+function estadoProceso(e) {
+    const crudo = e.crudo || {};
+    const celdas = TAREAS.map(([llave, nombre]) => ({ llave, nombre, ...clasificarCelda(crudo[llave]) }));
+    let ultima = -1;
+    celdas.forEach((c, i) => { if (c.tipo === 'hecha') ultima = i; });
+    const siguiente = celdas.slice(ultima + 1).find(c => c.tipo === 'pendiente' || c.tipo === 'programada');
+    const rezagadas = celdas.slice(0, Math.max(ultima, 0)).filter(c => c.tipo === 'pendiente').map(c => c.nombre);
+    const todasPendientes = celdas.filter(c => c.tipo === 'pendiente').map(c => c.nombre);
+    const fechasHechas = celdas.slice(0, ultima + 1).map(c => c.iso).filter(Boolean).sort();
+    return {
+        estadoProceso: siguiente ? `Pendiente por ${siguiente.nombre.charAt(0).toLowerCase() + siguiente.nombre.slice(1)}` : ESTADO_COMPLETO,
+        tareaActual: siguiente?.nombre || null,
+        programadaPara: siguiente?.tipo === 'programada' ? siguiente.iso : null,
+        ordenEstado: siguiente ? TAREAS.findIndex(t => t[1] === siguiente.nombre) : TAREAS.length,
+        rezagadas,
+        todasPendientes,
+        esperandoDesde: fechasHechas.length ? fechasHechas[fechasHechas.length - 1] : null,
+    };
+}
+
 const PARAM_DEFECTO = { tol: 3, pct: 90, min: '2025-09-01', max: '2027-12-31' };
 const LLAVE_PARAM = 'comex_parametros_v1';
 const LLAVE_FILTROS = 'comex_filtros_v2';
@@ -436,7 +546,7 @@ function pintarParametros() {
     localStorage.setItem(LLAVE_PARAM, JSON.stringify(param));
     recalcular();
 }));
-['fDesde', 'fHasta'].forEach(id => document.getElementById(id).addEventListener('change', recalcular));
+['fDesde', 'fHasta', 'fEstadoProceso', 'fTareaPendiente'].forEach(id => document.getElementById(id).addEventListener('change', recalcular));
 
 window.verSeccion = boton => {
     document.querySelectorAll('.pestana').forEach(b => b.classList.toggle('activa', b === boton));
@@ -723,13 +833,66 @@ function analizarActiva(e, ref) {
         desfaseProy, estado, alertas, refOrigen: origen };
 }
 
+/** Resumen por estado del proceso y por tarea pendiente. Usa TODAS las activas (sin el filtro de estado). */
+function pintarResumenEstados(todas) {
+    const selEst = document.getElementById('fEstadoProceso'), selTar = document.getElementById('fTareaPendiente');
+    const actualEst = selEst.value, actualTar = selTar.value;
+
+    // Tabla 1: estado actual (frontera del consecutivo)
+    const grupos = {};
+    todas.forEach(a => (grupos[a.estadoProceso] ||= []).push(a));
+    const filas = Object.entries(grupos).map(([estado, lista]) => ({
+        estado, lista, orden: lista[0].ordenEstado,
+        unidades: lista.reduce((s, a) => s + (a.cantidad > 0 ? Number(a.cantidad) : 0), 0),
+        espera: mediana(lista.filter(a => a.esperandoDesde).map(a => diasEntre(a.esperandoDesde, HOY))),
+        atrasados: lista.filter(a => a.estado === 'critico' || a.estado === 'alerta').length,
+    })).sort((a, b) => a.orden - b.orden);
+    document.getElementById('tablaEstados').innerHTML = `<thead><tr><th>Estado del proceso</th><th class="num">Embarques</th>
+        <th class="num">Unidades</th><th class="num">Días esperando (mediana)</th><th class="num">🔴🟡</th></tr></thead><tbody>` +
+        (filas.length ? filas.map(f => `<tr class="clic ${f.estado === actualEst ? 'elegida' : ''}" data-estado="${esc(f.estado)}">
+            <td>${esc(f.estado)}</td><td class="num">${f.lista.length}</td><td class="num">${fmt(f.unidades)}</td>
+            <td class="num">${fmt(f.espera)}</td><td class="num">${f.atrasados || '—'}</td></tr>`).join('')
+            : '<tr><td colspan="5" class="muted">Sin embarques activos.</td></tr>') + '</tbody>';
+    document.querySelectorAll('#tablaEstados tr.clic').forEach(tr => tr.addEventListener('click', () => {
+        selEst.value = selEst.value === tr.dataset.estado ? '' : tr.dataset.estado;
+        recalcular();
+    }));
+
+    // Tabla 2: cada tarea, cuántos embarques la tienen sin fecha (en cualquier posición)
+    const porTarea = TAREAS.map(([, nombre]) => ({ nombre, lista: todas.filter(a => a.todasPendientes.includes(nombre)) }))
+        .filter(t => t.lista.length);
+    document.getElementById('tablaTareas').innerHTML = `<thead><tr><th>Tarea sin fecha</th><th class="num">Embarques</th>
+        <th class="num">Es su estado actual</th><th class="num">Quedó atrás</th></tr></thead><tbody>` +
+        (porTarea.length ? porTarea.map(t => `<tr class="clic ${t.nombre === actualTar ? 'elegida' : ''}" data-tarea="${esc(t.nombre)}">
+            <td>${esc(t.nombre)}</td><td class="num">${t.lista.length}</td>
+            <td class="num">${t.lista.filter(a => a.tareaActual === t.nombre).length || '—'}</td>
+            <td class="num">${t.lista.filter(a => a.rezagadas.includes(t.nombre)).length || '—'}</td></tr>`).join('')
+            : '<tr><td colspan="4" class="muted">Ninguna tarea pendiente.</td></tr>') + '</tbody>';
+    document.querySelectorAll('#tablaTareas tr.clic').forEach(tr => tr.addEventListener('click', () => {
+        selTar.value = selTar.value === tr.dataset.tarea ? '' : tr.dataset.tarea;
+        recalcular();
+    }));
+
+    // Opciones de los filtros (conservan la elección si sigue existiendo)
+    selEst.innerHTML = '<option value="">Todos</option>' + filas.map(f =>
+        `<option value="${esc(f.estado)}">${esc(f.estado)} (${f.lista.length})</option>`).join('');
+    selEst.value = grupos[actualEst] ? actualEst : '';
+    selTar.innerHTML = '<option value="">Cualquiera</option>' + porTarea.map(t =>
+        `<option value="${esc(t.nombre)}">${esc(t.nombre)} (${t.lista.length})</option>`).join('');
+    selTar.value = porTarea.some(t => t.nombre === actualTar) ? actualTar : '';
+}
+
 function insignia(clave) {
     const s = ESTADO[clave];
     return `<span class="estado ${s.clase}">${s.icono} ${s.texto}</span>`;
 }
 
 function pintarActivas(act, ref) {
-    const analizadas = act.map(e => analizarActiva(e, ref))
+    const todas = act.map(e => ({ ...analizarActiva(e, ref), ...estadoProceso(e) }));
+    pintarResumenEstados(todas);
+    const fEst = document.getElementById('fEstadoProceso').value;
+    const fTar = document.getElementById('fTareaPendiente').value;
+    const analizadas = todas.filter(a => (!fEst || a.estadoProceso === fEst) && (!fTar || a.todasPendientes.includes(fTar)))
         .sort((a, b) => ESTADO[b.estado].peso - ESTADO[a.estado].peso || (b.desfase ?? -999) - (a.desfase ?? -999));
     exportable.activas = analizadas;
 
@@ -773,22 +936,23 @@ function pintarActivas(act, ref) {
 
     // Alertas
     const nivelPeso = { critico: 3, alerta: 2, info: 1 };
-    const todas = analizadas.flatMap(a => a.alertas).sort((a, b) => nivelPeso[b.nivel] - nivelPeso[a.nivel]);
+    const listaAlertas = analizadas.flatMap(a => a.alertas).sort((a, b) => nivelPeso[b.nivel] - nivelPeso[a.nivel]);
     const icono = { critico: '🔴', alerta: '🟡', info: 'ℹ️' };
-    document.getElementById('listaAlertas').innerHTML = todas.length
-        ? todas.map(a => `<li><span>${icono[a.nivel]}</span><div class="que">${esc(a.texto)}<div class="quien">${esc(a.ident)}</div></div></li>`).join('')
+    document.getElementById('listaAlertas').innerHTML = listaAlertas.length
+        ? listaAlertas.map(a => `<li><span>${icono[a.nivel]}</span><div class="que">${esc(a.texto)}<div class="quien">${esc(a.ident)}</div></div></li>`).join('')
         : '<li class="muted">Sin alertas.</li>';
 
     // Tabla
-    const cab = ['Estado', 'Operación', 'Impo', 'Proveedor', 'Origen → destino', 'Vía', 'Unid.', 'Activación', 'Etapa actual', 'Días en etapa',
+    const cab = ['Semáforo', 'Estado del proceso', 'Operación', 'Impo', 'Proveedor', 'Origen → destino', 'Vía', 'Unid.', 'Activación', 'Etapa actual', 'Días en etapa',
         'Mediana', 'Desfase', 'Bodega estimada', 'Bodega proyectada', 'Desfase proyección', 'Observaciones'];
     document.getElementById('tablaActivas').innerHTML = `<thead><tr>${cab.map((c, i) =>
-        `<th class="${[6, 9, 10, 11, 14].includes(i) ? 'num' : ''}">${c}</th>`).join('')}</tr></thead><tbody>` +
+        `<th class="${[7, 10, 11, 12, 15].includes(i) ? 'num' : ''}">${c}</th>`).join('')}</tr></thead><tbody>` +
         analizadas.map(a => {
             const clase = a.lento != null && a.diasEtapa > a.lento ? 'd-critico' : a.med != null && a.diasEtapa > a.med + param.tol ? 'd-alerta' : '';
             const ultimaObs = (a.observaciones || '').split(/(?=\b(?:Ene|Feb|Mar|Abr|May|Jun|Jul|Ago|Sep|Oct|Nov|Dic)\.? \d{1,2}:)/i).pop()?.trim();
             return `<tr>
                 <td>${insignia(a.estado)}</td>
+                <td><b>${esc(a.estadoProceso)}</b>${a.programadaPara ? `<div class="muted">programada ${fechaCorta(a.programadaPara)}</div>` : ''}${a.esperandoDesde ? `<div class="muted">${diasEntre(a.esperandoDesde, HOY)} días desde la última tarea</div>` : ''}${a.rezagadas.length ? `<div class="pendientes">Otras sin fecha: ${esc(a.rezagadas.join(', '))}</div>` : ''}</td>
                 <td>${esc(a.tipo_operacion || '—')}<div class="muted">${esc(a.hoja)}</div></td>
                 <td>${esc(a.no_impo || '—')}</td>
                 <td>${esc(a.proveedor || '—')}<div class="muted">${esc(a.orden_compra || '')}</div></td>
@@ -1002,7 +1166,8 @@ window.exportarExcel = function () {
     try {
         const libro = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(exportable.activas.map(a => ({
-            Estado: ESTADO[a.estado].texto, Operacion: a.tipo_operacion, Pestana: a.hoja, Destino: a.destino, Impo: a.no_impo, Proveedor: a.proveedor, Pais: a.pais_origen, Via: a.via,
+            Semaforo: ESTADO[a.estado].texto, 'Estado del proceso': a.estadoProceso,
+            'Programada para': a.programadaPara, 'Tareas sin fecha': a.todasPendientes.join(', '), Operacion: a.tipo_operacion, Pestana: a.hoja, Destino: a.destino, Impo: a.no_impo, Proveedor: a.proveedor, Pais: a.pais_origen, Via: a.via,
             Unidades: a.cantidad, Activacion: a.f.fecha_activacion, 'Etapa actual': a.etapaNombre, 'Dias en etapa': a.diasEtapa,
             Mediana: a.med, Desfase: a.desfase, 'Bodega estimada': a.f.fecha_bodega, 'Bodega proyectada': a.proyectada,
             'Desfase proyeccion': a.desfaseProy, Alertas: a.alertas.map(x => x.texto).join(' | '),
