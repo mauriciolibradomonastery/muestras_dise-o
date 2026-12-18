@@ -2,8 +2,17 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Menú Principal - Reign</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Monastery · Informes</title>
     <link rel="icon" type="image/png" href="favicon.png">
+    <!-- App instalable (PWA): el manifiesto dice nombre, ícono y color; el teléfono lo usa al "instalar" -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#131313">
+    <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Monastery">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <style>
         body {
             background-image: linear-gradient(rgba(10, 10, 10, 0.7), rgba(0, 0, 0, 0.9)), url('fondo.png');
@@ -198,6 +207,40 @@
             line-height: 1.3;
         }
 
+
+        .categoria:nth-child(4) { animation-delay: 0.4s; }
+        .categoria:nth-child(5) { animation-delay: 0.5s; }
+        .categoria:nth-child(6) { animation-delay: 0.6s; }
+
+        .subtexto { font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block; }
+
+        /* Informes externos sin enlace configurado: se ven, pero no se pueden abrir */
+        .tarjeta-menu.pendiente { opacity: 0.45; cursor: not-allowed; border-style: dashed; }
+        .tarjeta-menu.pendiente:hover { transform: none; border-color: rgba(255,255,255,0.2); box-shadow: none; }
+        .externo-marca { font-size: 10px; color: #7fb6e6; margin-top: 6px; letter-spacing: 0.5px; }
+
+        /* --- BOTÓN E INSTRUCCIONES PARA INSTALAR LA APP --- */
+        .top-navbar { gap: 10px; }
+        .btn-instalar {
+            background-color: rgba(0, 120, 212, 0.15); color: #7fb6e6; padding: 8px 16px; border-radius: 8px;
+            font-weight: 600; font-size: 13px; border: 1px solid rgba(0, 120, 212, 0.4); cursor: pointer; display: none;
+        }
+        .btn-instalar:hover { background-color: #0078D4; color: #fff; }
+        .aviso-ios {
+            display: none; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+            width: calc(100% - 40px); max-width: 420px; background: #2d2d2d; border: 1px solid #555;
+            border-radius: 12px; padding: 16px 18px; font-size: 14px; line-height: 1.5; z-index: 10;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+        }
+        .aviso-ios button { float: right; background: none; border: none; color: #aaa; font-size: 18px; cursor: pointer; }
+
+        @media (max-width: 600px) {
+            .top-navbar { padding: 12px 16px; }
+            .titulo img { width: 80px; }
+            .titulo h2 { font-size: 20px; }
+            .categoria { min-width: 0; max-width: none; width: 100%; padding: 16px; }
+        }
+
         /* --- ANIMACIONES --- */
         @keyframes fadeInDown {
             from { opacity: 0; transform: translateY(-20px); }
@@ -216,14 +259,15 @@
 <body>
 
     <div class="top-navbar">
+        <button id="btnInstalar" class="btn-instalar" type="button">📲 Instalar app</button>
         <button id="btnCerrarSesion" class="btn-logout">🚪 Cerrar Sesión</button>
     </div>
 
     <div class="main-wrapper">
         <div class="titulo">
             <img src="logo.png" alt="Logo">
-            <h2>Panel de Control</h2>
-            <p>¿Qué deseas hacer hoy?</p>
+            <h2>Panel de Informes</h2>
+            <p>Todos los informes y herramientas en un solo lugar</p>
         </div>
 
         <div class="contenedor-categorias">
@@ -281,8 +325,161 @@
                 </div>
             </div>
 
+
+            <!-- CATEGORÍA 4: CALIDAD (AUDITORÍAS) -->
+            <div class="categoria">
+                <h3 class="categoria-titulo">✅ Auditorías</h3>
+                <div class="grid-botones">
+                    <a href="auditorias/agenda.html" class="tarjeta-menu" style="padding: 25px 12px;">
+                        <div class="icono" style="font-size: 34px;">🗂️</div>
+                        <div class="texto">Agenda de Auditorías<br><span class="subtexto">Programar y auditar</span></div>
+                    </a>
+                    <a href="auditorias/reportes.html" class="tarjeta-menu" style="padding: 25px 12px;">
+                        <div class="icono" style="font-size: 34px;">📋</div>
+                        <div class="texto">Informe de Auditorías<br><span class="subtexto">Resultados y defectos</span></div>
+                    </a>
+                </div>
+            </div>
+
+            <!-- CATEGORÍA 5: DEPARTAMENTO TÉCNICO (PATRONAJE) -->
+            <div class="categoria">
+                <h3 class="categoria-titulo">📐 Departamento Técnico</h3>
+                <div class="grid-botones">
+                    <a href="PATRONAJE/patronaje.html" class="tarjeta-menu" style="padding: 25px 12px;">
+                        <div class="icono" style="font-size: 34px;">🧵</div>
+                        <div class="texto">Tabla de Patronaje<br><span class="subtexto">Seguimiento de muestras</span></div>
+                    </a>
+                    <a href="PATRONAJE/reportes_patronaje.html" class="tarjeta-menu" style="padding: 25px 12px;">
+                        <div class="icono" style="font-size: 34px;">📊</div>
+                        <div class="texto">Informe Dpto. Técnico<br><span class="subtexto">Lead time y cumplimiento</span></div>
+                    </a>
+                </div>
+            </div>
+
+            <!-- CATEGORÍA 6: INFORMES EXTERNOS (Power BI y Canva) -->
+            <!-- Se abren en su propia app/pestaña: cada servicio pide su propio inicio de sesión. -->
+            <div class="categoria">
+                <h3 class="categoria-titulo">🔗 Informes externos</h3>
+                <div class="grid-botones">
+                    <a id="lnkGarantias" class="tarjeta-menu pendiente" style="padding: 25px 12px;" aria-disabled="true">
+                        <div class="icono" style="font-size: 34px;">🛡️</div>
+                        <div class="texto">Garantías<br><span class="subtexto">Tablero Power BI</span></div>
+                        <div class="externo-marca" id="marcaGarantias">Enlace pendiente</div>
+                    </a>
+                    <a id="lnkCanva" class="tarjeta-menu pendiente" style="padding: 25px 12px;" aria-disabled="true">
+                        <div class="icono" style="font-size: 34px;">🖼️</div>
+                        <div class="texto">Indicadores de Producto<br><span class="subtexto">Presentación Canva</span></div>
+                        <div class="externo-marca" id="marcaCanva">Enlace pendiente</div>
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
+
+    <div class="aviso-ios" id="avisoIos" role="dialog" aria-live="polite">
+        <button type="button" id="btnCerrarAvisoIos" aria-label="Cerrar">✕</button>
+        <strong>Instalar en iPhone o iPad</strong><br>
+        1. Abre esta página en <b>Safari</b>.<br>
+        2. Toca el botón <b>Compartir</b> (cuadro con flecha hacia arriba).<br>
+        3. Elige <b>Agregar a pantalla de inicio</b>.
+    </div>
+
+    <script>
+        // =============================================================
+        // ENLACES DE INFORMES EXTERNOS
+        // Pega aquí el enlace de cada informe cuando lo tengas.
+        //   · Garantías: en Power BI Service → el informe → Compartir → Copiar vínculo
+        //     (NO usar "Publicar en la web": eso lo deja abierto a cualquiera en internet).
+        //   · Canva: en el diseño → Compartir → enlace solo para personas de Monastery
+        //     (o "Solo lectura" si de verdad se quiere sin cuenta).
+        // Solo se aceptan enlaces https de esos dos servicios (evita que un enlace
+        // pegado por error mande a la gente a otro sitio).
+        // =============================================================
+        const ENLACES_EXTERNOS = {
+            garantias: '',   // ej.: https://app.powerbi.com/groups/.../reports/...
+            canva: ''        // ej.: https://www.canva.com/design/.../view
+        };
+        const DOMINIOS_PERMITIDOS = {
+            garantias: ['app.powerbi.com'],
+            canva: ['www.canva.com', 'canva.com']
+        };
+
+        function enlaceSeguro(clave) {
+            const valor = (ENLACES_EXTERNOS[clave] || '').trim();
+            if (!valor) return null;
+            try {
+                const url = new URL(valor);
+                if (url.protocol !== 'https:' || !DOMINIOS_PERMITIDOS[clave].includes(url.hostname)) {
+                    console.warn('[menu] Enlace externo rechazado (dominio no permitido):', clave);
+                    return null;
+                }
+                return url.href;
+            } catch (e) {
+                console.warn('[menu] Enlace externo inválido:', clave, e);
+                return null;
+            }
+        }
+
+        function activarExterno(clave, idEnlace, idMarca, textoMarca) {
+            const href = enlaceSeguro(clave);
+            const a = document.getElementById(idEnlace);
+            if (!href || !a) return;
+            a.href = href;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';     // la página externa no puede controlar esta pestaña
+            a.classList.remove('pendiente');
+            a.removeAttribute('aria-disabled');
+            document.getElementById(idMarca).textContent = textoMarca;
+        }
+        activarExterno('garantias', 'lnkGarantias', 'marcaGarantias', 'Abre en Power BI ↗');
+        activarExterno('canva', 'lnkCanva', 'marcaCanva', 'Abre en Canva ↗');
+
+        // =============================================================
+        // INSTALAR COMO APP
+        // Android/Chrome/Edge: el navegador avisa con "beforeinstallprompt" y
+        // mostramos el botón. iPhone: Safari no tiene ese aviso, así que
+        // mostramos las instrucciones manuales. Si ya está instalada, no se muestra.
+        // =============================================================
+        const yaInstalada = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+                      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const btnInstalar = document.getElementById('btnInstalar');
+        let avisoInstalacion = null;
+
+        if (!yaInstalada) {
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();               // lo guardamos para lanzarlo con nuestro botón
+                avisoInstalacion = e;
+                btnInstalar.style.display = 'inline-block';
+            });
+            if (esIOS) btnInstalar.style.display = 'inline-block';
+        }
+
+        btnInstalar.addEventListener('click', async () => {
+            if (avisoInstalacion) {
+                try {
+                    avisoInstalacion.prompt();
+                    const { outcome } = await avisoInstalacion.userChoice;
+                    if (outcome === 'accepted') btnInstalar.style.display = 'none';
+                } catch (e) {
+                    console.warn('[pwa] No se pudo mostrar el aviso de instalación:', e);
+                }
+                avisoInstalacion = null;
+            } else if (esIOS) {
+                document.getElementById('avisoIos').style.display = 'block';
+            }
+        });
+        document.getElementById('btnCerrarAvisoIos').addEventListener('click', () => {
+            document.getElementById('avisoIos').style.display = 'none';
+        });
+        window.addEventListener('appinstalled', () => { btnInstalar.style.display = 'none'; });
+
+        // Registrar el service worker (sin él, Chrome no ofrece instalar)
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .catch((e) => console.warn('[pwa] No se registró el service worker:', e));
+        }
+    </script>
 
     <script type="module">
         import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm'

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#131313">
+    <title>Sin conexión · Monastery</title>
+    <style>
+        body { background:#131313; color:#f0f0f0; font-family:'Segoe UI',Tahoma,sans-serif; margin:0;
+               min-height:100vh; display:flex; align-items:center; justify-content:center; text-align:center; padding:24px; box-sizing:border-box; }
+        .caja { max-width:360px; }
+        img { width:90px; border-radius:50%; background:#fff; margin-bottom:16px; }
+        h1 { font-size:20px; margin:0 0 8px; }
+        p { color:#aaa; font-size:14px; line-height:1.5; }
+        button { margin-top:16px; background:#0078D4; color:#fff; border:none; padding:12px 22px; border-radius:8px; font-weight:600; font-size:15px; }
+    </style>
+</head>
+<body>
+    <div class="caja">
+        <img src="logo.png" alt="Monastery">
+        <h1>Sin conexión a internet</h1>
+        <p>Los informes leen datos en vivo, por eso necesitan internet. Revisa tu conexión y vuelve a intentar.</p>
+        <button onclick="location.reload()">Reintentar</button>
+    </div>
+</body>
+</html>
