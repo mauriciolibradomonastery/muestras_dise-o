@@ -392,7 +392,7 @@
                 <th onclick="ordenarPagos('linea')">Línea</th>
                 <th onclick="ordenarPagos('descripcion')">Descripción</th>
                 <th onclick="ordenarPagos('unidades')" class="num">Unidades preventa</th>
-                <th onclick="ordenarPagos('costo')" class="num">Costo total USD (x ref)</th>
+                <th onclick="ordenarPagos('costo')" class="num">Costo total (x ref)</th>
                 <th onclick="ordenarPagos('fechaOc')">Fecha OC</th>
                 <th onclick="ordenarPagos('po')">PO</th>
                 <th onclick="ordenarPagos('anticipo')">Pago anticipo (real)</th>
@@ -401,7 +401,7 @@
             <tbody></tbody>
         </table>
     </div>
-    <div class="nota">Solo referencias que aún no llegan a bodega. Una fila = proveedor + descripción + PO (si el Excel trae la referencia partida por color o destino, aquí se suma). Los datos vienen del Excel de producción: para cambiar una fecha de pago, se corrige en el Excel y se sincroniza. "No aplica" = la PO no requiere anticipo. En rojo, fechas que parecen de relleno (antes de 2020). Responde a los filtros de arriba (destino, proveedor, origen y los demás).</div>
+    <div class="nota">Solo referencias que aún no llegan a bodega. Una fila = proveedor + descripción + PO (si el Excel trae la referencia partida por color o destino, aquí se suma). Costo: proveedores de Colombia en pesos (precio × unidades); los del exterior en dólares. Al ordenar por costo se compara todo en USD (Colombia convertida con la TRM del Excel). Los datos vienen del Excel de producción: para cambiar una fecha de pago, se corrige en el Excel y se sincroniza. "No aplica" = la PO no requiere anticipo. En rojo, fechas que parecen de relleno (antes de 2020). Responde a los filtros de arriba (destino, proveedor, origen y los demás).</div>
 </div>
 
 </main>
@@ -446,7 +446,7 @@ const COLUMNAS = ['id','linea','sublinea','genero','descripcion','referencia','c
     'proveedor','hoja','unidades_reales','excedentes','segundas','unidades_preventa',
     'fecha_real_bodega','fecha_estimada_bodega','numero_factura',
     // Seguimiento de pagos: PO, costo y fechas de pago (la del balance llega dentro de "extras")
-    'po','total_usd','fecha_oc','fecha_pago_anticipo','requiere_anticipo','extras'].join(',');
+    'po','total_usd','precio_unitario_usd','trm','fecha_oc','fecha_pago_anticipo','requiere_anticipo','extras'].join(',');
 
 const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const SIN_FECHA = 'sin-fecha';
@@ -1829,11 +1829,15 @@ window.exportar = function(cual) {
 // Fuente: la misma tabla produccion (sincronizada desde el Excel). No se escribe nada en la base:
 // la pestaña solo lee, así nadie puede cambiar un pago por error desde la página.
 //   · Costo total      = total_usd          (columna "TOTAL USD$ AMOUNT X REF" del Excel)
+//     Colombia es distinto: el Excel guarda el precio unitario EN PESOS y el total USD = precio × unidades ÷ TRM.
+//     Para no mezclar monedas, en Colombia se muestra el costo en pesos (precio × unidades, el valor de la factura)
+//     y en el resto en dólares. Para ordenar se usa siempre el valor en USD, así el orden es comparable.
 //   · Fecha OC         = fecha_oc           ("DATE OC")
 //   · Pago anticipo    = fecha_pago_anticipo ("REAL PAY ADVANCE DATE")
 //   · Pago balance     = extras["REAL PAY DATE Balance"] (no tiene columna propia en la base)
 const CLAVE_BALANCE = 'REAL PAY DATE Balance';
-const ANIO_MIN_FECHA_VALIDA = 2020;   // antes de esto suele ser una fecha de relleno (ej. 01/01/2000)
+const ANIO_MIN_FECHA_VALIDA = 2020;
+const ORIGEN_EN_PESOS = 'COLOMBIA';   // antes de esto suele ser una fecha de relleno (ej. 01/01/2000)
 /** @type {Array<object>} */ let datosPagos = [];
 let ordenPagos = { col: 'proveedor', asc: true };
 
@@ -1859,16 +1863,21 @@ function armarPagos(pendientes) {
     const grupos = new Map();
     for (const f of pendientes) {
         const po = (f.po || '').toString().trim();
-        const llave = [f.proveedor, f.descripcion, po].map(x => (x || '').toString().trim().toUpperCase()).join('|');
+        const moneda = (f.origen || '').trim().toUpperCase() === ORIGEN_EN_PESOS ? 'COP' : 'USD';
+        const llave = [f.proveedor, f.descripcion, po, moneda].map(x => (x || '').toString().trim().toUpperCase()).join('|');
         let g = grupos.get(llave);
         if (!g) {
-            g = { proveedor: (f.proveedor || '').trim(), linea: f.linea, descripcion: f.descripcion, po,
-                  unidades: 0, costo: 0, fechaOc: null, anticipo: null, balance: null, requiere: null, filas: 0 };
+            g = { proveedor: (f.proveedor || '').trim(), linea: f.linea, descripcion: f.descripcion, po, moneda,
+                  unidades: 0, costo: 0, costoMoneda: 0, fechaOc: null, anticipo: null, balance: null, requiere: null, filas: 0 };
             grupos.set(llave, g);
         }
         g.filas += 1;
         g.unidades += num(f.unidades_preventa);
-        g.costo += num(f.total_usd);
+        g.costo += num(f.total_usd);                                       // siempre en USD (para ordenar)
+        // En pesos: precio unitario (que en Colombia ya viene en COP) × unidades; si falta, total USD × TRM
+        g.costoMoneda += moneda === 'COP'
+            ? (num(f.precio_unitario_usd) ? num(f.precio_unitario_usd) * num(f.unidades_preventa) : num(f.total_usd) * num(f.trm))
+            : num(f.total_usd);
         const oc = fechaPago(f.fecha_oc);
         if (oc && (!g.fechaOc || oc < g.fechaOc)) g.fechaOc = oc;          // la más antigua
         g.anticipo = g.anticipo || fechaPago(f.fecha_pago_anticipo);
@@ -1911,11 +1920,14 @@ function pintarPagos(pendientes) {
         const conAnticipo = pos.filter(p => p.anticipo).length;
         const requierenAnticipo = pos.filter(p => !p.noAplica).length;
         const conBalance = pos.filter(p => p.balance).length;
-        const costo = datosPagos.reduce((s, d) => s + d.costo, 0);
+        const costoUsd = datosPagos.filter(d => d.moneda === 'USD').reduce((s, d) => s + d.costoMoneda, 0);
+        const costoCop = datosPagos.filter(d => d.moneda === 'COP').reduce((s, d) => s + d.costoMoneda, 0);
+        const hayUsd = datosPagos.some(d => d.moneda === 'USD'), hayCop = datosPagos.some(d => d.moneda === 'COP');
         const proveedores = new Set(datosPagos.map(d => d.proveedor.toUpperCase())).size;
         document.getElementById('resumenPagos').innerHTML = datosPagos.length ? `
             <div class="dato"><b>${fmt(pos.length)}</b>PO abiertas · ${fmt(proveedores)} proveedores</div>
-            <div class="dato"><b>US$ ${fmt(costo)}</b>costo total pendiente por ingresar</div>
+            ${hayUsd ? `<div class="dato"><b>US$ ${fmt(costoUsd)}</b>costo pendiente · proveedores del exterior</div>` : ''}
+            ${hayCop ? `<div class="dato"><b>COP $ ${fmt(costoCop)}</b>costo pendiente · proveedores de Colombia</div>` : ''}
             <div class="dato"><b>${fmt(conAnticipo)} de ${fmt(requierenAnticipo)}</b>PO con anticipo pagado (de las que lo requieren)</div>
             <div class="dato"><b>${fmt(conBalance)} de ${fmt(pos.length)}</b>PO con balance pagado</div>` : '';
 
@@ -1948,13 +1960,14 @@ function pintarTablaPagos() {
         return;
     }
     const usd = n => Number(n || 0).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const dinero = d => d.moneda === 'COP' ? `COP $ ${fmt(d.costoMoneda)}` : `US$ ${usd(d.costoMoneda)}`;
     const visibles = datos.slice(0, MAX_FILAS);
     const filasHtml = visibles.map(d => `<tr${d.filas > 1 ? ` title="Suma de ${d.filas} filas del Excel"` : ''}>
         <td>${texto(d.proveedor)}</td>
         <td class="minuscula">${texto(d.linea)}</td>
         <td class="minuscula">${texto(d.descripcion)}</td>
         <td class="num">${fmt(d.unidades)}</td>
-        <td class="num">${usd(d.costo)}</td>
+        <td class="num">${dinero(d)}</td>
         <td>${d.fechaOc ? (fechaRara(d.fechaOc) ? celdaPago(d.fechaOc, false) : fechaCorta(d.fechaOc)) : '—'}</td>
         <td>${d.po ? esc(d.po) : '<span class="pago-revisar">Sin PO</span>'}</td>
         <td>${celdaPago(d.anticipo, d.requiere === 'no')}</td>
@@ -1966,7 +1979,10 @@ function pintarTablaPagos() {
     const total = `<tr class="total-row">
         <td colspan="3">Total (${fmt(datos.length)} filas)</td>
         <td class="num">${fmt(datos.reduce((s, d) => s + d.unidades, 0))}</td>
-        <td class="num">${usd(datos.reduce((s, d) => s + d.costo, 0))}</td>
+        <td class="num">${[
+            datos.some(d => d.moneda === 'USD') ? `US$ ${usd(datos.filter(d => d.moneda === 'USD').reduce((s, d) => s + d.costoMoneda, 0))}` : '',
+            datos.some(d => d.moneda === 'COP') ? `COP $ ${fmt(datos.filter(d => d.moneda === 'COP').reduce((s, d) => s + d.costoMoneda, 0))}` : '',
+        ].filter(Boolean).join('<br>')}</td>
         <td colspan="4"></td>
     </tr>`;
     tbody.innerHTML = filasHtml + aviso + total;
@@ -1983,7 +1999,9 @@ window.exportarPagos = function() {
         const estado = (f, noAplica) => !f ? (noAplica ? 'NO APLICA' : 'PENDIENTE') : f;
         const hoja = XLSX.utils.json_to_sheet(datosPagos.map(d => ({
             'PROVEEDOR': d.proveedor, 'LÍNEA': d.linea, 'DESCRIPCIÓN': d.descripcion,
-            'UNIDADES PREVENTA': d.unidades, 'TOTAL USD$ AMOUNT X REF': Math.round(d.costo * 100) / 100,
+            'UNIDADES PREVENTA': d.unidades, 'MONEDA': d.moneda,
+            'COSTO TOTAL X REF': d.moneda === 'COP' ? Math.round(d.costoMoneda) : Math.round(d.costoMoneda * 100) / 100,
+            'TOTAL USD$ AMOUNT X REF': Math.round(d.costo * 100) / 100,
             'DATE OC': d.fechaOc || '', 'PO': d.po,
             'REAL PAY ADVANCE DATE': estado(d.anticipo, d.requiere === 'no'),
             'REAL PAY DATE BALANCE': estado(d.balance, false),
