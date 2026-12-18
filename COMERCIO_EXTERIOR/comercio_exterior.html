@@ -135,6 +135,25 @@
     #tablaActivas td:nth-child(2) { min-width: 210px; }
     #tablaActivas td:nth-child(10) { min-width: 170px; }
     .obs { max-width: 220px; font-size: 11.5px; color: #4b5563; }
+    .btn-bitacora { border: 1px solid #c7d2fe; background: #eef2ff; color: #1e3a8a; border-radius: 6px; padding: 5px 9px;
+        font-size: 12px; cursor: pointer; white-space: nowrap; }
+    .btn-bitacora:hover { background: #e0e7ff; }
+    #dlgBitacora { width: min(760px, 94vw); max-height: 86vh; border: none; border-radius: 12px; padding: 0;
+        box-shadow: 0 25px 60px rgba(0,0,0,.35); }
+    #dlgBitacora::backdrop { background: rgba(15, 23, 42, .55); }
+    .bit-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 18px 22px 10px;
+        border-bottom: 1px solid #e5e7eb; position: sticky; top: 0; background: #fff; }
+    .bit-cabecera h3 { margin: 0 0 4px; font-size: 17px; }
+    .bit-orden { padding: 8px 22px; font-size: 12.5px; color: var(--texto-2); }
+    .bit-lista { list-style: none; margin: 0; padding: 6px 22px 22px; }
+    .bit-lista li { display: grid; grid-template-columns: 92px 1fr; gap: 14px; padding: 12px 0; border-bottom: 1px solid #f1f5f9; }
+    .bit-lista li:last-child { border-bottom: none; }
+    .bit-fecha { font-weight: 700; color: #1e3a8a; font-size: 13px; }
+    .bit-fecha small { display: block; font-weight: 400; color: var(--texto-2); font-size: 11px; margin-top: 2px; }
+    .bit-texto { font-size: 14px; line-height: 1.5; color: #111827; }
+    .bit-lista li.ultima { background: #f0f7ff; border-radius: 8px; padding: 12px 10px; margin: 0 -10px; }
+    .bit-lista li.ultima .bit-fecha::after { content: 'Última'; display: inline-block; margin-left: 6px; font-size: 10px;
+        background: #257de0; color: #fff; border-radius: 10px; padding: 1px 7px; vertical-align: middle; }
     .novedad { min-width: 260px; max-width: 380px; font-size: 12.5px; line-height: 1.4; }
     .fecha-nov { font-size: 11px; font-weight: 700; color: #1e3a8a; margin-bottom: 2px; }
     .fecha-nov.d-alerta { color: #92400e; background: none; }
@@ -542,25 +561,43 @@ const RE_ANOTACION = /(?:^|[\s.;,])((ene|feb|mar|abr|may|jun|jul|ago|sept?|set|o
  * @returns {{ fecha: string|null, etiqueta: string, texto: string, dias: number|null } | null}
  */
 function ultimaNovedad(texto) {
+    const lista = anotacionesDe(texto);
+    if (!lista.length) return null;
+    const ultima = lista[lista.length - 1];
+    if (!ultima.fecha && lista.length === 1) return { fecha: null, etiqueta: '', texto: ultima.texto, dias: null };   // texto sin fechas
+    const mismas = lista.filter(a => a.fecha && a.fecha === ultima.fecha && a.texto);
+    const cuerpo = (ultima.fecha && mismas.length > 1 ? mismas.map(a => a.texto).join(' ') : ultima.texto) || '(sin texto)';
+    return { fecha: ultima.fecha, etiqueta: ultima.etiqueta, texto: cuerpo, dias: ultima.fecha ? diasEntre(ultima.fecha, HOY) : null };
+}
+
+/**
+ * Parte la bitácora en anotaciones { fecha, etiqueta, texto } en el orden del informe.
+ * El texto que esté antes de la primera fecha se conserva como anotación sin fecha.
+ * @param {string|null} texto
+ */
+function anotacionesDe(texto) {
     const t = String(texto ?? '').replace(/\s+/g, ' ').trim();
-    if (!t) return null;
+    if (!t) return [];
     const marcas = [...t.matchAll(RE_ANOTACION)].map(m => ({
         inicio: m.index + m[0].indexOf(m[1]), fin: m.index + m[0].length,
         etiqueta: m[1].replace(/\s*:$/, '').trim(), mes: MESES_OBS[m[2].toLowerCase().slice(0, 3)], dia: +m[3],
     }));
-    if (!marcas.length) return { fecha: null, etiqueta: '', texto: t, dias: null };   // texto sin fechas: se muestra tal cual
+    if (!marcas.length) return [{ fecha: null, etiqueta: '', texto: t }];
     const anioHoy = +HOY.slice(0, 4);
     const aIso = (mk, anio) => `${anio}-${String(mk.mes).padStart(2, '0')}-${String(mk.dia).padStart(2, '0')}`;
+    const lista = [];
+    const previo = t.slice(0, marcas[0].inicio).replace(/^[\s.;,]+|[\s.;,]+$/g, '');
+    if (previo) lista.push({ fecha: null, etiqueta: '', texto: previo });
     marcas.forEach((mk, i) => {
-        mk.texto = t.slice(mk.fin, i + 1 < marcas.length ? marcas[i + 1].inicio : t.length).trim();
         let iso = aIso(mk, anioHoy);
-        if (iso > HOY) iso = aIso(mk, anioHoy - 1);
-        mk.fecha = fechaDeTexto(iso);          // valida días imposibles (ej. "Feb. 31")
+        if (iso > HOY) iso = aIso(mk, anioHoy - 1);          // la bitácora no trae año
+        lista.push({
+            fecha: fechaDeTexto(iso),                           // valida días imposibles (ej. "Feb. 31")
+            etiqueta: mk.etiqueta,
+            texto: t.slice(mk.fin, i + 1 < marcas.length ? marcas[i + 1].inicio : t.length).trim(),
+        });
     });
-    const ultima = marcas[marcas.length - 1];
-    const mismas = marcas.filter(mk => mk.fecha && mk.fecha === ultima.fecha && mk.texto);
-    const cuerpo = (ultima.fecha && mismas.length > 1 ? mismas.map(mk => mk.texto).join(' ') : ultima.texto) || '(sin texto)';
-    return { fecha: ultima.fecha, etiqueta: ultima.etiqueta, texto: cuerpo, dias: ultima.fecha ? diasEntre(ultima.fecha, HOY) : null };
+    return lista;
 }
 
 /** Clasifica la antigüedad de la última novedad para el filtro. */
@@ -849,6 +886,43 @@ document.addEventListener('click', ev => {
     // Clic fuera de un desplegable abierto: se cierra
     document.querySelectorAll('details.desplegable[open]').forEach(d => { if (!d.contains(ev.target)) d.open = false; });
 });
+// ---------------------------------------------------------------------
+// Bitácora en ventana aparte
+// ---------------------------------------------------------------------
+let bitacoraActual = null;
+
+/** Pinta la bitácora del embarque abierto, en el orden elegido. */
+function pintarBitacora() {
+    if (!bitacoraActual) return;
+    const lista = anotacionesDe(bitacoraActual.observaciones);
+    const ultimaIdx = lista.length - 1;
+    const filas = lista.map((a, i) => ({ ...a, ultima: i === ultimaIdx }));
+    if (document.getElementById('bitRecientes').checked) filas.reverse();
+    document.getElementById('bitLista').innerHTML = filas.map(a => {
+        const hace = a.fecha == null ? '' : diasEntre(a.fecha, HOY) === 0 ? 'hoy' : diasEntre(a.fecha, HOY) === 1 ? 'ayer' : `hace ${diasEntre(a.fecha, HOY)} días`;
+        return `<li class="${a.ultima ? 'ultima' : ''}"><div class="bit-fecha">${esc(a.etiqueta || 'Sin fecha')}${hace ? `<small>${hace}</small>` : ''}</div>
+            <div class="bit-texto">${esc(a.texto || '(sin texto)')}</div></li>`;
+    }).join('');
+}
+
+document.addEventListener('click', ev => {
+    const boton = ev.target.closest?.('[data-bitacora]');
+    if (!boton) return;
+    const e = embarques.find(x => String(x.id) === boton.dataset.bitacora);
+    if (!e) { log.warn('No se encontró el embarque de la bitácora', boton.dataset.bitacora); return; }
+    bitacoraActual = e;
+    document.getElementById('bitTitulo').textContent = `Bitácora · ${[e.no_impo ? 'Impo ' + e.no_impo : null, e.proveedor].filter(Boolean).join(' · ') || 'Embarque'}`;
+    document.getElementById('bitSub').textContent = [e.hoja, e.factura, e.orden_compra, `${e.pais_origen || '?'} → ${e.destino || '?'}`].filter(Boolean).join(' · ');
+    pintarBitacora();
+    document.getElementById('dlgBitacora').showModal();
+});
+document.getElementById('bitRecientes').addEventListener('change', pintarBitacora);
+document.getElementById('bitCerrar').addEventListener('click', () => document.getElementById('dlgBitacora').close());
+// Clic en el fondo oscuro (fuera de la ventana) también cierra
+document.getElementById('dlgBitacora').addEventListener('click', ev => {
+    if (ev.target.id === 'dlgBitacora') ev.target.close();
+});
+
 // Buscador dentro de los desplegables largos (Proveedor, Factura)
 document.addEventListener('input', ev => {
     const id = ev.target.dataset?.buscar;
@@ -1230,7 +1304,7 @@ function pintarActivas(act, ref) {
                 <td>${fechaCorta(a.f.fecha_bodega)}</td>
                 <td>${fechaCorta(a.proyectada)}</td>
                 <td class="num ${a.desfaseProy > param.tol ? 'd-alerta' : ''}">${a.desfaseProy == null ? '—' : (a.desfaseProy > 0 ? '+' : '') + fmt(a.desfaseProy)}</td>
-                <td class="obs">${a.observaciones ? `<details><summary>Ver bitácora completa</summary>${esc(a.observaciones)}</details>` : '<span class="muted">—</span>'}</td>
+                <td class="obs">${a.observaciones ? `<button type="button" class="btn-bitacora" data-bitacora="${a.id}">📜 Ver bitácora (${anotacionesDe(a.observaciones).length})</button>` : '<span class="muted">—</span>'}</td>
             </tr>`;
         }).join('') + '</tbody>';
 }
@@ -1460,5 +1534,13 @@ await cargarDatos();
 setInterval(() => { if (document.visibilityState === 'visible') cargarDatos(); }, MINUTOS_RECARGA * 60000);
 setInterval(pintarSello, 60000);
 </script>
+<dialog id="dlgBitacora" aria-labelledby="bitTitulo">
+    <div class="bit-cabecera">
+        <div><h3 id="bitTitulo">Bitácora</h3><div id="bitSub" class="muted"></div></div>
+        <button type="button" class="btn-claro" id="bitCerrar" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="bit-orden"><label><input type="checkbox" id="bitRecientes" checked> Más recientes primero</label></div>
+    <ol id="bitLista" class="bit-lista"></ol>
+</dialog>
 </body>
 </html>
