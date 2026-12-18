@@ -271,6 +271,8 @@
                 <select id="fEstadoProceso"><option value="">Todos</option></select></div>
             <div class="filtro"><label for="fTareaPendiente">Tiene pendiente (cualquier posición)</label>
                 <select id="fTareaPendiente"><option value="">Cualquiera</option></select></div>
+            <div class="filtro"><label for="fEtapaActual">Etapa actual</label>
+                <select id="fEtapaActual"><option value="">Todas</option></select></div>
             <div class="filtro"><label for="fFrescura">Última novedad (Observaciones)</label>
                 <select id="fFrescura"><option value="">Cualquiera</option></select></div>
             <div class="filtro"><label for="fBuscarNovedad">Buscar en la última novedad</label>
@@ -699,7 +701,7 @@ function pintarParametros() {
     localStorage.setItem(LLAVE_PARAM, JSON.stringify(param));
     recalcular();
 }));
-['fDesde', 'fHasta', 'fEstadoProceso', 'fTareaPendiente', 'fFrescura'].forEach(id => document.getElementById(id).addEventListener('change', recalcular));
+['fDesde', 'fHasta', 'fEstadoProceso', 'fTareaPendiente', 'fEtapaActual', 'fFrescura'].forEach(id => document.getElementById(id).addEventListener('change', recalcular));
 // La búsqueda espera 250 ms después de la última tecla: recalcular en cada letra haría la escritura lenta.
 let esperaBusqueda = null;
 document.getElementById('fBuscarNovedad').addEventListener('input', () => {
@@ -1203,6 +1205,16 @@ function celdaNovedad(nov) {
     return `${nov.etiqueta ? `<div class="fecha-nov ${clase}">${esc(nov.etiqueta)}${hace ? ` · ${hace}` : ''}${clase ? ' ⚠️' : ''}</div>` : ''}<span title="${esc(nov.texto)}">${esc(corto)}</span>`;
 }
 
+/** Opciones del filtro "Etapa actual", en el orden del proceso y con su conteo (conserva la elección). */
+function pintarOpcionesEtapa(todas) {
+    const sel = document.getElementById('fEtapaActual'), actual = sel.value;
+    const orden = ['Sin activar', ...ETAPAS.map(e => e.nombre), 'En bodega (por confirmar)'];
+    const conteo = orden.map(n => [n, todas.filter(a => a.etapaNombre === n).length]).filter(([, c]) => c);
+    sel.innerHTML = '<option value="">Todas</option>' + conteo.map(([n, c]) =>
+        `<option value="${esc(n)}">${esc(n)} (${c})</option>`).join('');
+    sel.value = conteo.some(([n]) => n === actual) ? actual : '';
+}
+
 /** Opciones del filtro de antigüedad con su conteo (conserva la elección). */
 function pintarOpcionesFrescura(todas) {
     const sel = document.getElementById('fFrescura'), actual = sel.value;
@@ -1224,12 +1236,14 @@ function pintarActivas(act, ref) {
     });
     pintarResumenEstados(todas);
     pintarOpcionesFrescura(todas);
+    pintarOpcionesEtapa(todas);
+    const fEta = document.getElementById('fEtapaActual').value;
     const fEst = document.getElementById('fEstadoProceso').value;
     const fTar = document.getElementById('fTareaPendiente').value;
     const fFre = document.getElementById('fFrescura').value;
     const fBus = normalizarBusqueda(document.getElementById('fBuscarNovedad').value);
     const analizadas = todas.filter(a => (!fEst || a.estadoProceso === fEst) && (!fTar || a.todasPendientes.includes(fTar))
-            && (!fFre || a.frescura === fFre) && (!fBus || normalizarBusqueda(a.novedad?.texto).includes(fBus)))
+            && (!fEta || a.etapaNombre === fEta) && (!fFre || a.frescura === fFre) && (!fBus || normalizarBusqueda(a.novedad?.texto).includes(fBus)))
         .sort((a, b) => ESTADO[b.estado].peso - ESTADO[a.estado].peso || (b.desfase ?? -999) - (a.desfase ?? -999));
     exportable.activas = analizadas;
 
