@@ -46,6 +46,8 @@
     thead tr.mediana th { top: var(--alto-dos, 80px); background: #fffbeb; font-weight: 600; color: #6b7280; }
     th.grupo-fecha { background: #f1f5f9; }
     th.grupo-desfase { background: #eef4ff; color: var(--azul); }
+    /* Segunda línea del encabezado: qué columnas se restan. Más pequeña y con salto de línea para que quepa en celular. */
+    th .formula { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; color: var(--texto-2); white-space: normal; min-width: 10em; line-height: 1.25; }
     th.total, td.total { background: #ecfdf5 !important; font-weight: 700; }
     thead tr.promedio th.mayor { background: #fde2e2; color: #991b1b; }
     td.num, th.num { text-align: right; }
@@ -160,17 +162,22 @@ const FECHAS = [
  *  - Un negativo (el paso ocurrió antes que el anterior) es un dato a revisar: se marca con ⚠️ y no entra
  *    al promedio ni a la mediana. Lo mismo vale para el ciclo total.
  */
+/** "F. entrega proveedor − F. pago final": las mismas columnas de fecha del cuadro, para que se vea qué se resta. */
+function formulaDe(d) {
+    const nombre = id => { const n = FECHAS.find(f => f.id === id).nombre; return n[0].toLowerCase() + n.slice(1); };   // conserva "DIAN"
+    return `F. ${nombre(d.hasta)} − F. ${nombre(d.desde)}`;
+}
 const DESFASES_BASE = [
-    { id: 'correccion', desde: 'doc', hasta: 'dcor', nombre: 'Corrección de documentos', formula: 'documentos corregidos − documentos' },
-    { id: 'entrega', desde: 'pfin', hasta: 'ent', nombre: 'Entrega proveedor', formula: 'entrega proveedor − pago final' },
-    { id: 'salida', desde: 'ent', hasta: 'sal', nombre: 'Salida de origen', formula: 'salida origen − entrega proveedor' },
-    { id: 'transito', desde: 'sal', hasta: 'pto', nombre: 'Tránsito internacional', formula: 'llegada a puerto − salida origen' },
-    { id: 'dian', desde: 'pto', hasta: 'dian', nombre: 'Liberación DIAN', formula: 'liberación DIAN − llegada a puerto' },
-    { id: 'levante', desde: 'dian', hasta: 'lev', nombre: 'Levante', formula: 'levante − liberación DIAN' },
-    { id: 'salida_puerto', desde: 'lev', hasta: 'stra', nombre: 'Salida de puerto', formula: 'salida transporte − levante' },
-    { id: 'bodega', desde: 'stra', hasta: 'bod', nombre: 'Llegada a bodega', formula: 'llegada a bodega − salida transporte' },
-    { id: 'total', desde: 'act', hasta: 'bod', nombre: 'Ciclo total', formula: 'bodega − activación', total: true },
-].map(d => ({ ...d, sinNegativos: true }));
+    { id: 'correccion', desde: 'doc', hasta: 'dcor', nombre: 'Corrección de documentos' },
+    { id: 'entrega', desde: 'pfin', hasta: 'ent', nombre: 'Entrega proveedor' },
+    { id: 'salida', desde: 'ent', hasta: 'sal', nombre: 'Salida de origen' },
+    { id: 'transito', desde: 'sal', hasta: 'pto', nombre: 'Tránsito internacional' },
+    { id: 'dian', desde: 'pto', hasta: 'dian', nombre: 'Liberación DIAN' },
+    { id: 'levante', desde: 'dian', hasta: 'lev', nombre: 'Levante' },
+    { id: 'salida_puerto', desde: 'lev', hasta: 'stra', nombre: 'Salida de puerto' },
+    { id: 'bodega', desde: 'stra', hasta: 'bod', nombre: 'Llegada a bodega' },
+    { id: 'total', desde: 'act', hasta: 'bod', nombre: 'Ciclo total', total: true },
+].map(d => ({ ...d, sinNegativos: true, formula: formulaDe(d) }));
 
 /**
  * Desfases que se muestran: solo los que tienen sus dos fechas en los embarques que se están viendo.
@@ -350,7 +357,7 @@ function pintar() {
     const thDesf = (fila) => DESFASES.map(d => {
         const r = res[d.id];
         const clase = `grupo-desfase num ${d.total ? 'total' : ''} ${fila === 1 && mayor && d.id === mayor.id ? 'mayor' : ''}`;
-        const contenido = fila === 0 ? `Δ ${esc(d.nombre)}<div class="muted">${esc(d.formula)}</div>`
+        const contenido = fila === 0 ? `Δ ${esc(d.nombre)}<span class="formula">(${esc(d.formula)})</span>`
             : fila === 1 ? (r.prom == null ? '—' : `${fmt1(r.prom)} d${mayor && d.id === mayor.id ? ' ▲' : ''}`)
             : (r.med == null ? '—' : `${fmt1(r.med)} d <span class="muted">(n=${r.n})</span>`);
         return `<th class="${clase}" title="${esc(`${d.nombre}: ${d.formula}`)}">${contenido}</th>`;
