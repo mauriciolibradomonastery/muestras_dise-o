@@ -182,9 +182,7 @@
         <span id="selloDatos" class="sello-datos"></span>
         <button class="btn-claro" id="btnSincronizar" onclick="sincronizarAhora()" hidden
             title="Trae ya los cambios del informe de Drive (máximo una vez por minuto)">⚡ Sincronizar ahora</button>
-        <button class="btn-claro" onclick="cargarDatos()">🔄 Actualizar pantalla</button>
         <a class="btn-claro btn-enlace" href="desfases.html" target="_blank" rel="noopener" title="Abre en una pestaña nueva el cuadro con todas las fechas y los días entre cada paso">📊 Cuadro de desfases</a>
-        <button class="btn-claro" onclick="exportarExcel()">📥 Exportar Excel</button>
         <button class="btn-claro" id="btnSalir" onclick="cerrarSesion()">🚪 Cerrar sesión</button>
     </div>
 </div>
@@ -786,7 +784,7 @@ function pintarSello() {
 const MOTIVOS_SYNC = {
     sesion_invalida: 'Tu sesión venció. Vuelve a iniciar sesión.',
     muy_seguido: 'Alguien sincronizó hace menos de un minuto. Espera un momento y vuelve a intentar.',
-    en_curso: 'Ya hay una sincronización en curso. En unos segundos pulsa "Actualizar pantalla".',
+    en_curso: 'Ya hay una sincronización en curso. La pantalla se actualizará sola en unos minutos.',
     error: 'El sincronizador falló al leer el informe. El detalle quedó en Apps Script → Ejecuciones.',
 };
 
