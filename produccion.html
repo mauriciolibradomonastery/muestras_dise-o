@@ -842,6 +842,8 @@ const ORDEN_GENERO_PART = ['MEN', 'WOMEN'];
 const GENEROS_OCULTOS_PART = new Set(['KIDS', 'VARIOS']);
 /** Nombres bonitos del origen. Copia propia: NOMBRE_ORIGEN se declara más abajo y aún no existe
  *  cuando verSeccion('resumen') pinta por primera vez (daría ReferenceError). */
+/** Líneas del departamento de calzado y accesorios (el resto, PRENDAS y PRENDAS SET, es el de prendas). */
+const LINEAS_CALZ_ACC_PART = new Set(['CALZADO', 'ACCESORIOS']);
 const NOMBRE_ORIGEN_PART = { CHINA: 'China', PERU: 'Perú', TURQUIA: 'Turquía', COLOMBIA: 'Colombia', PORTUGAL: 'Portugal' };
 
 /**
@@ -855,10 +857,10 @@ const unidadesFila = f => esIngresada(f) ? totalIngresado(f) : num(f.unidades_pr
  * Agrupa filas por un campo y calcula unidades, referencias distintas y % de participación.
  * @param {Array<object>} lista - filas ya filtradas
  * @param {'origen'|'genero'} campo
- * @returns {{ grupos: Array<{nombre: string, unidades: number, refs: number, pct: number}>, total: number, refsTotal: number }}
+ * @returns {{ grupos: Array<{nombre: string, unidades: number, refs: number, pct: number, calzAcc: number}>, total: number, refsTotal: number }}
  */
 function resumirPor(lista, campo) {
-    /** @type {Map<string, {unidades: number, refs: Set<string>}>} */
+    /** @type {Map<string, {unidades: number, refs: Set<string>, calzAcc: number}>} */
     const mapa = new Map();
     const refsTotal = new Set();
     let total = 0;
@@ -871,14 +873,16 @@ function resumirPor(lista, campo) {
         if (campo === 'genero' && GENEROS_OCULTOS_PART.has(nombre)) continue;
         const u = unidadesFila(f);
         const ref = (f.descripcion ?? '').toString().trim().toUpperCase();
-        if (!mapa.has(nombre)) mapa.set(nombre, { unidades: 0, refs: new Set() });
+        if (!mapa.has(nombre)) mapa.set(nombre, { unidades: 0, refs: new Set(), calzAcc: 0 });
         const g = mapa.get(nombre);
         g.unidades += u;
+        // Parte de esas unidades que es del departamento de calzado y accesorios (columna "linea").
+        if (LINEAS_CALZ_ACC_PART.has((f.linea ?? '').toString().trim().toUpperCase())) g.calzAcc += u;
         total += u;
         if (ref) { g.refs.add(ref); refsTotal.add(ref); }
     }
     const grupos = [...mapa.entries()].map(([nombre, g]) => ({
-        nombre, unidades: g.unidades, refs: g.refs.size,
+        nombre, unidades: g.unidades, refs: g.refs.size, calzAcc: g.calzAcc,
         pct: total ? g.unidades / total * 100 : 0,
     }));
     return { grupos, total, refsTotal: refsTotal.size };
@@ -889,7 +893,7 @@ function resumirPor(lista, campo) {
  * @param {string} idTabla
  * @param {ReturnType<typeof resumirPor>} r
  * @param {(a: object, b: object) => number} orden
- * @param {(nombre: string) => string} etiqueta
+ * @param {(nombre: string, g: object) => string} etiqueta - recibe el nombre y el grupo completo
  */
 function pintarTablaPart(idTabla, r, orden, etiqueta) {
     const cuerpo = document.querySelector(`#${idTabla} tbody`);
@@ -899,7 +903,7 @@ function pintarTablaPart(idTabla, r, orden, etiqueta) {
     }
     cuerpo.innerHTML = r.grupos.sort(orden).map(g => `
         <tr>
-            <td>${esc(etiqueta(g.nombre))}</td>
+            <td>${esc(etiqueta(g.nombre, g))}</td>
             <td class="num">${fmt(g.unidades)}</td>
             <td class="num">${fmt(g.refs)}</td>
             <td class="num"><span class="pista-mini"><i style="width:${g.pct.toFixed(1)}%"></i></span>${g.pct.toFixed(1)}%</td>
@@ -936,12 +940,14 @@ function pintarParticipacion() {
             n => NOMBRE_ORIGEN_PART[n] || n);
         pintarTablaPart('tablaPartGenero', resumirPor(lista, 'genero'),
             (a, b) => posGenero(a.nombre) - posGenero(b.nombre) || porUnidades(a, b),
-            n => n === 'MEN' ? 'MEN (incluye unisex)' : n);
+            // Entre paréntesis, cuántas de esas unidades son de calzado y accesorios (en MEN incluye lo unisex).
+            (n, g) => `${n} (${fmt(g.calzAcc)} und. calzado y accesorios)`);
 
         nota.textContent = 'Responde a los filtros, al mes elegido en el gráfico y a la sección del menú. '
             + 'Unidades: ingresadas = reales + excedentes + segundas; pendientes = preventa (las mismas reglas de las tarjetas de arriba). '
             + 'Una referencia es una descripción; cada referencia tiene un solo origen y un solo género, por eso el total de referencias es la suma de las filas. '
-            + 'En la tabla de género, lo UNISEX (accesorios y calzado) se suma a MEN, y KIDS y VARIOS (excedentes Horsebeat) no se cuentan; '
+            + 'En la tabla de género, el dato entre paréntesis son las unidades de calzado y accesorios que ya están dentro del total de ese género; '
+            + 'lo UNISEX (accesorios y calzado) se suma a MEN, y KIDS y VARIOS (excedentes Horsebeat) no se cuentan; '
             + 'por eso su total es un poco menor que el de la tabla por origen.';
     } catch (err) {
         console.error('[produccion] No se pudo calcular la participación por origen/género:', err);
