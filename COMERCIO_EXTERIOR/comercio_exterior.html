@@ -1089,7 +1089,8 @@ function analizarActiva(e, ref) {
     let idx = -1;
     HITOS.forEach((h, i) => { if (e.f[h] && e.f[h] <= HOY) idx = i; });
     const alertas = [];
-    const ident = `${e.tipo_operacion === 'Exportación' ? 'Exportación a ' + (e.destino || '?') : e.hoja === 'CI Blu' ? 'CI Blu' : 'Importación'} · ${e.no_impo ? 'Impo ' + e.no_impo + ' · ' : ''}${e.proveedor || 'Sin proveedor'}`;
+    const factura = e.factura || e.crudo?.['factura - referencia'] || null;
+    const ident = `${e.tipo_operacion === 'Exportación' ? 'Exportación a ' + (e.destino || '?') : e.hoja === 'CI Blu' ? 'CI Blu' : 'Importación'} · ${e.no_impo ? 'Impo ' + e.no_impo + ' · ' : ''}${e.proveedor || 'Sin proveedor'}${factura ? ' · Factura ' + factura : ''}`;
 
     if (idx === -1) {
         return { ...e, ident, etapaIdx: -1, etapaNombre: 'Sin activar', diasEtapa: null, med: null, lento: null,
