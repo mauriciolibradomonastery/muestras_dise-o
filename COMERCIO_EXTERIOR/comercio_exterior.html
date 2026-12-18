@@ -388,7 +388,8 @@
             <li><span class="punto" style="background:var(--etapa-1)"></span><b>E1 Producción a entrega del proveedor:</b> Fecha activación → Fecha entrega proveedor.</li>
             <li><span class="punto" style="background:var(--etapa-2)"></span><b>E2 Entrega a zarpe:</b> Fecha entrega proveedor → Fecha de salida (origen).</li>
             <li><span class="punto" style="background:var(--etapa-3)"></span><b>E3 Tránsito internacional:</b> Fecha de salida → Fecha de llegada a puerto.</li>
-            <li><span class="punto" style="background:var(--etapa-4)"></span><b>E4 Puerto a bodega:</b> llegada a puerto → llegada a bodega (nacionalización, levante y transporte).</li>
+            <li><span class="punto" style="background:var(--etapa-4)"></span><b>E4 Puerto a bodega:</b> llegada a puerto → llegada a bodega (nacionalización, levante y transporte).
+                El proceso de aduana se mide aparte en el cuadro de desfases: fecha de levante − fecha de llegada a puerto.</li>
             <li><b>Total:</b> Fecha activación → llegada a bodega.</li>
         </ul>
         <p><b>Mediana</b> = el embarque típico (la mitad tarda menos). <b>Escenario lento</b> = percentil configurable (por defecto 90%: 9 de cada 10 tardan menos).
@@ -398,7 +399,7 @@
             Semáforo: 🔴 lleva más días que el escenario lento, o la fecha estimada de bodega ya pasó · 🟡 supera la mediana + tolerancia,
             o la proyección llega después de la fecha estimada · 🟢 dentro de lo normal.</p>
         <p><b>Estado del proceso (activas):</b> el informe es un consecutivo de tareas (activación, documentos, pago final,
-            entrega del proveedor, cotización, asignación, recogida, reserva, salida, llegada a puerto, liberación DIAN, aduana, impuestos,
+            entrega del proveedor, cotización, asignación, recogida, reserva, salida, llegada a puerto, liberación DIAN, impuestos,
             levante, salida de transporte, bodega). Un campo sin fecha (o con PENDIENTE) es una tarea pendiente; "No Aplica" se salta.
             El estado es la primera tarea pendiente después de la última tarea ya cumplida; si esa tarea tiene una fecha futura, aparece como programada.
             Las tareas vacías que quedaron más atrás se muestran como "otras sin fecha".</p>
@@ -490,7 +491,9 @@ const TAREAS = [
     ['fecha de salida origen', 'Salida de origen'],
     ['fecha de llegada a puerto', 'Llegada a puerto'],
     ['fecha liberacion dian', 'Liberación DIAN'],
-    ['fecha proceso aduana', 'Proceso aduana'],
+    // "Fecha proceso aduana" se retira del informe (decisión del usuario 2026-12-18): el tiempo de aduana
+    // ya no es una tarea con fecha propia, se calcula en desfases.html como levante − llegada a puerto.
+    // Si siguiera en esta lista, al borrar la columna del Drive todos los embarques quedarían "pendientes por aduana".
     ['fecha pago impuestos', 'Pago impuestos'],
     ['fecha levante', 'Levante'],
     ['fecha salida transporte', 'Salida transporte'],

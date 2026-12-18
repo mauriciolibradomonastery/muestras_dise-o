@@ -125,7 +125,7 @@ Todas las páginas cargan `../sesion.js` con `data-login="index_comex.html"` y `
   - 🟢 A tiempo: el resto.
 - **Estado del proceso (`estadoProceso`):** es la primera tarea sin fecha después de la última tarea hecha.
   - Las tareas vacías anteriores se muestran como "Otras sin fecha".
-  - Orden de las tareas (`TAREAS`), igual al de las columnas del Excel y **sin anticipo**, por decisión del usuario: activación, documentos, pago final, entrega proveedor, cotización, asignación, recogida, reserva, salida, llegada a puerto, liberación DIAN, aduana, impuestos, levante, salida transporte, bodega.
+  - Orden de las tareas (`TAREAS`), igual al de las columnas del Excel y **sin anticipo**, por decisión del usuario: activación, documentos, pago final, entrega proveedor, cotización, asignación, recogida, reserva, salida, llegada a puerto, liberación DIAN, impuestos, levante, salida transporte, bodega.
 - **Última novedad (`ultimaNovedad`):** la última anotación con formato `Mes. día:` de Observaciones. El año se deduce.
   - Si no hay novedad hace más de 7 días (`DIAS_SIN_NOVEDAD`), sale una alerta.
   - La bitácora completa se abre en un `<dialog>`.
@@ -140,6 +140,7 @@ Todas las páginas cargan `../sesion.js` con `data-login="index_comex.html"` y `
 ### Cuadro de desfases (`desfases.html`)
 - **Columnas:** las fechas siguen el orden de `FECHAS`, con llaves alternativas porque las activas y el consolidado no tienen los mismos encabezados.
 - **Desfase:** son los días entre columnas visibles consecutivas. El anticipo está marcado `fueraDelCalculo`.
+- **Proceso de aduana (2026-12-18):** la columna "Fecha proceso aduana" se retira del informe. El tiempo de aduana se calcula como `fecha levante − fecha de llegada a puerto` (desfase `aduana`, marcado `tramo`). Solo aparece si las dos columnas tienen datos en la vista, y no entra en "el paso que más demora" porque repite los días de DIAN, impuestos y levante. El sync y el SQL no dependían de esa columna: no cambian.
 - **Promedio y mediana:** salen con su n, y las fechas futuras no entran en ellos.
 - **Vista guardada:** se guarda en `localStorage` con la clave `comex_desfases_vista_v1`.
 
