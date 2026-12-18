@@ -59,10 +59,13 @@
     .filtro input, .filtro select { padding: 7px 9px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; }
     .filtro input[type=number] { width: 80px; }
     /* Filtros desplegables de selección múltiple */
-    .desplegable { position: relative; min-width: 190px; }
+    .desplegable { position: relative; min-width: 165px; }
+    .btn-limpiar { padding: 7px 12px; border: 1px solid #fca5a5; background: #fff5f5; color: #991b1b; border-radius: 8px;
+        font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .btn-limpiar:hover { background: #fee2e2; }
     .desplegable > summary { list-style: none; cursor: pointer; padding: 7px 30px 7px 11px; border: 1px solid #d1d5db;
         border-radius: 8px; background: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-        max-width: 240px; position: relative; }
+        max-width: 200px; position: relative; }
     .desplegable > summary::-webkit-details-marker { display: none; }
     .desplegable > summary::after { content: '▾'; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #6b7280; }
     .desplegable[open] > summary { border-color: #257de0; box-shadow: 0 0 0 2px rgba(37, 125, 224, .15); }
@@ -215,6 +218,10 @@
         <div class="filtro">
             <span class="rotulo">Factura - referencia</span>
             <details class="desplegable"><summary data-resumen="fFactura">Todos</summary><div class="panel"><input type="search" class="buscar-opcion" data-buscar="fFactura" placeholder="Buscar…" aria-label="Buscar en Factura - referencia"><div class="acciones"><button type="button" data-todos="fFactura">Seleccionar todos</button><button type="button" data-ninguno="fFactura">Quitar todos</button></div><div class="chips" id="fFactura"></div></div></details>
+        </div>
+        <div class="filtro filtro-limpiar">
+            <span class="rotulo">&nbsp;</span>
+            <button type="button" class="btn-limpiar" id="btnLimpiarFiltros" title="Deja todos los filtros en Todos/Cualquiera">🧹 Limpiar filtros</button>
         </div>
     </div>
     <details class="parametros">
@@ -923,6 +930,19 @@ document.getElementById('bitCerrar').addEventListener('click', () => document.ge
 // Clic en el fondo oscuro (fuera de la ventana) también cierra
 document.getElementById('dlgBitacora').addEventListener('click', ev => {
     if (ev.target.id === 'dlgBitacora') ev.target.close();
+});
+
+// Limpiar TODOS los filtros (no toca los supuestos del cálculo: esos son configuración, no filtros)
+document.getElementById('btnLimpiarFiltros').addEventListener('click', () => {
+    document.querySelectorAll('.chips input[type=checkbox]').forEach(c => { c.checked = true; });
+    document.querySelectorAll('.buscar-opcion').forEach(i => { i.value = ''; });
+    document.querySelectorAll('.desplegable .chip').forEach(l => { l.hidden = false; });
+    document.querySelectorAll('details.desplegable[open]').forEach(d => { d.open = false; });
+    ['fEstadoProceso', 'fTareaPendiente', 'fEtapaActual', 'fFrescura', 'fBuscarNovedad', 'fDesde', 'fHasta']
+        .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    Object.values(IDS_FILTROS).forEach(actualizarResumen);
+    log.info('Filtros restablecidos');
+    guardarYRecalcular();
 });
 
 // Buscador dentro de los desplegables largos (Proveedor, Factura)
