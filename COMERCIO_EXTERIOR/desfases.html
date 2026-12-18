@@ -108,7 +108,8 @@
     El anticipo se muestra pero no entra al cálculo (se paga antes de la activación y no hace parte de la secuencia).
     Si falta una de las dos fechas, el desfase queda vacío y no entra al promedio.
     Solo aparecen las columnas que tienen datos: el consolidado de finalizadas no trae cotización, asignación, recogida, DIAN, levante ni salida de transporte, así que ahí los desfases saltan al paso anterior que sí existe.
-    El <b>proceso de aduana</b> no tiene columna propia: se calcula como <b>fecha de levante − fecha de llegada a puerto</b> y aparece junto al ciclo total (no compite como paso, porque esos días ya están en los pasos de DIAN, impuestos y levante).
+    El <b>proceso de aduana</b> no tiene columna propia: se calcula como <b>fecha de levante − fecha de llegada a puerto</b>, con una columna para importaciones y otra para exportaciones (nunca un solo número mezclado), junto al ciclo total. No compite como paso, porque esos días ya están en los pasos de DIAN, impuestos y levante.
+    En aduana, un valor negativo (⚠️) es un <b>dato a revisar</b> (levante anterior a la llegada a puerto): se muestra, pero no entra al promedio ni a la mediana.
     Los desfases hacia una fecha futura (programada) se muestran en gris y tampoco entran al promedio, porque aún no han pasado.
     Un valor negativo (rojo) indica que el paso ocurrió antes que el anterior (por ejemplo, un anticipo pagado antes de la activación).
     Celda amarilla: el embarque supera el promedio de ese paso en más del doble.
@@ -161,20 +162,26 @@ const FECHAS = [
  * contra una columna que no existe, todos esos desfases quedarían vacíos y se perdería el tramo completo.
  * @param {{ id: string, nombre: string }[]} columnas
  */
-function definirDesfases(columnas) {
+function definirDesfases(columnas, lista) {
     const hay = id => columnas.some(c => c.id === id);
+    // Proceso de aduana (decisión del usuario 2026-12-18): ya no es una columna del informe, se calcula como
+    // levante − llegada a puerto, para importaciones Y exportaciones, pero con un indicador por tipo: en exportación
+    // el levante puede hacerse en Colombia antes de zarpar, así que mezclar los dos tipos daría un número sin sentido.
+    // Es un tramo que agrupa varios pasos (DIAN, impuestos, levante): se muestra junto al ciclo total y NO compite
+    // en "el paso que más demora", para no contar los mismos días dos veces.
+    const aduana = !(hay('pto') && hay('lev')) ? [] : TIPOS_ADUANA
+        .filter(t => lista.some(f => f.e.tipo_operacion === t.tipo && f.fechas.pto.iso && f.fechas.lev.iso))
+        .map(t => ({ id: `aduana_${t.sufijo}`, desde: 'pto', hasta: 'lev', tipo: t.tipo, tramo: true, sinNegativos: true,
+            nombre: `Proceso de aduana · ${t.tipo.toLowerCase()} (levante − llegada a puerto)` }));
     return [
         ...columnas.slice(1).map((f, i) => ({ id: `${columnas[i].id}_${f.id}`, desde: columnas[i].id, hasta: f.id,
             nombre: `${f.nombre} − ${columnas[i].nombre}` })),
-        // Proceso de aduana (decisión del usuario 2026-12-18): ya no es una columna del informe, se calcula.
-        // Es un tramo que agrupa varios pasos (DIAN, impuestos, levante): se muestra como resumen, como el ciclo
-        // total, y NO compite en "el paso que más demora" para no contar los mismos días dos veces.
-        ...(hay('pto') && hay('lev')
-            ? [{ id: 'aduana', desde: 'pto', hasta: 'lev', nombre: 'Proceso de aduana (levante − llegada a puerto)', tramo: true }]
-            : []),
+        ...aduana,
         { id: 'total', desde: 'act', hasta: 'bod', nombre: 'Ciclo total (bodega − activación)', total: true },
     ];
 }
+/** Un indicador de aduana por tipo de operación (nunca un solo número mezclado). */
+const TIPOS_ADUANA = [{ tipo: 'Importación', sufijo: 'imp' }, { tipo: 'Exportación', sufijo: 'exp' }];
 
 const HOY = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
 const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -241,6 +248,7 @@ function prepararFila(e) {
 
 /** Días entre dos fechas de la fila (null si falta alguna). futuro = alguna fecha aún no ha pasado. */
 function desfaseDe(fila, d) {
+    if (d.tipo && fila.e.tipo_operacion !== d.tipo) return null;   // aduana: cada embarque solo en la columna de su tipo
     const a = fila.fechas[d.desde].iso, b = fila.fechas[d.hasta].iso;
     if (!a || !b) return null;
     return { dias: diaNum(b) - diaNum(a), futuro: a > HOY || b > HOY };
@@ -289,18 +297,32 @@ function visibles() {
 /** Promedio y mediana de cada desfase (solo valores reales: sin vacíos ni fechas futuras). */
 function resumen(lista, DESFASES) {
     return Object.fromEntries(DESFASES.map(d => {
-        const v = lista.map(f => desfaseDe(f, d)).filter(x => x && !x.futuro).map(x => x.dias).sort((a, b) => a - b);
+        const reales = lista.map(f => desfaseDe(f, d)).filter(x => x && !x.futuro);
+        // Aduana: un negativo (levante antes de la llegada a puerto) es un dato a revisar, no un tiempo:
+        // se marca en la tabla y se deja fuera del promedio y la mediana (revisar = cuántos quedaron fuera).
+        const v = reales.filter(x => !(d.sinNegativos && x.dias < 0)).map(x => x.dias).sort((a, b) => a - b);
+        const revisar = reales.length - v.length;
         const n = v.length;
         const prom = n ? v.reduce((s, x) => s + x, 0) / n : null;
         const med = n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : null;
-        return [d.id, { prom, med, n }];
+        return [d.id, { prom, med, n, revisar }];
     }));
+}
+
+/** Frase del hallazgo con la mediana de aduana por tipo, su n y los datos a revisar. */
+function textoAduana(DESFASES, res) {
+    const partes = DESFASES.filter(d => d.tramo).map(d => {
+        const r = res[d.id];
+        const base = r.n ? `${esc(d.tipo.toLowerCase())}: mediana <b>${fmt1(r.med)} días</b> (n=${r.n})` : `${esc(d.tipo.toLowerCase())}: sin datos válidos`;
+        return r.revisar ? `${base}, ${r.revisar} negativo${r.revisar === 1 ? '' : 's'} a revisar` : base;
+    });
+    return partes.length ? ` Proceso de aduana (levante − llegada a puerto) · ${partes.join(' · ')}.` : '';
 }
 
 function pintar() {
     const lista = visibles();
     const FECHAS_VIS = columnasConDatos(lista);
-    const DESFASES = definirDesfases(FECHAS_VIS.filter(f => !f.fueraDelCalculo));
+    const DESFASES = definirDesfases(FECHAS_VIS.filter(f => !f.fueraDelCalculo), lista);
     const res = resumen(lista, DESFASES);
     const pasos = DESFASES.filter(d => !d.total && !d.tramo && res[d.id].prom != null);
     const mayor = pasos.length ? pasos.reduce((a, b) => (res[b.id].prom > res[a.id].prom ? b : a)) : null;
@@ -316,8 +338,7 @@ function pintar() {
               `${fmt1(res[mayor.id].prom)} días (con ${res[mayor.id].n} embarques que tienen ambas fechas). ` +
               `Le siguen ${top3.slice(1).map(d => `${esc(d.nombre)} (${fmt1(res[d.id].prom)} d)`).join(' y ') || '—'}. ` +
               `Ciclo total promedio: <b>${fmt1(res.total.prom)} días</b>.` +
-              (res.aduana?.n ? ` Proceso de aduana (levante − llegada a puerto): mediana <b>${fmt1(res.aduana.med)} días</b> ` +
-                  `con ${res.aduana.n} embarque${res.aduana.n === 1 ? '' : 's'}.` : '')
+              textoAduana(DESFASES, res)
             : `<b>${lista.length} embarques ${esc(etiqueta)}.</b> Ningún paso tiene las dos fechas cumplidas todavía.`;
 
     // Encabezados: 3 filas (títulos, promedio, mediana). Fechas solo tienen título.
@@ -348,7 +369,10 @@ function pintar() {
             const prom = res[d.id].prom;
             const alto = !x.futuro && prom != null && prom > 0 && x.dias > 2 * prom && x.dias - prom >= 5;
             const clase = ['num', d.total || d.tramo ? 'total' : '', x.futuro ? 'futuro' : '', x.dias < 0 ? 'negativo' : '', alto ? 'alto' : ''].join(' ');
-            return `<td class="${clase}" title="${x.futuro ? 'Incluye una fecha futura: no entra al promedio' : ''}">${x.dias}</td>`;
+            const revisar = d.sinNegativos && x.dias < 0 && !x.futuro;
+            const nota = x.futuro ? 'Incluye una fecha futura: no entra al promedio'
+                : revisar ? 'Dato a revisar: el levante es anterior a la llegada a puerto. No entra al promedio ni a la mediana.' : '';
+            return `<td class="${clase}" title="${nota}">${x.dias}${revisar ? ' ⚠️' : ''}</td>`;
         }).join('');
         return `<tr>
             <td class="f1 fija">${esc(e.pais_origen || '—')}</td>
@@ -402,7 +426,7 @@ document.getElementById('btnExcel').addEventListener('click', () => {
     try {
         const lista = visibles();
         const FECHAS_VIS = columnasConDatos(lista);
-        const DESFASES = definirDesfases(FECHAS_VIS.filter(f => !f.fueraDelCalculo));
+        const DESFASES = definirDesfases(FECHAS_VIS.filter(f => !f.fueraDelCalculo), lista);
         const res = resumen(lista, DESFASES);
         const fila = f => ({
             Estado: f.e.estado, Pestana: f.e.hoja, Origen: f.e.pais_origen, 'No. Impo': f.e.no_impo, Proveedor: f.e.proveedor,

@@ -140,7 +140,7 @@ Todas las páginas cargan `../sesion.js` con `data-login="index_comex.html"` y `
 ### Cuadro de desfases (`desfases.html`)
 - **Columnas:** las fechas siguen el orden de `FECHAS`, con llaves alternativas porque las activas y el consolidado no tienen los mismos encabezados.
 - **Desfase:** son los días entre columnas visibles consecutivas. El anticipo está marcado `fueraDelCalculo`.
-- **Proceso de aduana (2026-12-18):** la columna "Fecha proceso aduana" se retira del informe. El tiempo de aduana se calcula como `fecha levante − fecha de llegada a puerto` (desfase `aduana`, marcado `tramo`). Solo aparece si las dos columnas tienen datos en la vista, y no entra en "el paso que más demora" porque repite los días de DIAN, impuestos y levante. El sync y el SQL no dependían de esa columna: no cambian.
+- **Proceso de aduana (2026-12-18):** la columna "Fecha proceso aduana" se retira del informe. El tiempo de aduana se calcula como `fecha levante − fecha de llegada a puerto` para importaciones y exportaciones, con un desfase por tipo (`aduana_imp`, `aduana_exp`, marcados `tramo`); nunca un número mezclado. Los negativos (`sinNegativos`) se marcan ⚠️ como dato a revisar y quedan fuera de promedio y mediana (`revisar` cuenta cuántos). Cada columna solo aparece si la vista tiene embarques de ese tipo con las dos fechas, y no entra en "el paso que más demora" porque repite los días de DIAN, impuestos y levante. El sync y el SQL no dependían de esa columna: no cambian.
 - **Promedio y mediana:** salen con su n, y las fechas futuras no entran en ellos.
 - **Vista guardada:** se guarda en `localStorage` con la clave `comex_desfases_vista_v1`.
 
