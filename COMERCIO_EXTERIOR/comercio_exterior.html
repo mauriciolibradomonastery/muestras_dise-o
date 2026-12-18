@@ -93,6 +93,16 @@
     .kpi .titulo { font-size: 12px; color: var(--texto-2); font-weight: 600; }
     .kpi .valor { font-size: 28px; font-weight: 700; color: #111827; margin-top: 4px; }
     .kpi .nota { font-size: 11.5px; color: var(--texto-2); margin-top: 2px; }
+    /* Tarjetas de activas que filtran la tabla: son <button> para que funcionen con teclado y en celular */
+    button.kpi { font: inherit; text-align: left; width: 100%; cursor: pointer; touch-action: manipulation;
+        transition: border-color .15s, box-shadow .15s; }
+    button.kpi:hover { border-color: #93c5fd; }
+    button.kpi:focus-visible { outline: 3px solid #257de0; outline-offset: 2px; }
+    button.kpi.activa { border: 2px solid #257de0; box-shadow: 0 0 0 3px rgba(37, 125, 224, .15); padding: 13px 15px; }
+    button.kpi.activa .titulo::after { content: ' · filtrando'; color: #257de0; }
+    .aviso-filtro { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #eff6ff; border: 1px solid #bfdbfe;
+        border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-size: 13px; }
+    .aviso-filtro button { font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 6px; border: 1px solid #93c5fd; background: #fff; cursor: pointer; }
 
     .rejilla-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
     @media (max-width: 1000px) { .rejilla-2 { grid-template-columns: 1fr; } }
@@ -253,7 +263,7 @@
 
 <!-- ============================ ACTIVAS ============================ -->
 <section id="secActivas" class="seccion visible">
-    <div class="kpis" id="kpisActivas"></div>
+    <div class="kpis" id="kpisActivas" role="group" aria-label="Filtrar la tabla de embarques activos por tarjeta"></div>
     <div class="hallazgo" id="hallazgoActivas"></div>
 
     <div class="rejilla-2">
@@ -296,6 +306,7 @@
         <h3>Embarques activos</h3>
         <p class="sub">"Días en la etapa" se compara con la mediana de los embarques finalizados de la misma vía.
             La llegada proyectada suma las medianas de las etapas que faltan.</p>
+        <div class="aviso-filtro" id="avisoTarjeta" hidden></div>
         <div class="tabla-scroll"><table id="tablaActivas"></table></div>
     </div>
 </section>
@@ -675,6 +686,19 @@ let ultimaSync = null;
 let param = leerParametros();
 const graficos = {};
 let exportable = { activas: [], finalizadas: [], calidad: [] };
+/**
+ * Tarjetas de activas como filtro de la tabla (pedido del usuario 2026-12-18).
+ * Cada regla es LA MISMA función para contar la tarjeta y para filtrar la tabla: así el número de la tarjeta
+ * siempre coincide con las filas que aparecen al oprimirla. '' = sin filtro de tarjeta.
+ * No se guarda en el navegador: al recargar la página se ven todas.
+ */
+const TARJETAS_ACTIVAS = {
+    critico: { titulo: '🔴 Atrasados', regla: a => a.estado === 'critico' },
+    alerta: { titulo: '🟡 En riesgo', regla: a => a.estado === 'alerta' },
+    ok: { titulo: '🟢 A tiempo', regla: a => a.estado === 'ok' },
+    vencida: { titulo: 'Fecha de bodega vencida', regla: a => Boolean(a.f.fecha_bodega && a.f.fecha_bodega < HOY) },
+};
+let filtroTarjeta = '';
 
 function leerParametros() {
     try {
@@ -936,6 +960,23 @@ document.getElementById('dlgBitacora').addEventListener('click', ev => {
     if (ev.target.id === 'dlgBitacora') ev.target.close();
 });
 
+// Tarjetas de activas: oprimir una filtra la tabla; oprimirla otra vez, "Embarques activos" o "Ver todos" lo quita.
+// Un solo escuchador en cada contenedor (las tarjetas se vuelven a dibujar en cada recálculo).
+function alOprimirTarjeta(ev) {
+    const boton = ev.target.closest('[data-tarjeta]');
+    if (!boton) return;
+    const clave = boton.dataset.tarjeta;
+    if (clave && !TARJETAS_ACTIVAS[clave]) { log.warn('Tarjeta desconocida', clave); return; }
+    filtroTarjeta = clave && filtroTarjeta !== clave ? clave : '';
+    log.info(`Filtro de tarjeta: ${filtroTarjeta || 'ninguno'}`);
+    try { recalcular(); }
+    catch (e) { log.error('No se pudo aplicar el filtro de la tarjeta', e); }
+    // Con teclado, el foco vuelve a la tarjeta oprimida (el recálculo la redibuja)
+    document.querySelector(`#kpisActivas [data-tarjeta="${filtroTarjeta || (boton.closest('#avisoTarjeta') ? '' : clave)}"]`)?.focus();
+}
+document.getElementById('kpisActivas').addEventListener('click', alOprimirTarjeta);
+document.getElementById('avisoTarjeta').addEventListener('click', alOprimirTarjeta);
+
 // Limpiar TODOS los filtros (no toca los supuestos del cálculo: esos son configuración, no filtros)
 document.getElementById('btnLimpiarFiltros').addEventListener('click', () => {
     document.querySelectorAll('.chips input[type=checkbox]').forEach(c => { c.checked = true; });
@@ -945,6 +986,7 @@ document.getElementById('btnLimpiarFiltros').addEventListener('click', () => {
     ['fEstadoProceso', 'fTareaPendiente', 'fEtapaActual', 'fFrescura', 'fBuscarNovedad', 'fDesde', 'fHasta']
         .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
     Object.values(IDS_FILTROS).forEach(actualizarResumen);
+    filtroTarjeta = '';
     log.info('Filtros restablecidos');
     guardarYRecalcular();
 });
@@ -1270,19 +1312,36 @@ function pintarActivas(act, ref) {
     const analizadas = todas.filter(a => (!fEst || a.estadoProceso === fEst) && (!fTar || a.todasPendientes.includes(fTar))
             && (!fEta || a.etapaNombre === fEta) && (!fFre || a.frescura === fFre) && (!fBus || normalizarBusqueda(a.novedad?.texto).includes(fBus)))
         .sort((a, b) => ESTADO[b.estado].peso - ESTADO[a.estado].peso || (b.desfase ?? -999) - (a.desfase ?? -999));
-    exportable.activas = analizadas;
 
+    // Conteos con la misma regla que el filtro de tarjeta. Se cuentan sobre `analizadas` (ya con los demás filtros),
+    // así que la tarjeta y la tabla siempre dicen lo mismo y oprimir una tarjeta no deja en cero a las otras.
+    const cuenta = k => analizadas.filter(TARJETAS_ACTIVAS[k].regla).length;
     const n = k => analizadas.filter(a => a.estado === k).length;
     const unidades = analizadas.reduce((s, a) => s + (a.cantidad > 0 ? Number(a.cantidad) : 0), 0);
-    const vencidas = analizadas.filter(a => a.f.fecha_bodega && a.f.fecha_bodega < HOY).length;
+    const tarjeta = (clave, titulo, valor, nota) => {
+        const activa = clave ? filtroTarjeta === clave : !filtroTarjeta;
+        const ayuda = clave ? (filtroTarjeta === clave ? 'Oprime otra vez para ver todos' : `Mostrar solo: ${titulo}`) : 'Mostrar todos los embarques activos';
+        return `<button type="button" class="kpi ${activa && filtroTarjeta ? 'activa' : ''}" data-tarjeta="${clave}" aria-pressed="${activa}" title="${esc(ayuda)}">` +
+            `<div class="titulo">${titulo}</div><div class="valor">${valor}</div><div class="nota">${esc(nota)}</div></button>`;
+    };
     document.getElementById('kpisActivas').innerHTML = [
-        ['Embarques activos', fmt(analizadas.length),
-            `${fmt(analizadas.filter(a => a.tipo_operacion === 'Importación').length)} importaciones · ${fmt(analizadas.filter(a => a.tipo_operacion === 'Exportación').length)} exportaciones · ${fmt(unidades)} unid.`],
-        ['🔴 Atrasados', fmt(n('critico')), 'más que el escenario lento o fecha vencida'],
-        ['🟡 En riesgo', fmt(n('alerta')), `sobre la mediana + ${param.tol} días`],
-        ['🟢 A tiempo', fmt(n('ok')), 'dentro de lo típico'],
-        ['Fecha de bodega vencida', fmt(vencidas), 'estimada ya pasó y sigue activo'],
-    ].map(([t, v, nota]) => `<div class="kpi"><div class="titulo">${t}</div><div class="valor">${v}</div><div class="nota">${esc(nota)}</div></div>`).join('');
+        tarjeta('', 'Embarques activos', fmt(analizadas.length),
+            `${fmt(analizadas.filter(a => a.tipo_operacion === 'Importación').length)} importaciones · ${fmt(analizadas.filter(a => a.tipo_operacion === 'Exportación').length)} exportaciones · ${fmt(unidades)} unid.`),
+        tarjeta('critico', TARJETAS_ACTIVAS.critico.titulo, fmt(cuenta('critico')), 'más que el escenario lento o fecha vencida'),
+        tarjeta('alerta', TARJETAS_ACTIVAS.alerta.titulo, fmt(cuenta('alerta')), `sobre la mediana + ${param.tol} días`),
+        tarjeta('ok', TARJETAS_ACTIVAS.ok.titulo, fmt(cuenta('ok')), 'dentro de lo típico'),
+        tarjeta('vencida', TARJETAS_ACTIVAS.vencida.titulo, fmt(cuenta('vencida')), 'estimada ya pasó y sigue activo'),
+    ].join('');
+
+    // Filas de la tabla: los demás filtros + la tarjeta elegida. El Excel exporta lo mismo que se ve.
+    const enTabla = filtroTarjeta ? analizadas.filter(TARJETAS_ACTIVAS[filtroTarjeta].regla) : analizadas;
+    exportable.activas = enTabla;
+    const aviso = document.getElementById('avisoTarjeta');
+    aviso.hidden = !filtroTarjeta;
+    aviso.innerHTML = filtroTarjeta
+        ? `<span>Mostrando solo <b>${TARJETAS_ACTIVAS[filtroTarjeta].titulo}</b>: ${fmt(enTabla.length)} de ${fmt(analizadas.length)} embarques.</span>` +
+          `<button type="button" data-tarjeta="">Ver todos</button>`
+        : '';
 
     // Hallazgo: etapa con más embarques demorados
     const porEtapa = {};
@@ -1323,7 +1382,8 @@ function pintarActivas(act, ref) {
         'Mediana', 'Desfase', 'Bodega estimada', 'Bodega proyectada', 'Desfase proyección', 'Bitácora'];
     document.getElementById('tablaActivas').innerHTML = `<thead><tr>${cab.map((c, i) =>
         `<th class="${[8, 11, 12, 13, 16].includes(i) ? 'num' : ''}">${c}</th>`).join('')}</tr></thead><tbody>` +
-        analizadas.map(a => {
+        (enTabla.length ? '' : `<tr><td colspan="${cab.length}" class="muted">Ningún embarque cumple este filtro.</td></tr>`) +
+        enTabla.map(a => {
             const clase = a.lento != null && a.diasEtapa > a.lento ? 'd-critico' : a.med != null && a.diasEtapa > a.med + param.tol ? 'd-alerta' : '';
             return `<tr>
                 <td>${insignia(a.estado)}</td>

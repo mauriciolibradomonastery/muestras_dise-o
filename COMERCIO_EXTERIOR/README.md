@@ -129,6 +129,7 @@ Todas las páginas cargan `../sesion.js` con `data-login="index_comex.html"` y `
 - **Última novedad (`ultimaNovedad`):** la última anotación con formato `Mes. día:` de Observaciones. El año se deduce.
   - Si no hay novedad hace más de 7 días (`DIAS_SIN_NOVEDAD`), sale una alerta.
   - La bitácora completa se abre en un `<dialog>`.
+- **Tarjetas como filtro (`TARJETAS_ACTIVAS`, `filtroTarjeta`):** Atrasados, En riesgo, A tiempo y Fecha de bodega vencida son botones. Cada tarjeta tiene **una sola regla** que sirve para contar y para filtrar, así el número siempre coincide con las filas. El conteo se hace después de los demás filtros de la tabla. Segundo clic, "Embarques activos", "Ver todos" o 🧹 Limpiar filtros lo quitan. No se guarda al recargar. "Exportar Excel" lleva lo que se ve en la tabla; el gráfico de etapas, las alertas y el hallazgo no se filtran.
 
 ### Finalizadas (`pintarFinalizadas`)
 - **Tarjetas, gráficos y resumen:** muestran mediana / lento / n por operación, vía y ruta.
