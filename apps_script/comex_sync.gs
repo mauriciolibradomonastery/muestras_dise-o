@@ -1,0 +1,147 @@
+/**
+ * =====================================================================
+ * SINCRONIZADOR COMERCIO EXTERIOR  ·  Monastery
+ * ---------------------------------------------------------------------
+ * Lee el "Informe de Importaciones & Exportaciones" (Google Drive) y lo
+ * copia a Supabase (tabla comex_embarques) para la página
+ * comercio_exterior.html. SOLO LEE el informe: nunca lo modifica.
+ *
+ * INSTALACIÓN (una sola vez, ~10 minutos)
+ *   1. En Supabase → SQL Editor ejecuta:   select public.comex_nuevo_token();
+ *      Copia el texto que devuelve (es la "llave" del sincronizador; no
+ *      lo pegues en chats, correos ni en GitHub).
+ *   2. Entra a https://script.google.com con la cuenta que puede VER el
+ *      informe → Nuevo proyecto → pega este archivo completo.
+ *   3. Configuración del proyecto (ícono ⚙️) → Propiedades del script →
+ *      agrega:  TOKEN_SYNC = <el texto del paso 1>
+ *   4. Selecciona la función "sincronizarComex" → Ejecutar. Acepta los
+ *      permisos (leer hojas de cálculo y conectarse a un servicio externo).
+ *      En "Registro de ejecución" debe decir: activas=N, finalizadas=M.
+ *   5. Selecciona "instalarActivadorHorario" → Ejecutar. Desde ahí se
+ *      sincroniza sola cada hora.
+ *
+ * SI ALGO FALLA
+ *   · "Token de sincronización inválido": repite los pasos 1 y 3.
+ *   · "No se encontró la pestaña": alguien cambió el nombre de la pestaña;
+ *     ajusta PESTANAS abajo.
+ *   · Si una pestaña llega vacía, Supabase NO borra los datos anteriores.
+ *   · Las ejecuciones fallidas se ven en Apps Script → Ejecuciones, y Google
+ *     te avisa por correo.
+ * =====================================================================
+ */
+
+const CONFIG = {
+  ID_INFORME: '1klwziYdwd7z5q1UjPBwFTFnPxZdUwRPbt37vImNBDZU',
+  SUPABASE_URL: 'https://emljzsxypeqecevffmwr.supabase.co',
+  // Llave pública (la misma de las páginas web). No da acceso a datos: la
+  // función comex_cargar exige además el TOKEN_SYNC secreto.
+  SUPABASE_KEY: 'sb_publishable_Y4Cv4QiSPSio1hO4eWvl4A_iTigJS0W',
+  PESTANAS: [
+    { nombre: 'Importaciones', estado: 'activa' },
+    { nombre: 'Consolidado finalizado', estado: 'finalizada' },
+  ],
+  COLUMNA_CLAVE_MIN: 3,   // una fila necesita al menos 3 celdas con datos para contar
+};
+
+/** Punto de entrada: sincroniza todas las pestañas configuradas. */
+function sincronizarComex() {
+  const token = PropertiesService.getScriptProperties().getProperty('TOKEN_SYNC');
+  if (!token) throw new Error('Falta la propiedad TOKEN_SYNC (ver instrucciones arriba del archivo).');
+
+  // Evita dos sincronizaciones a la vez (por ejemplo, manual + automática)
+  const candado = LockService.getScriptLock();
+  if (!candado.tryLock(30000)) {
+    console.warn('[comex] Ya hay una sincronización en curso; se omite esta.');
+    return;
+  }
+  try {
+    const libro = SpreadsheetApp.openById(CONFIG.ID_INFORME);
+    const resumen = [];
+    for (const p of CONFIG.PESTANAS) {
+      const hoja = libro.getSheetByName(p.nombre);
+      if (!hoja) throw new Error(`No se encontró la pestaña "${p.nombre}" en el informe.`);
+      const filas = leerPestana(hoja);
+      const n = enviar(token, p.estado, filas);
+      resumen.push(`${p.estado}s=${n}`);
+    }
+    console.info(`[comex] Sincronización correcta: ${resumen.join(', ')}`);
+  } finally {
+    candado.releaseLock();
+  }
+}
+
+/**
+ * Convierte una pestaña en objetos { encabezado_normalizado: texto }.
+ * Se usan los valores TAL COMO SE VEN (getDisplayValues): así "25-sep-26"
+ * llega igual que en pantalla y Supabase lo interpreta con comex_fecha().
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} hoja
+ * @returns {Object[]}
+ */
+function leerPestana(hoja) {
+  const valores = hoja.getDataRange().getDisplayValues();
+  if (valores.length < 2) return [];
+  const llaves = llavesDeEncabezado(valores[0]);
+  const filas = [];
+  for (let i = 1; i < valores.length; i++) {
+    const fila = valores[i];
+    const llenas = fila.filter(v => String(v).trim() !== '').length;
+    if (llenas < CONFIG.COLUMNA_CLAVE_MIN) continue;   // filas vacías o de totales sueltos
+    const obj = { _fila: i + 1 };
+    llaves.forEach((k, j) => {
+      const v = String(fila[j] ?? '').trim();
+      if (k && v !== '') obj[k] = v;
+    });
+    filas.push(obj);
+  }
+  return filas;
+}
+
+/**
+ * Normaliza encabezados: minúsculas, sin tildes ni espacios dobles.
+ * Si un encabezado se repite (ej. "Origen " y "Origen"), el segundo queda "origen #2".
+ * @param {string[]} encabezados
+ */
+function llavesDeEncabezado(encabezados) {
+  const vistos = {};
+  return encabezados.map(h => {
+    const k = String(h).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!k) return '';
+    vistos[k] = (vistos[k] || 0) + 1;
+    return vistos[k] === 1 ? k : `${k} #${vistos[k]}`;
+  });
+}
+
+/** Envía las filas a Supabase. Reintenta 3 veces ante fallas de red o del servidor. */
+function enviar(token, estado, filas) {
+  const url = `${CONFIG.SUPABASE_URL}/rest/v1/rpc/comex_cargar`;
+  const opciones = {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { apikey: CONFIG.SUPABASE_KEY, Authorization: `Bearer ${CONFIG.SUPABASE_KEY}` },
+    payload: JSON.stringify({ p_token: token, p_estado: estado, p_filas: filas }),
+    muteHttpExceptions: true,
+  };
+  let ultimoError = '';
+  for (let intento = 1; intento <= 3; intento++) {
+    const r = UrlFetchApp.fetch(url, opciones);
+    const codigo = r.getResponseCode();
+    const cuerpo = r.getContentText();
+    if (codigo >= 200 && codigo < 300) return Number(cuerpo);
+    ultimoError = `HTTP ${codigo}: ${cuerpo.slice(0, 300)}`;
+    // 4xx = error nuestro (token, datos): reintentar no sirve
+    if (codigo >= 400 && codigo < 500) break;
+    console.warn(`[comex] Intento ${intento} falló (${ultimoError}); reintentando…`);
+    Utilities.sleep(2000 * intento);
+  }
+  throw new Error(`[comex] No se pudo cargar "${estado}" en Supabase. ${ultimoError}`);
+}
+
+/** Crea (una sola vez) el activador que sincroniza cada hora. */
+function instalarActivadorHorario() {
+  ScriptApp.getProjectTriggers()
+    .filter(t => t.getHandlerFunction() === 'sincronizarComex')
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('sincronizarComex').timeBased().everyHours(1).create();
+  console.info('[comex] Activador horario instalado.');
+}

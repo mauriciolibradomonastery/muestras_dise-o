@@ -29,7 +29,9 @@ de cada muestra y genera reportes de gestión.
   utilidades.js         Logger (crearLogger), crearRecargaAgrupada (agrupa recargas tras editar/importar)
                         y subirFotoInventario (comprime y sube la foto a Storage).
                         Lo usan dashboard, salidas y formulario.
+  comercio_exterior.html  Lead time de importaciones (activas / finalizadas / calidad de datos) → tabla `comex_embarques`
   logo.png, fondo.png, favicon.png
+/apps_script/           comex_sync.gs: sincronizador Drive → Supabase (se instala en script.google.com, no en GitHub Pages)
 /PATRONAJE/             Módulo del Departamento Técnico
   index_patronaje.html  Login de patronaje
   patronaje.html        Tabla de trabajo (la página crítica) → tabla `dpto_tecnico`
@@ -69,6 +71,7 @@ RLS está **activo** en todas las tablas. Solo el rol `authenticated` tiene acce
 | Triggers de género | `trg_prendas_genero` (prendas.genero) y `trg_dpto_tecnico_genero` (dpto_tecnico.datos[3]), BEFORE INSERT/UPDATE. | — |
 | esquema `respaldo` | Copias de seguridad: `dpto_tecnico_20261023`, `prendas_20261023`, `genero_prendas_20261125`, `genero_dpto_tecnico_20261125`, `genero_historico_20261125`, `fotos_prendas_20261125` (las 345 fotos base64 antes de migrarlas; ver vuelta atrás en `sql/16`). No expuesto por la API. | — |
 | **Simulador de costos** (script 19, 2026-12-15) | `sim_pvp_opciones` (script 20: lista de PVP, **una fila por precio** por sublínea + género; `''` = cualquier género; leer todos, editar solo `es_editor_costeo()`; reemplazó a `sim_rangos_pvp`), `sim_simulaciones` (simulaciones guardadas con copia de parámetros; autor y fecha los pone el trigger `trg_sim_simulaciones_sello`; cambiar/borrar solo autor o editor de costeo) y bucket `simulador-fotos`. Parámetros: `prod_parametros`, `prod_nacionalizacion`, `wip_margenes_minimos`. | lectura/escritura |
+| **Comercio exterior** (script 21, 2026-12-18) | `comex_embarques` (una fila por embarque del "Informe de Importaciones & Exportaciones" de Drive; `estado` = `activa` (pestaña Importaciones) o `finalizada` (Consolidado finalizado); fechas ya convertidas con `comex_fecha()`, texto original en `crudo`, fechas ilegibles en `errores`). Se REEMPLAZA completo por estado en cada sincronización con `comex_reemplazar` (atómica; rechaza arreglos vacíos). Entrada externa: `comex_cargar(token, estado, filas)` desde Apps Script (`apps_script/comex_sync.gs`), con token cuya huella SHA-256 está en `comex_config` (sin políticas = invisible). Token nuevo: `select comex_nuevo_token();` en el SQL Editor. Bitácora: `comex_sincronizaciones`. | **solo SELECT** |
 | Storage bucket `dpto-tecnico` | Fotos y PDFs de auditoría (`getPublicUrl`, bucket público; pasar a privado quedó en pausa, ver §10, 3.2). | — |
 
 ### Mapa del arreglo `dpto_tecnico.datos` (índices 0–29)
@@ -222,7 +225,7 @@ Si el histórico no carga, muestra un aviso rojo (cifras incompletas).
 - Scripts ya aplicados (en orden): `01_respaldo_y_diagnostico`, `02_guardado_por_campo`,
   `04_prueba_guardado`, `05_tabla_historico`, `06_carga_historico_2026_01_a_07`, renombrado de 4 proveedores,
   borrado de 6 duplicados histórico↔sistema, `07_festivos`, `08_historial_cambios_dpto` (2026-11-24),
-  `09_unificar_genero` (2026-11-25), `10_bloqueo_campos_diseno` (2026-11-25), `11_actualizar_desde_diseno` (2026-11-25), `12_guardar_medidas_auditoria` (2026-11-25), `13_guardar_detalle_auditoria` (2026-11-25), `14_tiempo_real_dpto_tecnico` (2026-11-25), `15_bucket_inventario_fotos` (2026-11-25), `16_respaldo_fotos_prendas` + migración de fotos (2026-11-25), `17_candado_fotos_base64` (2026-11-26), `18_auditorias_en_equipo` (2026-11-26), `19_simulador_costos` (2026-12-15), `20_pvp_opciones_simulador` (2026-12-15, 100 precios). (`03_seguridad_rls` no fue necesario.)
+  `09_unificar_genero` (2026-11-25), `10_bloqueo_campos_diseno` (2026-11-25), `11_actualizar_desde_diseno` (2026-11-25), `12_guardar_medidas_auditoria` (2026-11-25), `13_guardar_detalle_auditoria` (2026-11-25), `14_tiempo_real_dpto_tecnico` (2026-11-25), `15_bucket_inventario_fotos` (2026-11-25), `16_respaldo_fotos_prendas` + migración de fotos (2026-11-25), `17_candado_fotos_base64` (2026-11-26), `18_auditorias_en_equipo` (2026-11-26), `19_simulador_costos` (2026-12-15), `20_pvp_opciones_simulador` (2026-12-15, 100 precios), `21_comercio_exterior` (2026-12-18, carga inicial 12 activas + 80 finalizadas). (`03_seguridad_rls` no fue necesario.)
 - **Versión de la librería de Supabase:** fijada en `2.119.2`. Para cambiarla, reemplazar `supabase-js@2.119.2`
   en **todos** los archivos (comprobar con `grep -rn "supabase-js@" --include=*.html --include=*.js .`),
   probar en una rama y publicar todo junto. Nunca volver a `@2` ni a la dirección sin versión.
