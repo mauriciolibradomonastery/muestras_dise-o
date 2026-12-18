@@ -398,7 +398,7 @@
         <p><b>Activas:</b> una fecha cuenta como cumplida si ya pasó (es hoy o anterior). Las fechas futuras del informe se toman como estimadas.
             Semáforo: 🔴 lleva más días que el escenario lento, o la fecha estimada de bodega ya pasó · 🟡 supera la mediana + tolerancia,
             o la proyección llega después de la fecha estimada · 🟢 dentro de lo normal.</p>
-        <p><b>Estado del proceso (activas):</b> el informe es un consecutivo de tareas (activación, documentos, anticipo, pago final,
+        <p><b>Estado del proceso (activas):</b> el informe es un consecutivo de tareas (activación, documentos, pago final,
             entrega del proveedor, cotización, asignación, recogida, reserva, salida, llegada a puerto, liberación DIAN, aduana, impuestos,
             levante, salida de transporte, bodega). Un campo sin fecha (o con PENDIENTE) es una tarea pendiente; "No Aplica" se salta.
             El estado es la primera tarea pendiente después de la última tarea ya cumplida; si esa tarea tiene una fecha futura, aparece como programada.
@@ -481,7 +481,7 @@ const TAREAS = [
     ['fecha activacion importacion', 'Activación'],
     ['fecha documentos', 'Documentos'],
     ['fecha entrega documentos corregidos', 'Documentos corregidos'],
-    ['fecha de anticipo', 'Anticipo'],
+    // Anticipo fuera del consecutivo (definido por el usuario 2026-12-18: se paga antes de la activación)
     ['fecha pago final', 'Pago final'],
     ['fecha entrega proveedor', 'Entrega proveedor'],
     ['fecha cotizacion', 'Cotización'],

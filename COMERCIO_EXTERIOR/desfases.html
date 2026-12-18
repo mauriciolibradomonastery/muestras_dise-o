@@ -104,7 +104,8 @@
 
 <div class="tabla-scroll" id="contenedor"><div class="cargando">Cargando embarques…</div></div>
 <p class="muted" style="margin-top:10px">
-    Cada desfase es <b>fecha del paso − fecha del paso anterior</b> en el orden del informe, en días calendario.
+    Cada desfase es <b>fecha del paso − fecha del paso anterior</b> en el orden del proceso, en días calendario.
+    El anticipo se muestra pero no entra al cálculo (se paga antes de la activación y no hace parte de la secuencia).
     Si falta una de las dos fechas, el desfase queda vacío y no entra al promedio.
     Solo aparecen las columnas que tienen datos: el consolidado de finalizadas no trae cotización, asignación, recogida, DIAN, aduana, levante ni salida de transporte, así que ahí los desfases saltan al paso anterior que sí existe.
     Los desfases hacia una fecha futura (programada) se muestran en gris y tampoco entran al promedio, porque aún no han pasado.
@@ -135,7 +136,9 @@ const FECHAS = [
     { id: 'act', nombre: 'Activación', llaves: ['fecha activacion importacion', 'fecha activacion'] },
     { id: 'doc', nombre: 'Documentos', llaves: ['fecha documentos'] },
     { id: 'dcor', nombre: 'Documentos corregidos', llaves: ['fecha entrega documentos corregidos'] },
-    { id: 'ant', nombre: 'Anticipo', llaves: ['fecha de anticipo'] },
+    // Anticipo: se muestra, pero NO entra a los desfases (definido por el usuario 2026-12-18: se paga
+    // antes de la activación y no hace parte de la secuencia del proceso).
+    { id: 'ant', nombre: 'Anticipo', llaves: ['fecha de anticipo'], fueraDelCalculo: true },
     { id: 'pfin', nombre: 'Pago final', llaves: ['fecha pago final'] },
     { id: 'ent', nombre: 'Entrega proveedor', llaves: ['fecha entrega proveedor'] },
     { id: 'cot', nombre: 'Cotización', llaves: ['fecha cotizacion'] },
@@ -290,7 +293,7 @@ function resumen(lista, DESFASES) {
 function pintar() {
     const lista = visibles();
     const FECHAS_VIS = columnasConDatos(lista);
-    const DESFASES = definirDesfases(FECHAS_VIS);
+    const DESFASES = definirDesfases(FECHAS_VIS.filter(f => !f.fueraDelCalculo));
     const res = resumen(lista, DESFASES);
     const pasos = DESFASES.filter(d => !d.total && res[d.id].prom != null);
     const mayor = pasos.length ? pasos.reduce((a, b) => (res[b.id].prom > res[a.id].prom ? b : a)) : null;
@@ -312,7 +315,7 @@ function pintar() {
     const ident = [['Origen', 'f1 fija'], ['No. Impo', 'f2 fija'], ['Proveedor', 'f3 fija'], ['Estado', ''], ['Factura - Referencia', ''],
         ['Orden de compra', ''], ['Vía', ''], ['Tipo', ''], ['Cantidad', 'num']];
     const thIdent = (fila) => ident.map(([t, c]) => `<th class="${c}">${fila === 0 ? esc(t) : fila === 1 ? (t === 'Origen' ? 'Promedio' : '') : (t === 'Origen' ? 'Mediana' : '')}</th>`).join('');
-    const thFechas = (fila) => FECHAS_VIS.map(f => `<th class="grupo-fecha col-fecha">${fila === 0 ? `Fecha ${esc(f.nombre.toLowerCase())}` : ''}</th>`).join('');
+    const thFechas = (fila) => FECHAS_VIS.map(f => `<th class="grupo-fecha col-fecha">${fila === 0 ? `Fecha ${esc(f.nombre.toLowerCase())}${f.fueraDelCalculo ? '<div class="muted">(no entra al cálculo)</div>' : ''}` : ''}</th>`).join('');
     const thDesf = (fila) => DESFASES.map(d => {
         const r = res[d.id];
         const clase = `grupo-desfase num ${d.total ? 'total' : ''} ${fila === 1 && mayor && d.id === mayor.id ? 'mayor' : ''}`;
@@ -390,7 +393,7 @@ document.getElementById('btnExcel').addEventListener('click', () => {
     try {
         const lista = visibles();
         const FECHAS_VIS = columnasConDatos(lista);
-        const DESFASES = definirDesfases(FECHAS_VIS);
+        const DESFASES = definirDesfases(FECHAS_VIS.filter(f => !f.fueraDelCalculo));
         const res = resumen(lista, DESFASES);
         const fila = f => ({
             Estado: f.e.estado, Pestana: f.e.hoja, Origen: f.e.pais_origen, 'No. Impo': f.e.no_impo, Proveedor: f.e.proveedor,
