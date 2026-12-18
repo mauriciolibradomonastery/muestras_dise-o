@@ -69,6 +69,8 @@
     .desplegable > summary.parcial { border-color: #257de0; color: #1e3a8a; font-weight: 600; }
     .desplegable .panel { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 100%; max-height: 300px;
         overflow-y: auto; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,.12); padding: 6px; }
+    .desplegable .buscar-opcion { width: 100%; box-sizing: border-box; margin: 2px 0 6px; padding: 6px 8px; font-size: 12.5px; }
+    .desplegable .chip[hidden] { display: none; }
     .desplegable .acciones { display: flex; gap: 6px; padding: 4px 4px 8px; border-bottom: 1px solid #e5e7eb; margin-bottom: 4px; }
     .desplegable .acciones button { flex: 1; font-size: 11.5px; padding: 4px 6px; border: 1px solid #d1d5db; background: #f9fafb;
         border-radius: 6px; cursor: pointer; white-space: nowrap; }
@@ -186,6 +188,14 @@
         <div class="filtro">
             <span class="rotulo">País de origen</span>
             <details class="desplegable"><summary data-resumen="fPais">Todos</summary><div class="panel"><div class="acciones"><button type="button" data-todos="fPais">Seleccionar todos</button><button type="button" data-ninguno="fPais">Quitar todos</button></div><div class="chips" id="fPais"></div></div></details>
+        </div>
+        <div class="filtro">
+            <span class="rotulo">Proveedor</span>
+            <details class="desplegable"><summary data-resumen="fProveedor">Todos</summary><div class="panel"><input type="search" class="buscar-opcion" data-buscar="fProveedor" placeholder="Buscar…" aria-label="Buscar en Proveedor"><div class="acciones"><button type="button" data-todos="fProveedor">Seleccionar todos</button><button type="button" data-ninguno="fProveedor">Quitar todos</button></div><div class="chips" id="fProveedor"></div></div></details>
+        </div>
+        <div class="filtro">
+            <span class="rotulo">Factura - referencia</span>
+            <details class="desplegable"><summary data-resumen="fFactura">Todos</summary><div class="panel"><input type="search" class="buscar-opcion" data-buscar="fFactura" placeholder="Buscar…" aria-label="Buscar en Factura - referencia"><div class="acciones"><button type="button" data-todos="fFactura">Seleccionar todos</button><button type="button" data-ninguno="fFactura">Quitar todos</button></div><div class="chips" id="fFactura"></div></div></details>
         </div>
     </div>
     <details class="parametros">
@@ -783,6 +793,8 @@ function construirFiltros() {
         ['fHoja', 'hoja', 'hoja'],
         ['fVia', 'via', 'via'],
         ['fPais', 'pais_origen', 'pais'],
+        ['fProveedor', 'proveedor', 'proveedor'],
+        ['fFactura', 'factura', 'factura'],
     ].map(([id, campo, clave]) => [id, campo, marcado(clave)]);
     for (const [id, campo, marcado] of grupos) {
         const valores = [...new Set(embarques.map(e => e[campo] || '(sin dato)'))].sort((a, b) => a.localeCompare(b, 'es'));
@@ -796,7 +808,7 @@ function construirFiltros() {
     }));
 }
 
-const IDS_FILTROS = { operacion: 'fOperacion', destino: 'fDestino', hoja: 'fHoja', via: 'fVia', pais: 'fPais' };
+const IDS_FILTROS = { operacion: 'fOperacion', destino: 'fDestino', hoja: 'fHoja', via: 'fVia', pais: 'fPais', proveedor: 'fProveedor', factura: 'fFactura' };
 
 /** Texto del botón del desplegable: "Todos", el valor único elegido, "3 de 5" o "Ninguno". */
 function actualizarResumen(id) {
@@ -828,13 +840,21 @@ document.addEventListener('click', ev => {
     const id = ev.target.dataset?.todos || ev.target.dataset?.ninguno;
     if (id) {
         const valor = Boolean(ev.target.dataset.todos);
-        document.querySelectorAll(`#${id} input`).forEach(c => { c.checked = valor; });
+        // Si hay una búsqueda escrita, "Seleccionar/Quitar todos" actúa solo sobre las opciones visibles
+        document.querySelectorAll(`#${id} label`).forEach(l => { if (!l.hidden) l.querySelector('input').checked = valor; });
         actualizarResumen(id);
         guardarYRecalcular();
         return;
     }
     // Clic fuera de un desplegable abierto: se cierra
     document.querySelectorAll('details.desplegable[open]').forEach(d => { if (!d.contains(ev.target)) d.open = false; });
+});
+// Buscador dentro de los desplegables largos (Proveedor, Factura)
+document.addEventListener('input', ev => {
+    const id = ev.target.dataset?.buscar;
+    if (!id) return;
+    const q = normalizarBusqueda(ev.target.value);
+    document.querySelectorAll(`#${id} label`).forEach(l => { l.hidden = q !== '' && !normalizarBusqueda(l.textContent).includes(q); });
 });
 // Solo un desplegable abierto a la vez
 document.querySelectorAll('details.desplegable').forEach(d => d.addEventListener('toggle', () => {
@@ -844,11 +864,21 @@ document.addEventListener('keydown', ev => {
     if (ev.key === 'Escape') document.querySelectorAll('details.desplegable[open]').forEach(d => { d.open = false; });
 });
 const marcados = id => [...document.querySelectorAll(`#${id} input:checked`)].map(c => c.value);
-function pasaFiltros(e) {
+/**
+ * ¿El embarque pasa los filtros de arriba?
+ * Con paraReferencia = true se ignoran Proveedor y Factura: la "vara de medir" (medianas de finalizados)
+ * debe seguir siendo la de todo el grupo. Si se filtrara por un proveedor, sus embarques se compararían
+ * solo contra sí mismos y nunca aparecerían atrasados.
+ * @param {Object} e
+ * @param {{ paraReferencia?: boolean }} [opciones]
+ */
+function pasaFiltros(e, { paraReferencia = false } = {}) {
     const val = v => v || '(sin dato)';
-    return marcados('fOperacion').includes(val(e.tipo_operacion)) && marcados('fDestino').includes(val(e.destino))
+    const base = marcados('fOperacion').includes(val(e.tipo_operacion)) && marcados('fDestino').includes(val(e.destino))
         && marcados('fHoja').includes(val(e.hoja)) && marcados('fVia').includes(val(e.via))
         && marcados('fPais').includes(val(e.pais_origen));
+    if (!base || paraReferencia) return base;
+    return marcados('fProveedor').includes(val(e.proveedor)) && marcados('fFactura').includes(val(e.factura));
 }
 /** Grupo de comparación: importación y exportación tienen tiempos distintos, igual que marítimo y aéreo. */
 const grupoRef = e => `${e.tipo_operacion || 'Sin tipo'} · ${e.via || 'Sin vía'}`;
@@ -916,13 +946,13 @@ function recalcular() {
     try {
         pintarSello();
         const preparados = embarques.map(preparar);
-        const visibles = preparados.filter(pasaFiltros);
+        const visibles = preparados.filter(e => pasaFiltros(e));
         const fin = visibles.filter(e => e.estado === 'finalizada');
         const act = visibles.filter(e => e.estado === 'activa');
 
         // Referencia: finalizados del MISMO tipo de operación y vía (no depende del filtro de
         // fechas, para que la vara de medir no cambie al mirar un solo mes).
-        const refBase = preparados.filter(e => e.estado === 'finalizada' && pasaFiltros(e));
+        const refBase = preparados.filter(e => e.estado === 'finalizada' && pasaFiltros(e, { paraReferencia: true }));
         const ref = { _todas: estadisticas(refBase), _via: {} };
         for (const g of new Set(refBase.map(grupoRef))) ref[g] = estadisticas(refBase.filter(e => grupoRef(e) === g));
         for (const v of new Set(refBase.map(e => e.via))) ref._via[v] = estadisticas(refBase.filter(e => e.via === v));
