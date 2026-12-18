@@ -36,6 +36,7 @@
         font-weight: 600; border: 1px solid transparent; }
     .btn-claro { background: #fff; color: #374151; border-color: #d1d5db; }
     .btn-claro:hover { background: #f3f4f6; }
+    .btn-enlace { display: inline-block; text-decoration: none; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; padding: 8px 14px; font-weight: 600; }
     .btn-back { color: #374151; text-decoration: none; font-weight: 600; font-size: 14px;
         background: rgba(255,255,255,.7); padding: 8px 16px; border-radius: 8px; border: 1px solid rgba(0,0,0,.15); }
 
@@ -182,6 +183,7 @@
         <button class="btn-claro" id="btnSincronizar" onclick="sincronizarAhora()" hidden
             title="Trae ya los cambios del informe de Drive (máximo una vez por minuto)">⚡ Sincronizar ahora</button>
         <button class="btn-claro" onclick="cargarDatos()">🔄 Actualizar pantalla</button>
+        <a class="btn-claro btn-enlace" href="desfases.html" target="_blank" rel="noopener" title="Abre en una pestaña nueva el cuadro con todas las fechas y los días entre cada paso">📊 Cuadro de desfases</a>
         <button class="btn-claro" onclick="exportarExcel()">📥 Exportar Excel</button>
         <button class="btn-claro" id="btnSalir" onclick="cerrarSesion()">🚪 Cerrar sesión</button>
     </div>

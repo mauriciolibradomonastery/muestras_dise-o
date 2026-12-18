@@ -35,6 +35,8 @@ de cada muestra y genera reportes de gestión.
                         Activador cada 5 min + doPost (botón "Sincronizar ahora", valida la sesión de Supabase, 1/min).
 /COMERCIO_EXTERIOR/     Módulo del área de Comercio Exterior (otro departamento: login propio, NO aparece en menu.html)
   index_comex.html      Login de comercio exterior
+  desfases.html         Cuadro de desfases (fechas del informe + días entre pasos consecutivos, promedio/mediana arriba).
+                        Lee `crudo`; columnas dinámicas según los datos visibles (el consolidado trae menos fechas).
   comercio_exterior.html  Lead time (activas / finalizadas / calidad de datos) → tabla `comex_embarques`.
                         Usa ../sesion.js con data-login="index_comex.html" y ../utilidades.js.
                         Estado = consecutivo de fechas + "Última novedad" (última anotación "Mes. día:" de Observaciones).
