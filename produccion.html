@@ -166,6 +166,15 @@
     .barra-col .relleno { height: 100%; background: #1e3a8a; border-radius: 4px; }
     .barra-col .nombre-col { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: lowercase; }
     .barra-col .cifra { text-align: right; font-variant-numeric: tabular-nums; color: #4b5563; }
+    /* Participación por origen y por género */
+    .rejilla-part { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    @media (max-width: 1100px) { .rejilla-part { grid-template-columns: 1fr; } }
+    .part-titulo { font-size: 12px; font-weight: 700; color: #1e3a8a; margin-bottom: 6px; }
+    .tabla-part tbody tr { cursor: default; }
+    .tabla-part thead th { cursor: default; }
+    .tabla-part .pista-mini { display: inline-block; width: 70px; height: 8px; background: #eef2f7; border-radius: 4px;
+        overflow: hidden; vertical-align: middle; margin-right: 6px; }
+    .tabla-part .pista-mini i { display: block; height: 100%; background: #1e3a8a; }
 </style>
     <!-- Guardián de sesión: cierra al cambiar el día o tras 4 horas sin uso -->
     <script type="module" src="sesion.js"></script>
@@ -214,6 +223,31 @@
 </div>
 
 <div class="kpis" id="kpis"></div>
+
+<div class="card" id="cardParticipacion">
+    <h3><span id="tituloParticipacion">Participación por origen y por género</span></h3>
+    <div class="rejilla-part">
+        <div>
+            <div class="part-titulo">Por origen</div>
+            <div class="tabla-scroll" style="max-height: none;">
+                <table class="tabla-part" id="tablaPartOrigen">
+                    <thead><tr><th>Origen</th><th class="num">Unidades</th><th class="num">Referencias distintas</th><th class="num">% participación (unidades)</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+        <div>
+            <div class="part-titulo">Por género</div>
+            <div class="tabla-scroll" style="max-height: none;">
+                <table class="tabla-part" id="tablaPartGenero">
+                    <thead><tr><th>Género</th><th class="num">Unidades</th><th class="num">Referencias distintas</th><th class="num">% participación (unidades)</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="nota" id="notaParticipacion"></div>
+</div>
 
 <div class="card" id="cardCumplimiento">
     <h3>
@@ -785,9 +819,138 @@ function refrescar() {
     pintarIngreso(ingMes);
     pintarCumplimiento();
     pintarKpis(ingMes, penMes);
+    ultimoIng = ingMes; ultimoPen = penMes;
+    pintarParticipacion();
     document.getElementById('mesActivo').textContent = mesSeleccionado ? `Mes filtrado: ${nombreMes(mesSeleccionado)}` : '';
     document.getElementById('chipAtrasadas').innerHTML = soloAtrasadas
         ? '<span class="chip" onclick="alternarAtrasadas()">solo atrasadas ✕</span>' : '';
+}
+
+// ---------- Participación por origen y por género ----------
+// Unidades: las mismas reglas de los KPI, para que los totales cuadren con las tarjetas de arriba.
+//   · Ya ingresada (tiene fecha real de bodega) → reales + excedentes + segundas.
+//   · Pendiente → unidades de preventa.
+// Referencia distinta = la descripción (evenky, oltza…), no el consecutivo "# REF", igual que el KPI.
+// La sección elegida en el menú decide qué filas entran: Resumen = todo; Ingresado o Pendiente = solo esas.
+
+/** @type {Array<object>} */ let ultimoIng = [];
+/** @type {Array<object>} */ let ultimoPen = [];
+
+/** Orden fijo para que MEN y WOMEN siempre salgan primero; el resto va después, de mayor a menor. */
+const ORDEN_GENERO_PART = ['MEN', 'WOMEN'];
+/** Géneros que no entran en la tabla de género (ni en sus unidades, ni en su %). */
+const GENEROS_OCULTOS_PART = new Set(['KIDS', 'VARIOS']);
+/** Nombres bonitos del origen. Copia propia: NOMBRE_ORIGEN se declara más abajo y aún no existe
+ *  cuando verSeccion('resumen') pinta por primera vez (daría ReferenceError). */
+const NOMBRE_ORIGEN_PART = { CHINA: 'China', PERU: 'Perú', TURQUIA: 'Turquía', COLOMBIA: 'Colombia', PORTUGAL: 'Portugal' };
+
+/**
+ * Unidades de una fila según su estado (ingresada o pendiente).
+ * @param {object} f - fila de la tabla produccion
+ * @returns {number}
+ */
+const unidadesFila = f => esIngresada(f) ? totalIngresado(f) : num(f.unidades_preventa);
+
+/**
+ * Agrupa filas por un campo y calcula unidades, referencias distintas y % de participación.
+ * @param {Array<object>} lista - filas ya filtradas
+ * @param {'origen'|'genero'} campo
+ * @returns {{ grupos: Array<{nombre: string, unidades: number, refs: number, pct: number}>, total: number, refsTotal: number }}
+ */
+function resumirPor(lista, campo) {
+    /** @type {Map<string, {unidades: number, refs: Set<string>}>} */
+    const mapa = new Map();
+    const refsTotal = new Set();
+    let total = 0;
+    for (const f of lista) {
+        let nombre = (f[campo] ?? '').toString().trim().toUpperCase() || `(SIN ${campo.toUpperCase()})`;
+        // Regla del negocio (Mauricio, 2026-12-18): lo UNISEX (accesorios y calzado) se asigna a MEN.
+        if (campo === 'genero' && nombre === 'UNISEX') nombre = 'MEN';
+        // Regla del negocio (2026-12-18): KIDS y VARIOS (excedentes Horsebeat) no se muestran en la tabla
+        // de género; el % se calcula solo sobre MEN + WOMEN para que sume 100 %.
+        if (campo === 'genero' && GENEROS_OCULTOS_PART.has(nombre)) continue;
+        const u = unidadesFila(f);
+        const ref = (f.descripcion ?? '').toString().trim().toUpperCase();
+        if (!mapa.has(nombre)) mapa.set(nombre, { unidades: 0, refs: new Set() });
+        const g = mapa.get(nombre);
+        g.unidades += u;
+        total += u;
+        if (ref) { g.refs.add(ref); refsTotal.add(ref); }
+    }
+    const grupos = [...mapa.entries()].map(([nombre, g]) => ({
+        nombre, unidades: g.unidades, refs: g.refs.size,
+        pct: total ? g.unidades / total * 100 : 0,
+    }));
+    return { grupos, total, refsTotal: refsTotal.size };
+}
+
+/**
+ * Dibuja una de las dos tablas. El % se calcula sobre las unidades de la tabla, así que siempre suma 100 %.
+ * @param {string} idTabla
+ * @param {ReturnType<typeof resumirPor>} r
+ * @param {(a: object, b: object) => number} orden
+ * @param {(nombre: string) => string} etiqueta
+ */
+function pintarTablaPart(idTabla, r, orden, etiqueta) {
+    const cuerpo = document.querySelector(`#${idTabla} tbody`);
+    if (!r.grupos.length) {
+        cuerpo.innerHTML = '<tr><td colspan="4" class="vacio">Sin datos con estos filtros.</td></tr>';
+        return;
+    }
+    cuerpo.innerHTML = r.grupos.sort(orden).map(g => `
+        <tr>
+            <td>${esc(etiqueta(g.nombre))}</td>
+            <td class="num">${fmt(g.unidades)}</td>
+            <td class="num">${fmt(g.refs)}</td>
+            <td class="num"><span class="pista-mini"><i style="width:${g.pct.toFixed(1)}%"></i></span>${g.pct.toFixed(1)}%</td>
+        </tr>`).join('') + `
+        <tr class="total-row">
+            <td>Total</td>
+            <td class="num">${fmt(r.total)}</td>
+            <td class="num">${fmt(r.refsTotal)}</td>
+            <td class="num">${r.total ? '100,0%' : '—'}</td>
+        </tr>`;
+}
+
+function pintarParticipacion() {
+    const nota = document.getElementById('notaParticipacion');
+    if (!filas.length) {   // primera pintura, antes de que lleguen los datos
+        ['tablaPartOrigen', 'tablaPartGenero'].forEach(id =>
+            document.querySelector(`#${id} tbody`).innerHTML = '<tr><td colspan="4" class="cargando">Cargando datos…</td></tr>');
+        return;
+    }
+    try {
+        const lista = seccionActual === 'ingresado' ? ultimoIng
+                    : seccionActual === 'pendiente' ? ultimoPen
+                    : ultimoIng.concat(ultimoPen);
+        const alcance = seccionActual === 'ingresado' ? 'lo que ya ingresó a bodega'
+                      : seccionActual === 'pendiente' ? 'lo pendiente por ingresar'
+                      : 'todo el WIP (ingresado + pendiente)';
+        document.getElementById('tituloParticipacion').textContent =
+            `Participación por origen y por género · ${alcance}`;
+
+        const porUnidades = (a, b) => b.unidades - a.unidades;
+        const posGenero = n => { const k = ORDEN_GENERO_PART.indexOf(n); return k === -1 ? 99 : k; };
+
+        pintarTablaPart('tablaPartOrigen', resumirPor(lista, 'origen'), porUnidades,
+            n => NOMBRE_ORIGEN_PART[n] || n);
+        pintarTablaPart('tablaPartGenero', resumirPor(lista, 'genero'),
+            (a, b) => posGenero(a.nombre) - posGenero(b.nombre) || porUnidades(a, b),
+            n => n === 'MEN' ? 'MEN (incluye unisex)' : n);
+
+        nota.textContent = 'Responde a los filtros, al mes elegido en el gráfico y a la sección del menú. '
+            + 'Unidades: ingresadas = reales + excedentes + segundas; pendientes = preventa (las mismas reglas de las tarjetas de arriba). '
+            + 'Una referencia es una descripción; cada referencia tiene un solo origen y un solo género, por eso el total de referencias es la suma de las filas. '
+            + 'En la tabla de género, lo UNISEX (accesorios y calzado) se suma a MEN, y KIDS y VARIOS (excedentes Horsebeat) no se cuentan; '
+            + 'por eso su total es un poco menor que el de la tabla por origen.';
+    } catch (err) {
+        console.error('[produccion] No se pudo calcular la participación por origen/género:', err);
+        ['tablaPartOrigen', 'tablaPartGenero'].forEach(id => {
+            const cuerpo = document.querySelector(`#${id} tbody`);
+            if (cuerpo) cuerpo.innerHTML = '<tr><td colspan="4" class="vacio">No se pudo calcular. Recarga la página; si sigue, revisa la consola (F12).</td></tr>';
+        });
+        if (nota) nota.textContent = '';
+    }
 }
 
 // ---------- Agrupar filas idénticas ----------
@@ -1622,21 +1785,22 @@ window.exportar = function(cual) {
 
 // ---------- Secciones del menú lateral ----------
 const SECCIONES = {
-    resumen:   ['kpis', 'cardGrafico', 'cardCumplimiento'],
-    ingresado: ['kpis', 'cardIngresoMes', 'cardHistorico', 'cardIngresadas'],
-    pendiente: ['kpis', 'cardPlan', 'cardPendientes'],
+    resumen:   ['kpis', 'cardParticipacion', 'cardGrafico', 'cardCumplimiento'],
+    ingresado: ['kpis', 'cardParticipacion', 'cardIngresoMes', 'cardHistorico', 'cardIngresadas'],
+    pendiente: ['kpis', 'cardParticipacion', 'cardPlan', 'cardPendientes'],
 };
 let seccionActual = 'resumen';
 
 window.verSeccion = function(seccion) {
     seccionActual = seccion;
     const visibles = SECCIONES[seccion] || [];
-    ['kpis','cardGrafico','cardCumplimiento','cardIngresoMes','cardHistorico','cardPlan','cardIngresadas','cardPendientes'].forEach(id => {
+    ['kpis','cardParticipacion','cardGrafico','cardCumplimiento','cardIngresoMes','cardHistorico','cardPlan','cardIngresadas','cardPendientes'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = visibles.includes(id) ? '' : 'none';
     });
     document.querySelectorAll('.nav-item').forEach(b =>
         b.classList.toggle('activo', b.dataset.seccion === seccion));
+    pintarParticipacion();   // cambia el alcance (todo / ingresado / pendiente) sin volver a consultar la base
     window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
