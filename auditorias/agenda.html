@@ -562,7 +562,17 @@ if (!session) location.replace('index.html');
 {
     const { data } = await supabase.from('auditoria_usuarios')
         .select('id, nombre, rol, activo').eq('id', session.user.id).maybeSingle();
-    if (!data || !data.activo) { await supabase.auth.signOut(); location.replace('index.html'); }
+    if (!data || !data.activo) {
+        // Antes se hacía signOut() aquí. Como la sesión de Supabase es la misma para todo el sitio,
+        // eso sacaba a la persona del panel completo (producción, diseño…) solo por abrir la agenda.
+        // Ahora se le explica y se le ofrece el informe (de solo lectura) sin cerrar su sesión.
+        console.warn('[agenda] El usuario no está activo en auditoria_usuarios; no se muestra la agenda.');
+        document.body.innerHTML = '<div style="max-width:420px;margin:15vh auto;padding:24px;text-align:center;font-family:Inter,sans-serif;">'
+            + '<h2 style="margin:0 0 10px;">Agenda solo para el equipo de auditorías</h2>'
+            + '<p style="color:#777;line-height:1.5;">Tu usuario no está registrado como auditora o coordinación. Puedes ver el informe de auditorías.</p>'
+            + '<p style="margin-top:20px;"><a href="reportes.html">Ver informe de auditorías</a> · <a href="../menu.html">Volver al panel</a></p></div>';
+        await new Promise(function() {});   // detiene el resto del módulo sin cerrar la sesión
+    }
     yo = data;
     $('miNombre').textContent = yo.nombre;
     $('miRol').textContent = yo.rol === 'jefe' ? 'Coordinación' : 'Auditora';

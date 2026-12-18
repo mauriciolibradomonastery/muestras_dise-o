@@ -249,7 +249,12 @@ const fechaTxt = function(f) { return f ? new Date(f).toLocaleDateString('es-CO'
 const { data: ses } = await supabase.auth.getSession();
 if (!ses || !ses.session) location.replace('index.html');
 const yoId = ses && ses.session ? ses.session.user.id : null;
-const volverA = new URLSearchParams(location.search).get('volver');
+// 'volver' viene en la dirección: solo se aceptan páginas .html del propio sitio (ruta relativa).
+// Sin este filtro, un enlace armado con volver=javascript:... o con otro dominio se ejecutaría al tocar Volver.
+const volverA = (function() {
+    const v = new URLSearchParams(location.search).get('volver') || '';
+    return /^(\.\.\/)?[A-Za-z0-9_\/-]+\.html(\?[A-Za-z0-9_=&%.-]*)?$/.test(v) && v.indexOf('//') === -1 ? v : null;
+})();
 $('btnVolver').addEventListener('click', function() { location.href = volverA || 'agenda.html'; });
 document.querySelectorAll('[data-cerrar]').forEach(function(b) { b.addEventListener('click', function() { $(b.dataset.cerrar).classList.remove('abierto'); }); });
 

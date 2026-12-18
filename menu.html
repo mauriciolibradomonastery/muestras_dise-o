@@ -212,6 +212,13 @@
         .categoria:nth-child(5) { animation-delay: 0.5s; }
         .categoria:nth-child(6) { animation-delay: 0.6s; }
 
+        /* Separador dentro de una categoría (ej. Auditorías y Dpto. Técnico dentro de Producción) */
+        .subgrupo {
+            grid-column: 1 / -1; color: #9aa4ad; font-size: 11px; font-weight: 600; letter-spacing: 1.5px;
+            text-transform: uppercase; margin-top: 8px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);
+        }
+        .categoria.ancha { max-width: 460px; }
+
         .subtexto { font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block; }
 
         /* Informes externos sin enlace configurado: se ven, pero no se pueden abrir */
@@ -309,8 +316,8 @@
                 </div>
             </div>
 
-            <!-- CATEGORÍA 3: PRODUCCIÓN -->
-            <div class="categoria">
+            <!-- CATEGORÍA 3: PRODUCCIÓN (incluye Auditorías y Departamento Técnico) -->
+            <div class="categoria ancha">
                 <h3 class="categoria-titulo">🏭 Producción</h3>
                 <div class="grid-botones">
                     <a href="produccion.html" class="tarjeta-menu" style="padding: 25px 12px;">
@@ -322,41 +329,38 @@
                         <div class="icono" style="font-size: 34px;">🧮</div>
                         <div class="texto">Simulador de Costos<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;">Margen por referencia</span></div>
                     </a>
-                </div>
-            </div>
 
+                    <!-- Auditorías y Departamento Técnico: acceso directo desde el panel, sin pasar por
+                         sus pantallas de login (la sesión del panel ya sirve). Sus logins propios siguen
+                         existiendo para quienes entran solo a esos módulos. -->
+                    <div class="subgrupo">✅ Auditorías</div>
+                    <a href="auditorias/agenda.html" class="tarjeta-menu">
+                        <div class="icono">🗂️</div>
+                        <div class="texto">Agenda de Auditorías<span class="subtexto">Programar y auditar</span></div>
+                    </a>
+                    <a href="auditorias/reportes.html" class="tarjeta-menu">
+                        <div class="icono">📋</div>
+                        <div class="texto">Informe de Auditorías<span class="subtexto">Resultados y defectos</span></div>
+                    </a>
+                    <a href="auditorias/medidas.html?volver=../menu.html" class="tarjeta-menu" style="grid-column: 1 / -1;">
+                        <div class="icono">📏</div>
+                        <div class="texto">Banco de Tablas de Medidas<span class="subtexto">Medidas por referencia</span></div>
+                    </a>
 
-            <!-- CATEGORÍA 4: CALIDAD (AUDITORÍAS) -->
-            <div class="categoria">
-                <h3 class="categoria-titulo">✅ Auditorías</h3>
-                <div class="grid-botones">
-                    <a href="auditorias/agenda.html" class="tarjeta-menu" style="padding: 25px 12px;">
-                        <div class="icono" style="font-size: 34px;">🗂️</div>
-                        <div class="texto">Agenda de Auditorías<br><span class="subtexto">Programar y auditar</span></div>
+                    <div class="subgrupo">📐 Departamento Técnico</div>
+                    <a href="PATRONAJE/patronaje.html" class="tarjeta-menu">
+                        <div class="icono">🧵</div>
+                        <div class="texto">Tabla de Patronaje<span class="subtexto">Seguimiento de muestras</span></div>
                     </a>
-                    <a href="auditorias/reportes.html" class="tarjeta-menu" style="padding: 25px 12px;">
-                        <div class="icono" style="font-size: 34px;">📋</div>
-                        <div class="texto">Informe de Auditorías<br><span class="subtexto">Resultados y defectos</span></div>
-                    </a>
-                </div>
-            </div>
-
-            <!-- CATEGORÍA 5: DEPARTAMENTO TÉCNICO (PATRONAJE) -->
-            <div class="categoria">
-                <h3 class="categoria-titulo">📐 Departamento Técnico</h3>
-                <div class="grid-botones">
-                    <a href="PATRONAJE/patronaje.html" class="tarjeta-menu" style="padding: 25px 12px;">
-                        <div class="icono" style="font-size: 34px;">🧵</div>
-                        <div class="texto">Tabla de Patronaje<br><span class="subtexto">Seguimiento de muestras</span></div>
-                    </a>
-                    <a href="PATRONAJE/reportes_patronaje.html" class="tarjeta-menu" style="padding: 25px 12px;">
-                        <div class="icono" style="font-size: 34px;">📊</div>
-                        <div class="texto">Informe Dpto. Técnico<br><span class="subtexto">Lead time y cumplimiento</span></div>
+                    <a href="PATRONAJE/reportes_patronaje.html" class="tarjeta-menu">
+                        <div class="icono">📊</div>
+                        <div class="texto">Informe Dpto. Técnico<span class="subtexto">Lead time y cumplimiento</span></div>
                     </a>
                 </div>
             </div>
 
-            <!-- CATEGORÍA 6: INFORMES EXTERNOS (Power BI y Canva) -->
+
+            <!-- CATEGORÍA 4: INFORMES EXTERNOS (Power BI y Canva) -->
             <!-- Se abren en su propia app/pestaña: cada servicio pide su propio inicio de sesión. -->
             <div class="categoria">
                 <h3 class="categoria-titulo">🔗 Informes externos</h3>
