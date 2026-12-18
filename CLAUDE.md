@@ -32,10 +32,13 @@ de cada muestra y genera reportes de gestión.
   comercio_exterior.html  Solo redirige a /COMERCIO_EXTERIOR/ (enlace viejo, 2026-12-18)
   logo.png, fondo.png, favicon.png
 /apps_script/           comex_sync.gs: sincronizador Drive → Supabase (se instala en script.google.com, no en GitHub Pages)
+                        Activador cada 5 min + doPost (botón "Sincronizar ahora", valida la sesión de Supabase, 1/min).
 /COMERCIO_EXTERIOR/     Módulo del área de Comercio Exterior (otro departamento: login propio, NO aparece en menu.html)
   index_comex.html      Login de comercio exterior
   comercio_exterior.html  Lead time (activas / finalizadas / calidad de datos) → tabla `comex_embarques`.
                         Usa ../sesion.js con data-login="index_comex.html" y ../utilidades.js.
+                        Estado = consecutivo de fechas + "Última novedad" (última anotación "Mes. día:" de Observaciones).
+                        URL_SINCRONIZAR = URL /exec del Apps Script (botón "Sincronizar ahora"); activador cada 5 min.
                         ⚠️ El login separado NO es control de acceso: la sesión de Supabase es la misma
                         para todo el sitio. La separación real por área debe hacerse con RLS.
 /PATRONAJE/             Módulo del Departamento Técnico

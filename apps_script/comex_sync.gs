@@ -4,7 +4,7 @@
  * ---------------------------------------------------------------------
  * Lee el "Informe de Importaciones & Exportaciones" (Google Drive) y lo
  * copia a Supabase (tabla comex_embarques) para la página
- * comercio_exterior.html. SOLO LEE el informe: nunca lo modifica.
+ * COMERCIO_EXTERIOR/comercio_exterior.html. SOLO LEE el informe: nunca lo modifica.
  *
  * INSTALACIÓN (una sola vez, ~10 minutos)
  *   1. En Supabase → SQL Editor ejecuta:   select public.comex_nuevo_token();
@@ -17,8 +17,16 @@
  *   4. Selecciona la función "sincronizarComex" → Ejecutar. Acepta los
  *      permisos (leer hojas de cálculo y conectarse a un servicio externo).
  *      En "Registro de ejecución" debe decir: activas=N, finalizadas=M.
- *   5. Selecciona "instalarActivadorHorario" → Ejecutar. Desde ahí se
- *      sincroniza sola cada hora.
+ *   5. Selecciona "instalarActivador" → Ejecutar. Desde ahí se sincroniza
+ *      sola cada 5 minutos (MINUTOS_ENTRE_SINCRONIZACIONES).
+ *   6. (Botón "Sincronizar ahora" de la página) Implementar → Nueva
+ *      implementación → tipo "Aplicación web" → Ejecutar como: "Yo" →
+ *      Quién tiene acceso: "Cualquier usuario" → Implementar. Copia la URL
+ *      que termina en /exec y pásasela a quien mantiene la página
+ *      (va en URL_SINCRONIZAR de COMERCIO_EXTERIOR/comercio_exterior.html).
+ *      ¿"Cualquier usuario" es seguro? Sí: doPost solo sincroniza si recibe
+ *      una sesión válida de Supabase (alguien que inició sesión en la página),
+ *      y máximo una vez por minuto. No devuelve datos, solo cuántas filas cargó.
  *
  * SI ALGO FALLA
  *   · "Token de sincronización inválido": repite los pasos 1 y 3.
@@ -43,6 +51,11 @@ const CONFIG = {
   // Finalizadas: el consolidado de las 5 pestañas anteriores.
   PESTANA_FINALIZADAS: 'Consolidado finalizado',
   COLUMNA_CLAVE_MIN: 3,   // una fila necesita al menos 3 celdas con datos para contar
+  // Cada cuánto se sincroniza sola. Apps Script solo acepta 1, 5, 10, 15 o 30.
+  // 5 min ≈ 288 ejecuciones/día de ~10 s: muy por debajo de la cuota diaria de activadores.
+  MINUTOS_ENTRE_SINCRONIZACIONES: 5,
+  // Tiempo mínimo entre dos clics de "Sincronizar ahora" (protege la cuota y el informe).
+  SEGUNDOS_ENTRE_MANUALES: 60,
 };
 
 /** Punto de entrada: sincroniza todas las pestañas configuradas. */
@@ -54,7 +67,7 @@ function sincronizarComex() {
   const candado = LockService.getScriptLock();
   if (!candado.tryLock(30000)) {
     console.warn('[comex] Ya hay una sincronización en curso; se omite esta.');
-    return;
+    return null;
   }
   try {
     const libro = SpreadsheetApp.openById(CONFIG.ID_INFORME);
@@ -73,6 +86,7 @@ function sincronizarComex() {
     if (!activas.length) console.warn('[comex] Ninguna pestaña activa trae filas: se conservan las activas anteriores.');
     const nFin = enviar(token, 'finalizada', finalizadas);
     console.info(`[comex] Sincronización correcta: activas=${nAct}, finalizadas=${nFin}`);
+    return { activas: nAct, finalizadas: nFin };
   } finally {
     candado.releaseLock();
   }
@@ -145,11 +159,69 @@ function enviar(token, estado, filas) {
   throw new Error(`[comex] No se pudo cargar "${estado}" en Supabase. ${ultimoError}`);
 }
 
-/** Crea (una sola vez) el activador que sincroniza cada hora. */
-function instalarActivadorHorario() {
+/** Crea (o reemplaza) el activador automático. Ejecutarlo de nuevo no duplica activadores. */
+function instalarActivador() {
   ScriptApp.getProjectTriggers()
     .filter(t => t.getHandlerFunction() === 'sincronizarComex')
     .forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('sincronizarComex').timeBased().everyHours(1).create();
-  console.info('[comex] Activador horario instalado.');
+  ScriptApp.newTrigger('sincronizarComex').timeBased()
+    .everyMinutes(CONFIG.MINUTOS_ENTRE_SINCRONIZACIONES).create();
+  console.info(`[comex] Activador instalado: cada ${CONFIG.MINUTOS_ENTRE_SINCRONIZACIONES} minutos.`);
+}
+
+/** Compatibilidad con la instrucción anterior: ahora instala el activador de 5 minutos. */
+function instalarActivadorHorario() { instalarActivador(); }
+
+// ---------------------------------------------------------------------
+// BOTÓN "SINCRONIZAR AHORA" (aplicación web)
+// ---------------------------------------------------------------------
+/**
+ * La página envía { access_token } como text/plain (así el navegador no hace la consulta
+ * previa CORS, que Apps Script no sabe responder).
+ * @param {GoogleAppsScript.Events.DoPost} e
+ */
+function doPost(e) {
+  try {
+    const cuerpo = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    const usuario = usuarioDeSupabase(cuerpo.access_token);
+    if (!usuario) return respuesta({ ok: false, motivo: 'sesion_invalida' });
+
+    // Freno: máximo una sincronización manual por minuto, para todos los usuarios
+    const cache = CacheService.getScriptCache();
+    if (cache.get('ultima_manual')) return respuesta({ ok: false, motivo: 'muy_seguido', esperar: CONFIG.SEGUNDOS_ENTRE_MANUALES });
+    cache.put('ultima_manual', '1', CONFIG.SEGUNDOS_ENTRE_MANUALES);
+
+    console.info(`[comex] Sincronización manual pedida por ${usuario}`);
+    const r = sincronizarComex();
+    if (!r) return respuesta({ ok: false, motivo: 'en_curso' });
+    return respuesta({ ok: true, activas: r.activas, finalizadas: r.finalizadas });
+  } catch (err) {
+    console.error('[comex] Falló la sincronización manual', err);
+    // No se devuelve el detalle técnico al navegador: queda en Apps Script → Ejecuciones
+    return respuesta({ ok: false, motivo: 'error' });
+  }
+}
+
+/**
+ * Valida el token de sesión con Supabase Auth. Devuelve el correo si es válido; si no, null.
+ * @param {string} token
+ * @returns {string|null}
+ */
+function usuarioDeSupabase(token) {
+  if (!token || typeof token !== 'string' || token.length > 4000) return null;
+  const r = UrlFetchApp.fetch(`${CONFIG.SUPABASE_URL}/auth/v1/user`, {
+    method: 'get',
+    headers: { apikey: CONFIG.SUPABASE_KEY, Authorization: `Bearer ${token}` },
+    muteHttpExceptions: true,
+  });
+  if (r.getResponseCode() !== 200) {
+    console.warn(`[comex] Sesión rechazada por Supabase (HTTP ${r.getResponseCode()})`);
+    return null;
+  }
+  return JSON.parse(r.getContentText()).email || 'usuario sin correo';
+}
+
+/** @param {Object} obj */
+function respuesta(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }

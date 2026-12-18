@@ -114,7 +114,10 @@
     #tablaActivas td:nth-child(5), #tablaFinalizadas td:nth-child(3) { min-width: 190px; }
     #tablaActivas td:nth-child(2) { min-width: 210px; }
     #tablaActivas td:nth-child(10) { min-width: 170px; }
-    .obs { max-width: 360px; font-size: 11.5px; color: #4b5563; }
+    .obs { max-width: 220px; font-size: 11.5px; color: #4b5563; }
+    .novedad { min-width: 260px; max-width: 380px; font-size: 12.5px; line-height: 1.4; }
+    .fecha-nov { font-size: 11px; font-weight: 700; color: #1e3a8a; margin-bottom: 2px; }
+    .fecha-nov.d-alerta { color: #92400e; background: none; }
     .obs summary { cursor: pointer; color: #1e3a8a; }
     .aviso-error { background: #fee2e2; color: #991b1b; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; display: none; }
     .cargando { text-align: center; padding: 50px; color: var(--texto-2); }
@@ -134,6 +137,8 @@
     <div class="header-right">
         <span id="usuarioActivo" class="sello-datos"></span>
         <span id="selloDatos" class="sello-datos"></span>
+        <button class="btn-claro" id="btnSincronizar" onclick="sincronizarAhora()" hidden
+            title="Trae ya los cambios del informe de Drive (máximo una vez por minuto)">⚡ Sincronizar ahora</button>
         <button class="btn-claro" onclick="cargarDatos()">🔄 Actualizar pantalla</button>
         <button class="btn-claro" onclick="exportarExcel()">📥 Exportar Excel</button>
         <button class="btn-claro" id="btnSalir" onclick="cerrarSesion()">🚪 Cerrar sesión</button>
@@ -219,6 +224,10 @@
                 <select id="fEstadoProceso"><option value="">Todos</option></select></div>
             <div class="filtro"><label for="fTareaPendiente">Tiene pendiente (cualquier posición)</label>
                 <select id="fTareaPendiente"><option value="">Cualquiera</option></select></div>
+            <div class="filtro"><label for="fFrescura">Última novedad (Observaciones)</label>
+                <select id="fFrescura"><option value="">Cualquiera</option></select></div>
+            <div class="filtro"><label for="fBuscarNovedad">Buscar en la última novedad</label>
+                <input type="search" id="fBuscarNovedad" placeholder="ej. impuestos, reserva, DIAN"></div>
         </div>
         <div class="rejilla-2">
             <div class="tabla-scroll" style="max-height:380px"><table id="tablaEstados"></table></div>
@@ -477,7 +486,8 @@ function estadoProceso(e) {
     const siguiente = celdas.slice(ultima + 1).find(c => c.tipo === 'pendiente' || c.tipo === 'programada');
     const rezagadas = celdas.slice(0, Math.max(ultima, 0)).filter(c => c.tipo === 'pendiente').map(c => c.nombre);
     const todasPendientes = celdas.filter(c => c.tipo === 'pendiente').map(c => c.nombre);
-    const fechasHechas = celdas.slice(0, ultima + 1).map(c => c.iso).filter(Boolean).sort();
+    // Solo fechas ya cumplidas: una fecha futura antes de la última tarea hecha daría días negativos
+    const fechasHechas = celdas.slice(0, ultima + 1).filter(c => c.tipo === 'hecha').map(c => c.iso).filter(Boolean).sort();
     return {
         estadoProceso: siguiente ? `Pendiente por ${siguiente.nombre.charAt(0).toLowerCase() + siguiente.nombre.slice(1)}` : ESTADO_COMPLETO,
         tareaActual: siguiente?.nombre || null,
@@ -488,6 +498,63 @@ function estadoProceso(e) {
         esperandoDesde: fechasHechas.length ? fechasHechas[fechasHechas.length - 1] : null,
     };
 }
+
+/** Días sin novedad en Observaciones a partir de los cuales se avisa (embarque "olvidado"). */
+const DIAS_SIN_NOVEDAD = 7;
+const MESES_OBS = { ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, sep: 9, set: 9, oct: 10, nov: 11, dic: 12 };
+/** Inicio de cada anotación de la bitácora: "Dic. 17:", "DIC. 15:", "Sept. 3:", "Nov 9 :" */
+const RE_ANOTACION = /(?:^|[\s.;,])((ene|feb|mar|abr|may|jun|jul|ago|sept?|set|oct|nov|dic)[a-z]*\.?\s*(\d{1,2})\s*:)/gi;
+
+/**
+ * Última novedad de la columna Observaciones (bitácora "Mes. día: texto").
+ * La bitácora no trae año: se toma el año de HOY y, si la fecha quedaría en el futuro, el año anterior
+ * (una nota "Dic. 28" leída el 5 de enero es del diciembre pasado).
+ * Si hay varias anotaciones con la misma fecha al final (dos "Dic. 18:"), se unen.
+ * @param {string|null} texto
+ * @returns {{ fecha: string|null, etiqueta: string, texto: string, dias: number|null } | null}
+ */
+function ultimaNovedad(texto) {
+    const t = String(texto ?? '').replace(/\s+/g, ' ').trim();
+    if (!t) return null;
+    const marcas = [...t.matchAll(RE_ANOTACION)].map(m => ({
+        inicio: m.index + m[0].indexOf(m[1]), fin: m.index + m[0].length,
+        etiqueta: m[1].replace(/\s*:$/, '').trim(), mes: MESES_OBS[m[2].toLowerCase().slice(0, 3)], dia: +m[3],
+    }));
+    if (!marcas.length) return { fecha: null, etiqueta: '', texto: t, dias: null };   // texto sin fechas: se muestra tal cual
+    const anioHoy = +HOY.slice(0, 4);
+    const aIso = (mk, anio) => `${anio}-${String(mk.mes).padStart(2, '0')}-${String(mk.dia).padStart(2, '0')}`;
+    marcas.forEach((mk, i) => {
+        mk.texto = t.slice(mk.fin, i + 1 < marcas.length ? marcas[i + 1].inicio : t.length).trim();
+        let iso = aIso(mk, anioHoy);
+        if (iso > HOY) iso = aIso(mk, anioHoy - 1);
+        mk.fecha = fechaDeTexto(iso);          // valida días imposibles (ej. "Feb. 31")
+    });
+    const ultima = marcas[marcas.length - 1];
+    const mismas = marcas.filter(mk => mk.fecha && mk.fecha === ultima.fecha && mk.texto);
+    const cuerpo = (ultima.fecha && mismas.length > 1 ? mismas.map(mk => mk.texto).join(' ') : ultima.texto) || '(sin texto)';
+    return { fecha: ultima.fecha, etiqueta: ultima.etiqueta, texto: cuerpo, dias: ultima.fecha ? diasEntre(ultima.fecha, HOY) : null };
+}
+
+/** Clasifica la antigüedad de la última novedad para el filtro. */
+function frescuraNovedad(nov) {
+    if (!nov) return 'sin';
+    if (nov.dias == null) return 'sinfecha';
+    if (nov.dias <= 1) return 'reciente';
+    if (nov.dias <= DIAS_SIN_NOVEDAD) return 'semana';
+    return 'vieja';
+}
+const FRESCURA = {
+    reciente: 'Hoy o ayer', semana: `Entre 2 y ${DIAS_SIN_NOVEDAD} días`, vieja: `Más de ${DIAS_SIN_NOVEDAD} días sin novedad`,
+    sinfecha: 'Observación sin fecha', sin: 'Sin observaciones',
+};
+
+/**
+ * URL /exec de la aplicación web del sincronizador (apps_script/comex_sync.gs, paso 6).
+ * No es secreta: el script exige una sesión válida de Supabase. Vacía = el botón no aparece.
+ */
+const URL_SINCRONIZAR = '';
+/** La pantalla vuelve a leer Supabase sola cada 5 minutos mientras la pestaña esté visible. */
+const MINUTOS_RECARGA = 5;
 
 const PARAM_DEFECTO = { tol: 3, pct: 90, min: '2025-09-01', max: '2027-12-31' };
 const LLAVE_PARAM = 'comex_parametros_v1';
@@ -567,7 +634,13 @@ function pintarParametros() {
     localStorage.setItem(LLAVE_PARAM, JSON.stringify(param));
     recalcular();
 }));
-['fDesde', 'fHasta', 'fEstadoProceso', 'fTareaPendiente'].forEach(id => document.getElementById(id).addEventListener('change', recalcular));
+['fDesde', 'fHasta', 'fEstadoProceso', 'fTareaPendiente', 'fFrescura'].forEach(id => document.getElementById(id).addEventListener('change', recalcular));
+// La búsqueda espera 250 ms después de la última tecla: recalcular en cada letra haría la escritura lenta.
+let esperaBusqueda = null;
+document.getElementById('fBuscarNovedad').addEventListener('input', () => {
+    clearTimeout(esperaBusqueda);
+    esperaBusqueda = setTimeout(recalcular, 250);
+});
 
 window.verSeccion = boton => {
     document.querySelectorAll('.pestana').forEach(b => b.classList.toggle('activa', b === boton));
@@ -624,11 +697,56 @@ window.cargarDatos = async function () {
 function pintarSello() {
     const sello = document.getElementById('selloDatos');
     if (!ultimaSync) { sello.textContent = '⚠️ Sin fecha de sincronización'; sello.classList.add('viejo'); return; }
-    const horas = (Date.now() - new Date(ultimaSync).getTime()) / 36e5;
+    const minutos = Math.max(0, Math.round((Date.now() - new Date(ultimaSync).getTime()) / 60000));
     const cuando = new Date(ultimaSync).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' });
-    sello.textContent = `Datos del informe: ${cuando}` + (horas > 26 ? ' ⚠️ desactualizados' : '');
-    sello.classList.toggle('viejo', horas > 26);
+    const hace = minutos < 1 ? 'hace menos de 1 min' : minutos < 60 ? `hace ${minutos} min` : minutos < 1440 ? `hace ${Math.round(minutos / 60)} h` : cuando;
+    // Con el activador de 5 minutos, más de 30 min sin sincronizar indica que el script se detuvo
+    const viejo = minutos > 30;
+    sello.textContent = `Datos del informe: ${hace}` + (viejo ? ' ⚠️ el sincronizador no ha corrido' : '');
+    sello.title = cuando;
+    sello.classList.toggle('viejo', viejo);
 }
+
+const MOTIVOS_SYNC = {
+    sesion_invalida: 'Tu sesión venció. Vuelve a iniciar sesión.',
+    muy_seguido: 'Alguien sincronizó hace menos de un minuto. Espera un momento y vuelve a intentar.',
+    en_curso: 'Ya hay una sincronización en curso. En unos segundos pulsa "Actualizar pantalla".',
+    error: 'El sincronizador falló al leer el informe. El detalle quedó en Apps Script → Ejecuciones.',
+};
+
+/** Pide al Apps Script que copie YA el informe de Drive y luego recarga la pantalla. */
+async function sincronizarAhora() {
+    const boton = document.getElementById('btnSincronizar');
+    const textoOriginal = boton.textContent;
+    boton.disabled = true;
+    boton.textContent = '⏳ Sincronizando…';
+    mostrarError('');
+    try {
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (error || !session) throw new Error('sin sesión');
+        // text/plain = petición "simple": el navegador no hace la consulta previa CORS que Apps Script no responde
+        const r = await fetch(URL_SINCRONIZAR, {
+            method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ access_token: session.access_token }),
+        });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const res = await r.json();
+        if (!res.ok) {
+            log.warn('Sincronización manual rechazada', res);
+            mostrarError(MOTIVOS_SYNC[res.motivo] || 'No se pudo sincronizar.');
+            return;
+        }
+        log.info(`Sincronización manual: activas=${res.activas}, finalizadas=${res.finalizadas}`);
+        await cargarDatos();
+    } catch (e) {
+        log.error('No se pudo llamar al sincronizador', e);
+        mostrarError('No se pudo contactar al sincronizador de Google. Revisa tu conexión; los datos se siguen actualizando solos cada 5 minutos.');
+    } finally {
+        boton.disabled = false;
+        boton.textContent = textoOriginal;
+    }
+}
+window.sincronizarAhora = sincronizarAhora;
 
 // ---------------------------------------------------------------------
 // Filtros
@@ -908,12 +1026,45 @@ function insignia(clave) {
     return `<span class="estado ${s.clase}">${s.icono} ${s.texto}</span>`;
 }
 
+/** Minúsculas y sin tildes, para buscar "dian" y encontrar "DIAN" o "liberación". */
+const normalizarBusqueda = v => String(v ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+/** Celda "Última novedad": fecha + antigüedad + texto (el texto completo queda en el title). */
+function celdaNovedad(nov) {
+    if (!nov) return '<span class="muted">Sin observaciones</span>';
+    const corto = nov.texto.length > 180 ? nov.texto.slice(0, 180) + '…' : nov.texto;
+    const hace = nov.dias == null ? '' : nov.dias === 0 ? 'hoy' : nov.dias === 1 ? 'ayer' : `hace ${nov.dias} días`;
+    const clase = nov.dias != null && nov.dias > DIAS_SIN_NOVEDAD ? 'd-alerta' : '';
+    return `${nov.etiqueta ? `<div class="fecha-nov ${clase}">${esc(nov.etiqueta)}${hace ? ` · ${hace}` : ''}${clase ? ' ⚠️' : ''}</div>` : ''}<span title="${esc(nov.texto)}">${esc(corto)}</span>`;
+}
+
+/** Opciones del filtro de antigüedad con su conteo (conserva la elección). */
+function pintarOpcionesFrescura(todas) {
+    const sel = document.getElementById('fFrescura'), actual = sel.value;
+    const cuenta = k => todas.filter(a => a.frescura === k).length;
+    const claves = Object.keys(FRESCURA).filter(k => cuenta(k));
+    sel.innerHTML = '<option value="">Cualquiera</option>' + claves.map(k =>
+        `<option value="${k}">${esc(FRESCURA[k])} (${cuenta(k)})</option>`).join('');
+    sel.value = claves.includes(actual) ? actual : '';
+}
+
 function pintarActivas(act, ref) {
-    const todas = act.map(e => ({ ...analizarActiva(e, ref), ...estadoProceso(e) }));
+    const todas = act.map(e => {
+        const base = { ...analizarActiva(e, ref), ...estadoProceso(e) };
+        base.novedad = ultimaNovedad(e.observaciones);
+        base.frescura = frescuraNovedad(base.novedad);
+        if (base.frescura === 'vieja') base.alertas.push({ nivel: 'alerta',
+            texto: `Sin novedad en Observaciones hace ${base.novedad.dias} días (última: ${base.novedad.etiqueta}).`, ident: base.ident });
+        return base;
+    });
     pintarResumenEstados(todas);
+    pintarOpcionesFrescura(todas);
     const fEst = document.getElementById('fEstadoProceso').value;
     const fTar = document.getElementById('fTareaPendiente').value;
-    const analizadas = todas.filter(a => (!fEst || a.estadoProceso === fEst) && (!fTar || a.todasPendientes.includes(fTar)))
+    const fFre = document.getElementById('fFrescura').value;
+    const fBus = normalizarBusqueda(document.getElementById('fBuscarNovedad').value);
+    const analizadas = todas.filter(a => (!fEst || a.estadoProceso === fEst) && (!fTar || a.todasPendientes.includes(fTar))
+            && (!fFre || a.frescura === fFre) && (!fBus || normalizarBusqueda(a.novedad?.texto).includes(fBus)))
         .sort((a, b) => ESTADO[b.estado].peso - ESTADO[a.estado].peso || (b.desfase ?? -999) - (a.desfase ?? -999));
     exportable.activas = analizadas;
 
@@ -964,16 +1115,16 @@ function pintarActivas(act, ref) {
         : '<li class="muted">Sin alertas.</li>';
 
     // Tabla
-    const cab = ['Semáforo', 'Estado del proceso', 'Operación', 'Impo', 'Proveedor', 'Origen → destino', 'Vía', 'Unid.', 'Activación', 'Etapa actual', 'Días en etapa',
-        'Mediana', 'Desfase', 'Bodega estimada', 'Bodega proyectada', 'Desfase proyección', 'Observaciones'];
+    const cab = ['Semáforo', 'Estado del proceso', 'Última novedad', 'Operación', 'Impo', 'Proveedor', 'Origen → destino', 'Vía', 'Unid.', 'Activación', 'Etapa actual', 'Días en etapa',
+        'Mediana', 'Desfase', 'Bodega estimada', 'Bodega proyectada', 'Desfase proyección', 'Bitácora'];
     document.getElementById('tablaActivas').innerHTML = `<thead><tr>${cab.map((c, i) =>
-        `<th class="${[7, 10, 11, 12, 15].includes(i) ? 'num' : ''}">${c}</th>`).join('')}</tr></thead><tbody>` +
+        `<th class="${[8, 11, 12, 13, 16].includes(i) ? 'num' : ''}">${c}</th>`).join('')}</tr></thead><tbody>` +
         analizadas.map(a => {
             const clase = a.lento != null && a.diasEtapa > a.lento ? 'd-critico' : a.med != null && a.diasEtapa > a.med + param.tol ? 'd-alerta' : '';
-            const ultimaObs = (a.observaciones || '').split(/(?=\b(?:Ene|Feb|Mar|Abr|May|Jun|Jul|Ago|Sep|Oct|Nov|Dic)\.? \d{1,2}:)/i).pop()?.trim();
             return `<tr>
                 <td>${insignia(a.estado)}</td>
                 <td><b>${esc(a.estadoProceso)}</b>${a.programadaPara ? `<div class="muted">programada ${fechaCorta(a.programadaPara)}</div>` : ''}${a.esperandoDesde ? `<div class="muted">${diasEntre(a.esperandoDesde, HOY)} días desde la última tarea</div>` : ''}${a.rezagadas.length ? `<div class="pendientes">Otras sin fecha: ${esc(a.rezagadas.join(', '))}</div>` : ''}</td>
+                <td class="novedad">${celdaNovedad(a.novedad)}</td>
                 <td>${esc(a.tipo_operacion || '—')}<div class="muted">${esc(a.hoja)}</div></td>
                 <td>${esc(a.no_impo || '—')}</td>
                 <td>${esc(a.proveedor || '—')}<div class="muted">${esc(a.orden_compra || '')}</div></td>
@@ -988,7 +1139,7 @@ function pintarActivas(act, ref) {
                 <td>${fechaCorta(a.f.fecha_bodega)}</td>
                 <td>${fechaCorta(a.proyectada)}</td>
                 <td class="num ${a.desfaseProy > param.tol ? 'd-alerta' : ''}">${a.desfaseProy == null ? '—' : (a.desfaseProy > 0 ? '+' : '') + fmt(a.desfaseProy)}</td>
-                <td class="obs">${a.observaciones ? `<details><summary>${esc((ultimaObs || '').slice(0, 90))}${(ultimaObs || '').length > 90 ? '…' : ''}</summary>${esc(a.observaciones)}</details>` : '<span class="muted">—</span>'}</td>
+                <td class="obs">${a.observaciones ? `<details><summary>Ver bitácora completa</summary>${esc(a.observaciones)}</details>` : '<span class="muted">—</span>'}</td>
             </tr>`;
         }).join('') + '</tbody>';
 }
@@ -1188,7 +1339,8 @@ window.exportarExcel = function () {
         const libro = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(exportable.activas.map(a => ({
             Semaforo: ESTADO[a.estado].texto, 'Estado del proceso': a.estadoProceso,
-            'Programada para': a.programadaPara, 'Tareas sin fecha': a.todasPendientes.join(', '), Operacion: a.tipo_operacion, Pestana: a.hoja, Destino: a.destino, Impo: a.no_impo, Proveedor: a.proveedor, Pais: a.pais_origen, Via: a.via,
+            'Programada para': a.programadaPara, 'Tareas sin fecha': a.todasPendientes.join(', '),
+            'Fecha ultima novedad': a.novedad?.fecha || '', 'Ultima novedad': a.novedad?.texto || '', Operacion: a.tipo_operacion, Pestana: a.hoja, Destino: a.destino, Impo: a.no_impo, Proveedor: a.proveedor, Pais: a.pais_origen, Via: a.via,
             Unidades: a.cantidad, Activacion: a.f.fecha_activacion, 'Etapa actual': a.etapaNombre, 'Dias en etapa': a.diasEtapa,
             Mediana: a.med, Desfase: a.desfase, 'Bodega estimada': a.f.fecha_bodega, 'Bodega proyectada': a.proyectada,
             'Desfase proyeccion': a.desfaseProy, Alertas: a.alertas.map(x => x.texto).join(' | '),
@@ -1211,7 +1363,11 @@ window.exportarExcel = function () {
 
 // ---------------------------------------------------------------------
 pintarParametros();
+document.getElementById('btnSincronizar').hidden = !URL_SINCRONIZAR;
 await cargarDatos();
+// Recarga automática: para reuniones, la pantalla abierta se mantiene al día sin tocar nada
+setInterval(() => { if (document.visibilityState === 'visible') cargarDatos(); }, MINUTOS_RECARGA * 60000);
+setInterval(pintarSello, 60000);
 </script>
 </body>
 </html>
