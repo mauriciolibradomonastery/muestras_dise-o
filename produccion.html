@@ -2142,8 +2142,8 @@ function pintarResumenAdicionales(lista) {
         g.reales += num(f.unidades_reales);
     }
     const datos = [...grupos.values()].sort((a, b) =>
-        a.coleccion.localeCompare(b.coleccion) || a.sublinea.localeCompare(b.sublinea)
-        || a.genero.localeCompare(b.genero));
+        a.sublinea.localeCompare(b.sublinea) || a.genero.localeCompare(b.genero)
+        || a.coleccion.localeCompare(b.coleccion));
     const suma = campo => datos.reduce((s, d) => s + d[campo], 0);
     tbody.innerHTML = datos.map(d => `
         <tr>
