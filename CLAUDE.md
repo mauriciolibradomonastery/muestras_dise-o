@@ -25,7 +25,7 @@ de cada muestra y genera reportes de gestión.
   menu.html             Menú
   formulario.html       Registro de muestras → tabla `prendas`
   dashboard.html, reportes.html, salidas.html, produccion.html, seguimiento_diseno.html
-  preorden.html         Pre-orden de compra (hoja OC del Excel) desde simulaciones guardadas → tabla `preordenes`
+  preorden.html         Pre-orden de compra (hoja OC del Excel) desde simulaciones guardadas → tabla `preordenes`. La "foto" es el resumen del simulador, no la prenda
   sesion.js             Guardián de sesión (compartido)
   utilidades.js         Logger (crearLogger), crearRecargaAgrupada (agrupa recargas tras editar/importar)
                         y subirFotoInventario (comprime y sube la foto a Storage).

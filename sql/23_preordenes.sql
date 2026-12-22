@@ -41,7 +41,7 @@ create table if not exists public.preordenes (
     coleccion        text,
     confirmaciones   jsonb       not null default '{}',   -- {"ficha_tecnica": "SI", ...}
     referencias      jsonb       not null,                -- líneas del cuadro (ver trigger)
-    fotos            text[]      not null default '{}',   -- fotos agregadas a mano (las del simulador van en su copia)
+    fotos            text[]      not null default '{}',   -- sin uso hoy: la página muestra el resumen del simulador, no fotos
     observaciones    text,
     -- Lo que sigue lo pone SIEMPRE el trigger; lo que envíe la página se ignora
     simuladores      jsonb       not null default '[]',   -- copia congelada de cada simulación usada
