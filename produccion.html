@@ -407,6 +407,17 @@
     <div class="nota">Solo referencias que aún no llegan a bodega. Una fila = proveedor + sublínea + descripción + PO (si el Excel trae la referencia partida por color o destino, aquí se suma). Costo: proveedores de Colombia en pesos (precio × unidades); los del exterior en dólares. Al ordenar por costo se compara todo en USD (Colombia convertida con la TRM del Excel). Los datos vienen del Excel de producción: para cambiar una fecha de pago, se corrige en el Excel y se sincroniza. "No aplica" = la PO no requiere anticipo. En rojo, fechas que parecen de relleno (antes de 2020). Responde a los filtros de arriba (destino, proveedor, origen y los demás).</div>
 </div>
 
+<div class="card" id="cardResumenAdicionales" style="display:none">
+    <h3><span>Resumen por colección y línea</span></h3>
+    <div class="tabla-scroll" style="max-height: none;">
+        <table class="tabla-part" id="tablaResumenAdicionales">
+            <thead><tr><th>Colección</th><th>Línea</th><th class="num">Unidades PO</th><th class="num">Unidades reales</th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+    <div class="nota">Unidades PO = unidades de preventa del Excel. Unidades reales = columna "Reales", sin excedentes ni segundas. Suma lo ingresado y lo pendiente, y responde a los filtros.</div>
+</div>
+
 <div class="card" id="cardAdicionales" style="display:none">
     <h3>
         <span>Adicionales</span>
@@ -2068,7 +2079,10 @@ const pctSobrePreventa = (real, preventa) => preventa ? (real - preventa) / prev
 /** @param {Array<object>} datos - filas que ya pasaron los filtros de arriba */
 function pintarAdicionales(datos) {
     try {
-        const lista = datos.filter(esAdicional).map(f => ({
+        const adicionales = datos.filter(esAdicional);
+        // El resumen usa las filas originales: la tabla de abajo agrupa sin mirar la colección
+        pintarResumenAdicionales(adicionales);
+        const lista = adicionales.map(f => ({
             id: f.id, sublinea: f.sublinea, descripcion: f.descripcion, color: f.color, destino: f.destino,
             fecha: f.fecha_real_bodega,
             estado: esIngresada(f) ? 'Ingresado' : 'Pendiente',
@@ -2089,9 +2103,47 @@ function pintarAdicionales(datos) {
         // Se atrapa aquí para que un fallo de este informe no detenga los demás
         console.error('[produccion/adicionales] No se pudo armar el informe:', e);
         datosAdicionales = [];
-        document.querySelector('#tablaAdicionales tbody').innerHTML =
-            '<tr><td colspan="15" class="vacio">No se pudo calcular. Recarga la página; si sigue, revisa la consola (F12).</td></tr>';
+        [['#tablaAdicionales', 15], ['#tablaResumenAdicionales', 4]].forEach(([tabla, columnas]) => {
+            document.querySelector(`${tabla} tbody`).innerHTML =
+                `<tr><td colspan="${columnas}" class="vacio">No se pudo calcular. Recarga la página; si sigue, revisa la consola (F12).</td></tr>`;
+        });
     }
+}
+
+/**
+ * Totales por colección y línea.
+ * @param {Array<object>} lista - filas de produccion que ya son adicionales
+ */
+function pintarResumenAdicionales(lista) {
+    const tbody = document.querySelector('#tablaResumenAdicionales tbody');
+    if (!lista.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="vacio">Sin adicionales para mostrar.</td></tr>';
+        return;
+    }
+    const grupos = new Map();
+    for (const f of lista) {
+        const coleccion = normalizarClave(f.coleccion), linea = normalizarClave(f.linea) || '(SIN LÍNEA)';
+        const llave = `${coleccion}|${linea}`;
+        if (!grupos.has(llave)) grupos.set(llave, { coleccion, linea, po: 0, reales: 0 });
+        const g = grupos.get(llave);
+        g.po += num(f.unidades_preventa);
+        g.reales += num(f.unidades_reales);
+    }
+    const datos = [...grupos.values()].sort((a, b) =>
+        a.coleccion.localeCompare(b.coleccion) || a.linea.localeCompare(b.linea));
+    const suma = campo => datos.reduce((s, d) => s + d[campo], 0);
+    tbody.innerHTML = datos.map(d => `
+        <tr>
+            <td class="minuscula">${esc(d.coleccion)}</td>
+            <td class="minuscula">${esc(d.linea)}</td>
+            <td class="num">${fmt(d.po)}</td>
+            <td class="num">${fmt(d.reales)}</td>
+        </tr>`).join('') + `
+        <tr class="total-row">
+            <td colspan="2">Total</td>
+            <td class="num">${fmt(suma('po'))}</td>
+            <td class="num">${fmt(suma('reales'))}</td>
+        </tr>`;
 }
 
 function pintarTablaAdicionales() {
@@ -2186,14 +2238,14 @@ const SECCIONES = {
     ingresado: ['kpis', 'cardParticipacion', 'cardIngresoMes', 'cardHistorico', 'cardIngresadas'],
     pendiente: ['kpis', 'cardParticipacion', 'cardPlan', 'cardPendientes'],
     pagos:     ['cardPagos'],
-    adicionales: ['cardAdicionales'],
+    adicionales: ['cardResumenAdicionales', 'cardAdicionales'],
 };
 let seccionActual = 'resumen';
 
 window.verSeccion = function(seccion) {
     seccionActual = seccion;
     const visibles = SECCIONES[seccion] || [];
-    ['kpis','cardParticipacion','cardGrafico','cardCumplimiento','cardIngresoMes','cardHistorico','cardPlan','cardIngresadas','cardPendientes','cardPagos','cardAdicionales'].forEach(id => {
+    ['kpis','cardParticipacion','cardGrafico','cardCumplimiento','cardIngresoMes','cardHistorico','cardPlan','cardIngresadas','cardPendientes','cardPagos','cardResumenAdicionales','cardAdicionales'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = visibles.includes(id) ? '' : 'none';
     });
