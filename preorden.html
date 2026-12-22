@@ -34,7 +34,10 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
     .header-top { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 20px;
         border-bottom: 1px solid rgba(0,0,0,.1); padding-bottom: 15px; flex-wrap: wrap; }
     .header-title-box, .header-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-    .logo-header { height: 42px; background: #fff; padding: 4px 10px; border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,.08); }
+    /* logo.png trae mucho margen blanco: la caja muestra solo el centro (50 %) para que el logo se vea grande */
+    .logo-caja { width: 56px; height: 56px; overflow: hidden; background: #fff; border-radius: 6px; flex: none; }
+    .logo-caja img { display: block; width: 200%; height: 200%; margin: -50% 0 0 -50%; }
+    .header-top .logo-caja { box-shadow: 0 4px 10px rgba(0,0,0,.08); }
     .header-top h2 { margin: 0; font-size: 24px; color: #111827; }
     .usuario { font-size: 12px; color: #6b7280; }
     .btn-back { color: #374151; text-decoration: none; font-weight: 600; font-size: 14px; background: rgba(255,255,255,.7);
@@ -153,9 +156,9 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
         body > *:not(#impresion) { display: none !important; }
         #impresion { display: block; font: 8.5pt Arial, Helvetica, sans-serif; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         #impresion table { border-collapse: collapse; width: 100%; }
-        .i-cab { display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5pt solid #1e3a8a; padding-bottom: 1.5mm; margin-bottom: 2.5mm; }
-        .i-cab h1 { margin: 0; font-size: 13pt; letter-spacing: .08em; color: #1e3a8a; }
-        .i-cab img { height: 10mm; }
+        .i-cab { display: flex; gap: 5mm; align-items: center; border-bottom: 1.5pt solid #1e3a8a; padding-bottom: 1.5mm; margin-bottom: 2.5mm; }
+        .i-cab h1 { margin: 0; flex: 1; font-size: 13pt; letter-spacing: .08em; color: #1e3a8a; }
+        .i-cab .logo-caja { width: 15mm; height: 15mm; }
         .i-borrador { color: #b91c1c; font-weight: 700; border: 1pt solid #b91c1c; padding: 1mm 3mm; }
         .i-dos { display: grid; grid-template-columns: 1fr 1.08fr; gap: 4mm; align-items: stretch; margin-bottom: 2.5mm; }
         /* La hoja principal llena una carta: 279 mm − 16 mm de márgenes, menos 2 mm de holgura para que el
@@ -172,7 +175,7 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
         .i-tit { background: #4b5563; color: #fff; font-weight: 700; padding: .8mm 2mm; font-size: 8pt; }
         /* Las imágenes ocupan el alto que sobra junto al resumen, para no pasar a otra hoja */
         .i-con-img { gap: 2mm; } .i-con-img .i-tabla td { padding: .7mm 2mm; }
-        .i-bloque-img { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 46mm; }
+        .i-bloque-img { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 38mm; }
         .i-imagenes { flex: 1 1 auto; position: relative; border: .5pt solid #9ca3af; display: flex; gap: 2mm; padding: 1mm; }
         .i-imagenes div { flex: 1; min-width: 0; position: relative; }
         .i-imagenes img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
@@ -209,7 +212,7 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
 
 <div class="header-top">
     <div class="header-title-box">
-        <img src="logo.png" alt="Monastery" class="logo-header" onerror="this.style.display='none'">
+        <div class="logo-caja"><img src="logo.png" alt="Monastery"></div>
         <h2>Pre-orden de Compra</h2>
     </div>
     <div class="header-right">
@@ -713,7 +716,7 @@ function htmlImpresion() {
     const sims = pre.simuladores;
     const sinGuardar = !pre.id || sucio;
     const nombre = pre.po ? `PO ${pre.po}` : pre.id ? `Pre-orden #${pre.id}` : '';
-    const cabecera = titulo => `<div class="i-cab"><h1>${titulo}</h1>${sinGuardar ? '<span class="i-borrador">BORRADOR SIN GUARDAR · NO FIRMAR</span>' : ''}<img src="logo.png" alt=""></div>`;
+    const cabecera = titulo => `<div class="i-cab"><div class="logo-caja"><img src="logo.png" alt=""></div><h1>${titulo}</h1>${sinGuardar ? '<span class="i-borrador">BORRADOR SIN GUARDAR · NO FIRMAR</span>' : ''}</div>`;
     const hayImagen = imagenesDe(sims[0]).length > 0;
     return `<div class="i-hoja">${cabecera('PRE-ORDEN DE COMPRA')}
     <div class="i-dos${hayImagen ? ' i-con-imagenes' : ''}">
