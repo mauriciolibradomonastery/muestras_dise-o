@@ -180,6 +180,9 @@
     .resumen-pagos .dato { background: #f1f5f9; border-radius: 8px; padding: 8px 12px; font-size: 12px; color: #475569; }
     .resumen-pagos .dato b { display: block; font-size: 16px; color: #1e3a8a; }
     #tablaPagos tbody tr { cursor: default; }
+    #tablaResumenAdicionales thead th { cursor: pointer; }
+    #tablaResumenAdicionales th[aria-sort="ascending"]::after { content: " ▲"; }
+    #tablaResumenAdicionales th[aria-sort="descending"]::after { content: " ▼"; }
     /* Barra de % ingresado de los adicionales */
     .avance-adic { margin-bottom: 16px; }
     .avance-adic .fila { display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
@@ -417,7 +420,13 @@
     <div id="avanceAdicionales"></div>
     <div class="tabla-scroll" style="max-height: none;">
         <table class="tabla-part" id="tablaResumenAdicionales">
-            <thead><tr><th>Colección</th><th>Sublínea</th><th>Género</th><th class="num">Unidades PO</th><th class="num">Unidades reales</th></tr></thead>
+            <thead><tr>
+                <th data-col="coleccion" onclick="ordenarResumenAdicionales('coleccion')">Colección</th>
+                <th data-col="sublinea" onclick="ordenarResumenAdicionales('sublinea')">Sublínea</th>
+                <th data-col="genero" onclick="ordenarResumenAdicionales('genero')">Género</th>
+                <th data-col="po" onclick="ordenarResumenAdicionales('po')" class="num">Unidades PO</th>
+                <th data-col="reales" onclick="ordenarResumenAdicionales('reales')" class="num">Unidades reales</th>
+            </tr></thead>
             <tbody></tbody>
         </table>
     </div>
@@ -2123,17 +2132,15 @@ function pintarAvanceAdicionales(lista) {
         </div>`;
 }
 
+let resumenAdicionales = [];
+const ordenResumenAdicionales = { col: 'sublinea', asc: true };
+
 /**
  * Totales por colección, sublínea y género (el género ya viene unificado desde cargarDatos).
  * @param {Array<object>} lista - filas de produccion que ya son adicionales
  */
 function pintarResumenAdicionales(lista) {
-    const tbody = document.querySelector('#tablaResumenAdicionales tbody');
     pintarAvanceAdicionales(lista);
-    if (!lista.length) {
-        tbody.innerHTML = '<tr><td colspan="5" class="vacio">Sin adicionales para mostrar.</td></tr>';
-        return;
-    }
     const grupos = new Map();
     for (const f of lista) {
         const coleccion = nombreSinAdicional(f.coleccion), sublinea = normalizarClave(f.sublinea) || '(SIN SUBLÍNEA)';
@@ -2143,9 +2150,24 @@ function pintarResumenAdicionales(lista) {
         g.po += num(f.unidades_preventa);
         g.reales += num(f.unidades_reales);
     }
-    const datos = [...grupos.values()].sort((a, b) =>
-        a.sublinea.localeCompare(b.sublinea) || a.genero.localeCompare(b.genero)
-        || a.coleccion.localeCompare(b.coleccion));
+    resumenAdicionales = [...grupos.values()];
+    pintarTablaResumenAdicionales();
+}
+
+/** Ordena por la columna elegida; los empates siempre van por sublínea, género y colección. Total queda al final. */
+function pintarTablaResumenAdicionales() {
+    const { col, asc } = ordenResumenAdicionales;
+    document.querySelectorAll('#tablaResumenAdicionales thead th').forEach(th =>
+        th.setAttribute('aria-sort', th.dataset.col !== col ? 'none' : asc ? 'ascending' : 'descending'));
+    const tbody = document.querySelector('#tablaResumenAdicionales tbody');
+    if (!resumenAdicionales.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="vacio">Sin adicionales para mostrar.</td></tr>';
+        return;
+    }
+    const comparar = (a, b, campo) => typeof a[campo] === 'number'
+        ? a[campo] - b[campo] : a[campo].localeCompare(b[campo]);
+    const datos = [...resumenAdicionales].sort((a, b) => (asc ? 1 : -1) * comparar(a, b, col)
+        || comparar(a, b, 'sublinea') || comparar(a, b, 'genero') || comparar(a, b, 'coleccion'));
     const suma = campo => datos.reduce((s, d) => s + d[campo], 0);
     tbody.innerHTML = datos.map(d => `
         <tr>
@@ -2161,6 +2183,14 @@ function pintarResumenAdicionales(lista) {
             <td class="num">${fmt(suma('reales'))}</td>
         </tr>`;
 }
+
+window.ordenarResumenAdicionales = function(col) {
+    const o = ordenResumenAdicionales;
+    // Primer clic: textos A-Z y unidades de mayor a menor (como las demás tablas). Otro clic invierte.
+    o.asc = (o.col === col) ? !o.asc : !['po', 'reales'].includes(col);
+    o.col = col;
+    pintarTablaResumenAdicionales();
+};
 
 function pintarTablaAdicionales() {
     const tbody = document.querySelector('#tablaAdicionales tbody');
