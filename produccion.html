@@ -413,11 +413,11 @@
 </div>
 
 <div class="card" id="cardResumenAdicionales" style="display:none">
-    <h3><span>Resumen por colección y línea</span></h3>
+    <h3><span>Resumen por colección y sublínea</span></h3>
     <div id="avanceAdicionales"></div>
     <div class="tabla-scroll" style="max-height: none;">
         <table class="tabla-part" id="tablaResumenAdicionales">
-            <thead><tr><th>Colección</th><th>Línea</th><th class="num">Unidades PO</th><th class="num">Unidades reales</th></tr></thead>
+            <thead><tr><th>Colección</th><th>Sublínea</th><th class="num">Unidades PO</th><th class="num">Unidades reales</th></tr></thead>
             <tbody></tbody>
         </table>
     </div>
@@ -2122,7 +2122,7 @@ function pintarAvanceAdicionales(lista) {
 }
 
 /**
- * Totales por colección y línea.
+ * Totales por colección y sublínea.
  * @param {Array<object>} lista - filas de produccion que ya son adicionales
  */
 function pintarResumenAdicionales(lista) {
@@ -2134,20 +2134,20 @@ function pintarResumenAdicionales(lista) {
     }
     const grupos = new Map();
     for (const f of lista) {
-        const coleccion = normalizarClave(f.coleccion), linea = normalizarClave(f.linea) || '(SIN LÍNEA)';
-        const llave = `${coleccion}|${linea}`;
-        if (!grupos.has(llave)) grupos.set(llave, { coleccion, linea, po: 0, reales: 0 });
+        const coleccion = normalizarClave(f.coleccion), sublinea = normalizarClave(f.sublinea) || '(SIN SUBLÍNEA)';
+        const llave = `${coleccion}|${sublinea}`;
+        if (!grupos.has(llave)) grupos.set(llave, { coleccion, sublinea, po: 0, reales: 0 });
         const g = grupos.get(llave);
         g.po += num(f.unidades_preventa);
         g.reales += num(f.unidades_reales);
     }
     const datos = [...grupos.values()].sort((a, b) =>
-        a.coleccion.localeCompare(b.coleccion) || a.linea.localeCompare(b.linea));
+        a.coleccion.localeCompare(b.coleccion) || a.sublinea.localeCompare(b.sublinea));
     const suma = campo => datos.reduce((s, d) => s + d[campo], 0);
     tbody.innerHTML = datos.map(d => `
         <tr>
             <td class="minuscula">${esc(d.coleccion)}</td>
-            <td class="minuscula">${esc(d.linea)}</td>
+            <td class="minuscula">${esc(d.sublinea)}</td>
             <td class="num">${fmt(d.po)}</td>
             <td class="num">${fmt(d.reales)}</td>
         </tr>`).join('') + `
