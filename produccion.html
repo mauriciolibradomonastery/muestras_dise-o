@@ -180,6 +180,13 @@
     .resumen-pagos .dato { background: #f1f5f9; border-radius: 8px; padding: 8px 12px; font-size: 12px; color: #475569; }
     .resumen-pagos .dato b { display: block; font-size: 16px; color: #1e3a8a; }
     #tablaPagos tbody tr { cursor: default; }
+    /* Barra de % ingresado de los adicionales */
+    .avance-adic { margin-bottom: 16px; }
+    .avance-adic .fila { display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+        font-size: 12px; color: #475569; margin-bottom: 6px; }
+    .avance-adic .fila b { font-size: 20px; color: #047857; }
+    .avance-adic .pista { height: 14px; background: #e5e7eb; border-radius: 7px; overflow: hidden; }
+    .avance-adic .pista i { display: block; height: 100%; background: #059669; border-radius: 7px; }
     .pago-pendiente { color: #b45309; font-weight: 600; }
     .pago-revisar { color: #b91c1c; font-weight: 600; }
 </style>
@@ -407,13 +414,14 @@
 
 <div class="card" id="cardResumenAdicionales" style="display:none">
     <h3><span>Resumen por colección y línea</span></h3>
+    <div id="avanceAdicionales"></div>
     <div class="tabla-scroll" style="max-height: none;">
         <table class="tabla-part" id="tablaResumenAdicionales">
             <thead><tr><th>Colección</th><th>Línea</th><th class="num">Unidades PO</th><th class="num">Unidades reales</th></tr></thead>
             <tbody></tbody>
         </table>
     </div>
-    <div class="nota">Unidades PO = unidades de preventa del Excel. Unidades reales = columna "Reales", sin excedentes ni segundas. Suma lo ingresado y lo pendiente, y responde a los filtros.</div>
+    <div class="nota">Unidades PO = unidades de preventa del Excel. Unidades reales = columna "Reales", sin excedentes ni segundas. % ingresado = total ingreso (reales + excedentes + segundas) ÷ unidades PO. Suma lo ingresado y lo pendiente, y responde a los filtros.</div>
 </div>
 
 <div class="card" id="cardAdicionales" style="display:none">
@@ -2095,11 +2103,31 @@ function pintarAdicionales(datos) {
 }
 
 /**
+ * Barra de % ingresado = total ingreso ÷ unidades PO. Responde a los filtros, como el resto de la sección.
+ * @param {Array<object>} lista - filas de produccion que ya son adicionales
+ */
+function pintarAvanceAdicionales(lista) {
+    const caja = document.getElementById('avanceAdicionales');
+    const po = lista.reduce((s, f) => s + num(f.unidades_preventa), 0);
+    if (!po) { caja.innerHTML = ''; return; }
+    const ingreso = lista.reduce((s, f) => s + totalIngresado(f), 0);
+    const pct = ingreso / po * 100;
+    // El texto se redondea hacia abajo para no decir 100 % si falta algo; la barra se detiene en 100 aunque llegue de más
+    const pctTexto = (Math.floor(pct * 10) / 10).toLocaleString('es-CO', { minimumFractionDigits: 1 });
+    caja.innerHTML = `
+        <div class="avance-adic">
+            <div class="fila"><span>% ingresado de adicionales · ${fmt(ingreso)} de ${fmt(po)} unidades PO</span><b>${pctTexto}%</b></div>
+            <div class="pista" role="img" aria-label="${pctTexto}% ingresado"><i style="width:${Math.min(pct, 100).toFixed(1)}%"></i></div>
+        </div>`;
+}
+
+/**
  * Totales por colección y línea.
  * @param {Array<object>} lista - filas de produccion que ya son adicionales
  */
 function pintarResumenAdicionales(lista) {
     const tbody = document.querySelector('#tablaResumenAdicionales tbody');
+    pintarAvanceAdicionales(lista);
     if (!lista.length) {
         tbody.innerHTML = '<tr><td colspan="4" class="vacio">Sin adicionales para mostrar.</td></tr>';
         return;
