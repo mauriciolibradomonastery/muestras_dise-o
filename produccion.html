@@ -180,7 +180,8 @@
     .resumen-pagos .dato { background: #f1f5f9; border-radius: 8px; padding: 8px 12px; font-size: 12px; color: #475569; }
     .resumen-pagos .dato b { display: block; font-size: 16px; color: #1e3a8a; }
     #tablaPagos tbody tr { cursor: default; }
-    #tablaResumenAdicionales thead th { cursor: pointer; }
+    #tablaResumenAdicionales thead th, #tablaResumenAdicionales tbody tr[onclick] { cursor: pointer; }
+    #tablaResumenAdicionales tbody tr.elegida td { background: #dbeafe; font-weight: 600; }
     #tablaResumenAdicionales th[aria-sort="ascending"]::after { content: " ▲"; }
     #tablaResumenAdicionales th[aria-sort="descending"]::after { content: " ▼"; }
     /* Barra de % ingresado de los adicionales */
@@ -430,12 +431,12 @@
             <tbody></tbody>
         </table>
     </div>
-    <div class="nota">Unidades PO = unidades de preventa del Excel. Unidades reales = columna "Reales", sin excedentes ni segundas. % ingresado = total ingreso (reales + excedentes + segundas) ÷ unidades PO. Suma lo ingresado y lo pendiente, y responde a los filtros.</div>
+    <div class="nota">Unidades PO = unidades de preventa del Excel. Unidades reales = columna "Reales", sin excedentes ni segundas. % ingresado = total ingreso (reales + excedentes + segundas) ÷ unidades PO. Suma lo ingresado y lo pendiente, y responde a los filtros. Clic en una fila para ver solo su detalle abajo; otro clic la quita.</div>
 </div>
 
 <div class="card" id="cardAdicionales" style="display:none">
     <h3>
-        <span>Adicionales</span>
+        <span>Adicionales <span id="chipAdicionales"></span></span>
         <button class="btn-claro" onclick="exportarAdicionales()">📥 Exportar</button>
     </h3>
     <div class="tabla-scroll" style="max-height: 620px;">
@@ -839,6 +840,7 @@ window.limpiarFiltros = function() {
     document.getElementById('fTexto').value = '';
     panelAbierto = null;
     mesSeleccionado = null;
+    filaResumenElegida = null;
     refrescar();
 };
 
@@ -2079,6 +2081,8 @@ window.exportarPagos = function() {
 //   · Ingresado = tiene fecha real de bodega (la misma regla esIngresada del resto del tablero).
 //   · No depende del mes elegido en el gráfico: ese filtro no se ve en esta sección y escondería filas.
 let datosAdicionales = [];
+let filasAdicionales = [];          // filas originales que pasaron los filtros de arriba
+let filaResumenElegida = null;      // llave de la fila del resumen que filtra el detalle; null = todas
 const ordenAdicionales = { col: 'estado', asc: false };   // primero lo pendiente
 const COLUMNAS_NUM_ADICIONALES = new Set(['po', 'reales', 'excedentes', 'segundas', 'total']);
 
@@ -2086,13 +2090,25 @@ const esAdicional = f => normalizarClave(f.coleccion).includes('ADICIONAL');
 /** "INVICTUS ADICIONAL" → "INVICTUS". Solo para mostrar: el dato conserva la palabra, que es la que marca la fila. */
 const nombreSinAdicional = c => normalizarClave(normalizarClave(c).replace(/ADICIONAL(ES)?/g, '')) || normalizarClave(c);
 
+/** Colección, sublínea y género de una fila, como se agrupan en el resumen. */
+const grupoResumen = f => ({
+    coleccion: nombreSinAdicional(f.coleccion),
+    sublinea: normalizarClave(f.sublinea) || '(SIN SUBLÍNEA)',
+    genero: f.genero,
+});
+const llaveResumen = g => `${g.coleccion}|${g.sublinea}|${g.genero}`;
+
 /** @param {Array<object>} datos - filas que ya pasaron los filtros de arriba */
 function pintarAdicionales(datos) {
     try {
-        const adicionales = datos.filter(esAdicional);
+        filasAdicionales = datos.filter(esAdicional);
+        // Si los filtros de arriba dejaron por fuera la fila elegida, se quita: el detalle saldría vacío sin explicación
+        if (!filasAdicionales.some(f => llaveResumen(grupoResumen(f)) === filaResumenElegida)) filaResumenElegida = null;
         // El resumen usa las filas originales: la tabla de abajo agrupa sin mirar la colección
-        pintarResumenAdicionales(adicionales);
-        const lista = adicionales.map(f => ({
+        pintarResumenAdicionales(filasAdicionales);
+        const lista = filasAdicionales
+            .filter(f => !filaResumenElegida || llaveResumen(grupoResumen(f)) === filaResumenElegida)
+            .map(f => ({
             id: f.id, sublinea: f.sublinea, descripcion: f.descripcion, color: f.color, destino: f.destino,
             fecha: f.fecha_real_bodega,
             estado: esIngresada(f) ? 'Ingresado' : 'Pendiente',
@@ -2133,6 +2149,7 @@ function pintarAvanceAdicionales(lista) {
 }
 
 let resumenAdicionales = [];
+let resumenVisible = [];            // el resumen en el orden en que se ve; el clic guarda solo la posición
 const ordenResumenAdicionales = { col: 'sublinea', asc: true };
 
 /**
@@ -2143,9 +2160,8 @@ function pintarResumenAdicionales(lista) {
     pintarAvanceAdicionales(lista);
     const grupos = new Map();
     for (const f of lista) {
-        const coleccion = nombreSinAdicional(f.coleccion), sublinea = normalizarClave(f.sublinea) || '(SIN SUBLÍNEA)';
-        const llave = `${coleccion}|${sublinea}|${f.genero}`;
-        if (!grupos.has(llave)) grupos.set(llave, { coleccion, sublinea, genero: f.genero, po: 0, reales: 0 });
+        const grupo = grupoResumen(f), llave = llaveResumen(grupo);
+        if (!grupos.has(llave)) grupos.set(llave, { ...grupo, llave, po: 0, reales: 0 });
         const g = grupos.get(llave);
         g.po += num(f.unidades_preventa);
         g.reales += num(f.unidades_reales);
@@ -2168,9 +2184,10 @@ function pintarTablaResumenAdicionales() {
         ? a[campo] - b[campo] : a[campo].localeCompare(b[campo]);
     const datos = [...resumenAdicionales].sort((a, b) => (asc ? 1 : -1) * comparar(a, b, col)
         || comparar(a, b, 'sublinea') || comparar(a, b, 'genero') || comparar(a, b, 'coleccion'));
+    resumenVisible = datos;
     const suma = campo => datos.reduce((s, d) => s + d[campo], 0);
-    tbody.innerHTML = datos.map(d => `
-        <tr>
+    tbody.innerHTML = datos.map((d, i) => `
+        <tr onclick="elegirFilaResumen(${i})"${d.llave === filaResumenElegida ? ' class="elegida"' : ''}>
             <td class="minuscula">${esc(d.coleccion)}</td>
             <td class="minuscula">${esc(d.sublinea)}</td>
             <td class="minuscula">${esc(d.genero)}</td>
@@ -2184,6 +2201,20 @@ function pintarTablaResumenAdicionales() {
         </tr>`;
 }
 
+/** Clic en una fila del resumen: filtra el detalle por ella. Clic en la misma fila: vuelve a mostrar todo. */
+window.elegirFilaResumen = function(i) {
+    const llave = resumenVisible[i]?.llave ?? null;
+    filaResumenElegida = llave === filaResumenElegida ? null : llave;
+    pintarAdicionales(filasAdicionales);
+    // Solo se desplaza si el detalle no está a la vista
+    if (filaResumenElegida) document.getElementById('cardAdicionales').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+};
+
+window.quitarFilaResumen = function() {
+    filaResumenElegida = null;
+    pintarAdicionales(filasAdicionales);
+};
+
 window.ordenarResumenAdicionales = function(col) {
     const o = ordenResumenAdicionales;
     // Primer clic: textos A-Z y unidades de mayor a menor (como las demás tablas). Otro clic invierte.
@@ -2193,6 +2224,8 @@ window.ordenarResumenAdicionales = function(col) {
 };
 
 function pintarTablaAdicionales() {
+    document.getElementById('chipAdicionales').innerHTML = filaResumenElegida
+        ? `<span class="chip minuscula" onclick="quitarFilaResumen()" title="Quitar este filtro">${esc(filaResumenElegida.split('|').join(' · '))} ✕</span>` : '';
     const tbody = document.querySelector('#tablaAdicionales tbody');
     if (!datosAdicionales.length) {
         tbody.innerHTML = `<tr><td colspan="12" class="vacio">${filas.some(esAdicional)
