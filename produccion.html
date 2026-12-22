@@ -2074,6 +2074,8 @@ const ordenAdicionales = { col: 'estado', asc: false };   // primero lo pendient
 const COLUMNAS_NUM_ADICIONALES = new Set(['po', 'reales', 'excedentes', 'segundas', 'total']);
 
 const esAdicional = f => normalizarClave(f.coleccion).includes('ADICIONAL');
+/** "INVICTUS ADICIONAL" → "INVICTUS". Solo para mostrar: el dato conserva la palabra, que es la que marca la fila. */
+const nombreSinAdicional = c => normalizarClave(normalizarClave(c).replace(/ADICIONAL(ES)?/g, '')) || normalizarClave(c);
 
 /** @param {Array<object>} datos - filas que ya pasaron los filtros de arriba */
 function pintarAdicionales(datos) {
@@ -2134,7 +2136,7 @@ function pintarResumenAdicionales(lista) {
     }
     const grupos = new Map();
     for (const f of lista) {
-        const coleccion = normalizarClave(f.coleccion), sublinea = normalizarClave(f.sublinea) || '(SIN SUBLÍNEA)';
+        const coleccion = nombreSinAdicional(f.coleccion), sublinea = normalizarClave(f.sublinea) || '(SIN SUBLÍNEA)';
         const llave = `${coleccion}|${sublinea}|${f.genero}`;
         if (!grupos.has(llave)) grupos.set(llave, { coleccion, sublinea, genero: f.genero, po: 0, reales: 0 });
         const g = grupos.get(llave);
