@@ -413,11 +413,11 @@
 </div>
 
 <div class="card" id="cardResumenAdicionales" style="display:none">
-    <h3><span>Resumen por colección y sublínea</span></h3>
+    <h3><span>Resumen por colección, sublínea y género</span></h3>
     <div id="avanceAdicionales"></div>
     <div class="tabla-scroll" style="max-height: none;">
         <table class="tabla-part" id="tablaResumenAdicionales">
-            <thead><tr><th>Colección</th><th>Sublínea</th><th class="num">Unidades PO</th><th class="num">Unidades reales</th></tr></thead>
+            <thead><tr><th>Colección</th><th>Sublínea</th><th>Género</th><th class="num">Unidades PO</th><th class="num">Unidades reales</th></tr></thead>
             <tbody></tbody>
         </table>
     </div>
@@ -2095,7 +2095,7 @@ function pintarAdicionales(datos) {
         // Se atrapa aquí para que un fallo de este informe no detenga los demás
         console.error('[produccion/adicionales] No se pudo armar el informe:', e);
         datosAdicionales = [];
-        [['#tablaAdicionales', 12], ['#tablaResumenAdicionales', 4]].forEach(([tabla, columnas]) => {
+        [['#tablaAdicionales', 12], ['#tablaResumenAdicionales', 5]].forEach(([tabla, columnas]) => {
             document.querySelector(`${tabla} tbody`).innerHTML =
                 `<tr><td colspan="${columnas}" class="vacio">No se pudo calcular. Recarga la página; si sigue, revisa la consola (F12).</td></tr>`;
         });
@@ -2122,37 +2122,39 @@ function pintarAvanceAdicionales(lista) {
 }
 
 /**
- * Totales por colección y sublínea.
+ * Totales por colección, sublínea y género (el género ya viene unificado desde cargarDatos).
  * @param {Array<object>} lista - filas de produccion que ya son adicionales
  */
 function pintarResumenAdicionales(lista) {
     const tbody = document.querySelector('#tablaResumenAdicionales tbody');
     pintarAvanceAdicionales(lista);
     if (!lista.length) {
-        tbody.innerHTML = '<tr><td colspan="4" class="vacio">Sin adicionales para mostrar.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="vacio">Sin adicionales para mostrar.</td></tr>';
         return;
     }
     const grupos = new Map();
     for (const f of lista) {
         const coleccion = normalizarClave(f.coleccion), sublinea = normalizarClave(f.sublinea) || '(SIN SUBLÍNEA)';
-        const llave = `${coleccion}|${sublinea}`;
-        if (!grupos.has(llave)) grupos.set(llave, { coleccion, sublinea, po: 0, reales: 0 });
+        const llave = `${coleccion}|${sublinea}|${f.genero}`;
+        if (!grupos.has(llave)) grupos.set(llave, { coleccion, sublinea, genero: f.genero, po: 0, reales: 0 });
         const g = grupos.get(llave);
         g.po += num(f.unidades_preventa);
         g.reales += num(f.unidades_reales);
     }
     const datos = [...grupos.values()].sort((a, b) =>
-        a.coleccion.localeCompare(b.coleccion) || a.sublinea.localeCompare(b.sublinea));
+        a.coleccion.localeCompare(b.coleccion) || a.sublinea.localeCompare(b.sublinea)
+        || a.genero.localeCompare(b.genero));
     const suma = campo => datos.reduce((s, d) => s + d[campo], 0);
     tbody.innerHTML = datos.map(d => `
         <tr>
             <td class="minuscula">${esc(d.coleccion)}</td>
             <td class="minuscula">${esc(d.sublinea)}</td>
+            <td class="minuscula">${esc(d.genero)}</td>
             <td class="num">${fmt(d.po)}</td>
             <td class="num">${fmt(d.reales)}</td>
         </tr>`).join('') + `
         <tr class="total-row">
-            <td colspan="2">Total</td>
+            <td colspan="3">Total</td>
             <td class="num">${fmt(suma('po'))}</td>
             <td class="num">${fmt(suma('reales'))}</td>
         </tr>`;
