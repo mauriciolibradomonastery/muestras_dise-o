@@ -211,6 +211,7 @@
     <button class="nav-item" data-seccion="ingresado" onclick="verSeccion('ingresado')">📦 Ingresado</button>
     <button class="nav-item" data-seccion="pendiente" onclick="verSeccion('pendiente')">⏳ Pendiente por ingresar</button>
     <button class="nav-item" data-seccion="pagos" onclick="verSeccion('pagos')">💳 Seguimiento pagos</button>
+    <button class="nav-item" data-seccion="adicionales" onclick="verSeccion('adicionales')">➕ Adicionales</button>
     <div class="lateral-nota">Los filtros de arriba aplican a la sección que estés viendo.</div>
 </nav>
 <main class="principal">
@@ -402,6 +403,36 @@
         </table>
     </div>
     <div class="nota">Solo referencias que aún no llegan a bodega. Una fila = proveedor + sublínea + descripción + PO (si el Excel trae la referencia partida por color o destino, aquí se suma). Costo: proveedores de Colombia en pesos (precio × unidades); los del exterior en dólares. Al ordenar por costo se compara todo en USD (Colombia convertida con la TRM del Excel). Los datos vienen del Excel de producción: para cambiar una fecha de pago, se corrige en el Excel y se sincroniza. "No aplica" = la PO no requiere anticipo. En rojo, fechas que parecen de relleno (antes de 2020). Responde a los filtros de arriba (destino, proveedor, origen y los demás).</div>
+</div>
+
+<div class="card" id="cardAdicionales" style="display:none">
+    <h3>
+        <span>Adicionales</span>
+        <button class="btn-claro" onclick="exportarAdicionales()">📥 Exportar</button>
+    </h3>
+    <div class="tabla-scroll" style="max-height: 620px;">
+        <table id="tablaAdicionales">
+            <thead><tr>
+                <th>Foto</th>
+                <th onclick="ordenarAdicionales('sublinea')">Sublínea</th>
+                <th onclick="ordenarAdicionales('descripcion')">Descripción</th>
+                <th onclick="ordenarAdicionales('color')">Color</th>
+                <th onclick="ordenarAdicionales('destino')">Destino</th>
+                <th onclick="ordenarAdicionales('fecha')">Fecha ingreso</th>
+                <th onclick="ordenarAdicionales('preventa')" class="num">Preventa</th>
+                <th onclick="ordenarAdicionales('reales')" class="num">Reales</th>
+                <th onclick="ordenarAdicionales('excedentes')" class="num">Excedentes</th>
+                <th onclick="ordenarAdicionales('realIngreso')" class="num">Real de ingreso</th>
+                <th onclick="ordenarAdicionales('pctExcedente')" class="num">% excedente</th>
+                <th onclick="ordenarAdicionales('excedenteCalc')" class="num">Excedentes calculados</th>
+                <th onclick="ordenarAdicionales('segundas')" class="num">Segundas</th>
+                <th onclick="ordenarAdicionales('total')" class="num">Total ingresado</th>
+                <th onclick="ordenarAdicionales('estado')">Estado</th>
+            </tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+    <div class="nota">Referencias cuya colección trae la palabra "adicional" en el Excel de producción. Ingresado = ya tiene fecha real de bodega; Pendiente = todavía no la tiene. Las columnas se calculan igual que en "Ingresado por referencia"; el % excedente solo aplica a lo ingresado. Este cuadro sí responde a los filtros. Clic en una fila para ver la ficha completa.</div>
 </div>
 
 </main>
@@ -857,6 +888,7 @@ function refrescar() {
     ultimoIng = ingMes; ultimoPen = penMes;
     pintarParticipacion();
     pintarPagos(pendientes);
+    pintarAdicionales(datos);
     document.getElementById('mesActivo').textContent = mesSeleccionado ? `Mes filtrado: ${nombreMes(mesSeleccionado)}` : '';
     document.getElementById('chipAtrasadas').innerHTML = soloAtrasadas
         ? '<span class="chip" onclick="alternarAtrasadas()">solo atrasadas ✕</span>' : '';
@@ -1728,7 +1760,7 @@ window.subirFoto = async function(evento) {
         fotos.add(refFicha);
         pintarFotoFicha();
         aviso.textContent = 'Foto guardada.';
-        pintarTabla('ing'); pintarTabla('pen');
+        pintarTabla('ing'); pintarTabla('pen'); pintarTablaAdicionales();
     } catch (e) {
         aviso.textContent = 'No se pudo subir: ' + e.message;
     }
@@ -2016,19 +2048,150 @@ window.exportarPagos = function() {
     }
 };
 
+// ---------- Adicionales ----------
+// Informe aparte: solo lee las filas ya cargadas. Lo adicional sigue contando en los demás informes.
+//   · Es adicional si la COLECCIÓN trae la palabra "adicional" (en cualquier posición, con o sin mayúsculas).
+//   · Ingresado = tiene fecha real de bodega (la misma regla esIngresada del resto del tablero).
+//   · No depende del mes elegido en el gráfico: ese filtro no se ve en esta sección y escondería filas.
+let datosAdicionales = [];
+const ordenAdicionales = { col: 'estado', asc: false };   // primero lo pendiente
+const COLUMNAS_NUM_ADICIONALES = new Set(['preventa', 'reales', 'excedentes', 'realIngreso', 'pctExcedente',
+    'excedenteCalc', 'segundas', 'total']);
+
+const esAdicional = f => normalizarClave(f.coleccion).includes('ADICIONAL');
+
+/** % de más (o de menos) frente a la preventa; null cuando no se puede calcular. */
+const pctSobrePreventa = (real, preventa) => preventa ? (real - preventa) / preventa * 100 : null;
+
+/** @param {Array<object>} datos - filas que ya pasaron los filtros de arriba */
+function pintarAdicionales(datos) {
+    try {
+        const lista = datos.filter(esAdicional).map(f => ({
+            id: f.id, sublinea: f.sublinea, descripcion: f.descripcion, color: f.color, destino: f.destino,
+            fecha: f.fecha_real_bodega,
+            estado: esIngresada(f) ? 'Ingresado' : 'Pendiente',
+            preventa: num(f.unidades_preventa), reales: num(f.unidades_reales), excedentes: num(f.excedentes),
+            realIngreso: num(f.unidades_reales) + num(f.excedentes),
+            segundas: num(f.segundas), total: totalIngresado(f),
+        }));
+        // La fecha es parte de la llave de agrupación: nunca se mezcla algo ingresado con algo pendiente
+        datosAdicionales = agruparFilas(lista, ['preventa', 'reales', 'excedentes', 'realIngreso', 'segundas', 'total'])
+            .map(d => ({
+                ...d,
+                // En lo pendiente daría -100 %, que se leería como un faltante y no lo es
+                pctExcedente: d.estado === 'Ingresado' ? pctSobrePreventa(d.realIngreso, d.preventa) : null,
+                excedenteCalc: (d.preventa && d.realIngreso > d.preventa * 1.10) ? d.realIngreso - d.preventa * 1.10 : 0,
+            }));
+        pintarTablaAdicionales();
+    } catch (e) {
+        // Se atrapa aquí para que un fallo de este informe no detenga los demás
+        console.error('[produccion/adicionales] No se pudo armar el informe:', e);
+        datosAdicionales = [];
+        document.querySelector('#tablaAdicionales tbody').innerHTML =
+            '<tr><td colspan="15" class="vacio">No se pudo calcular. Recarga la página; si sigue, revisa la consola (F12).</td></tr>';
+    }
+}
+
+function pintarTablaAdicionales() {
+    const tbody = document.querySelector('#tablaAdicionales tbody');
+    if (!datosAdicionales.length) {
+        tbody.innerHTML = `<tr><td colspan="15" class="vacio">${filas.some(esAdicional)
+            ? 'Sin resultados para estos filtros.'
+            : 'Todavía no hay colecciones con la palabra "adicional". Si ya la escribiste en el Excel, guárdalo y usa "Releer Excel del servidor".'}</td></tr>`;
+        return;
+    }
+
+    const { col, asc } = ordenAdicionales;
+    const signo = asc ? 1 : -1;
+    const datos = [...datosAdicionales].sort((a, b) => signo * (COLUMNAS_NUM_ADICIONALES.has(col)
+        ? num(a[col]) - num(b[col])
+        : String(a[col] ?? '').localeCompare(String(b[col] ?? ''))));
+
+    const suma = (campo, lista = datos) => lista.reduce((s, d) => s + num(d[campo]), 0);
+    const pctTexto = p => p === null ? '—'
+        : `<span class="${p > 10 ? 'no-cumple' : p < 0 ? 'futuro' : 'cumple'}">${p >= 0 ? '+' : ''}${p.toFixed(1)}%</span>`;
+
+    const filasHtml = datos.slice(0, MAX_FILAS).map(d => `
+        <tr onclick="abrirFicha(${d.id})"${tituloGrupo(d)}>
+            <td>${celdaFoto(d.descripcion, d.color)}</td>
+            <td class="minuscula">${texto(d.sublinea)}</td>
+            <td class="minuscula">${texto(d.descripcion)}</td>
+            <td class="minuscula">${texto(d.color)}</td>
+            <td class="minuscula">${texto(d.destino)}</td>
+            <td>${fechaCorta(d.fecha)}</td>
+            <td class="num">${fmt(d.preventa)}</td>
+            <td class="num">${fmt(d.reales)}</td>
+            <td class="num">${fmt(d.excedentes)}</td>
+            <td class="num"><b>${fmt(d.realIngreso)}</b></td>
+            <td class="num">${pctTexto(d.pctExcedente)}</td>
+            <td class="num ${d.excedenteCalc > 0 ? 'no-cumple' : ''}">${fmt(d.excedenteCalc)}</td>
+            <td class="num">${fmt(d.segundas)}</td>
+            <td class="num">${fmt(d.total)}</td>
+            <td class="${d.estado === 'Ingresado' ? 'cumple' : 'pago-pendiente'}">${d.estado}</td>
+        </tr>`).join('');
+
+    const aviso = datos.length > MAX_FILAS
+        ? `<tr class="sub-total-row"><td colspan="15">Se muestran ${fmt(MAX_FILAS)} de ${fmt(datos.length)} filas. Usa los filtros o exporta a Excel para verlas todas.</td></tr>`
+        : '';
+
+    // El % del total compara solo lo ingresado contra SU preventa; con lo pendiente saldría un faltante falso
+    const ingresados = datos.filter(d => d.estado === 'Ingresado');
+    const pct = pctSobrePreventa(suma('realIngreso', ingresados), suma('preventa', ingresados));
+    tbody.innerHTML = filasHtml + aviso + `
+        <tr class="total-row">
+            <td colspan="6">Total (${fmt(datos.length)} filas)</td>
+            <td class="num">${fmt(suma('preventa'))}</td>
+            <td class="num">${fmt(suma('reales'))}</td>
+            <td class="num">${fmt(suma('excedentes'))}</td>
+            <td class="num">${fmt(suma('realIngreso'))}</td>
+            <td class="num">${pct === null ? '—' : (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%'}</td>
+            <td class="num">${fmt(suma('excedenteCalc'))}</td>
+            <td class="num">${fmt(suma('segundas'))}</td>
+            <td class="num">${fmt(suma('total'))}</td>
+            <td>${fmt(datos.length - ingresados.length)} pend. · ${fmt(ingresados.length)} ingr.</td>
+        </tr>`;
+}
+
+window.ordenarAdicionales = function(col) {
+    const o = ordenAdicionales;
+    o.asc = (o.col === col) ? !o.asc : !(COLUMNAS_NUM_ADICIONALES.has(col) || col === 'fecha');
+    o.col = col;
+    pintarTablaAdicionales();
+};
+
+window.exportarAdicionales = function() {
+    try {
+        const hoja = XLSX.utils.json_to_sheet(datosAdicionales.map(d => ({
+            'SUBLÍNEA': d.sublinea, 'DESCRIPCIÓN': d.descripcion, 'COLOR': d.color, 'DESTINO': d.destino,
+            'FECHA INGRESO': d.fecha || '', 'PREVENTA': d.preventa, 'REALES': d.reales, 'EXCEDENTES': d.excedentes,
+            'REAL DE INGRESO': d.realIngreso,
+            '% EXCEDENTE': d.pctExcedente === null ? '' : +d.pctExcedente.toFixed(1),
+            'EXCEDENTES CALCULADOS': d.excedenteCalc,
+            'SEGUNDAS': d.segundas, 'TOTAL INGRESADO': d.total, 'ESTADO': d.estado.toUpperCase(),
+        })));
+        const libro = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(libro, hoja, 'Adicionales');
+        XLSX.writeFile(libro, `Produccion_adicionales_${hoy}.xlsx`);
+    } catch (e) {
+        console.error('[produccion/adicionales] No se pudo exportar:', e);
+        alert('No se pudo exportar el informe de adicionales: ' + e.message);
+    }
+};
+
 // ---------- Secciones del menú lateral ----------
 const SECCIONES = {
     resumen:   ['kpis', 'cardParticipacion', 'cardGrafico', 'cardCumplimiento'],
     ingresado: ['kpis', 'cardParticipacion', 'cardIngresoMes', 'cardHistorico', 'cardIngresadas'],
     pendiente: ['kpis', 'cardParticipacion', 'cardPlan', 'cardPendientes'],
     pagos:     ['cardPagos'],
+    adicionales: ['cardAdicionales'],
 };
 let seccionActual = 'resumen';
 
 window.verSeccion = function(seccion) {
     seccionActual = seccion;
     const visibles = SECCIONES[seccion] || [];
-    ['kpis','cardParticipacion','cardGrafico','cardCumplimiento','cardIngresoMes','cardHistorico','cardPlan','cardIngresadas','cardPendientes','cardPagos'].forEach(id => {
+    ['kpis','cardParticipacion','cardGrafico','cardCumplimiento','cardIngresoMes','cardHistorico','cardPlan','cardIngresadas','cardPendientes','cardPagos','cardAdicionales'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = visibles.includes(id) ? '' : 'none';
     });
