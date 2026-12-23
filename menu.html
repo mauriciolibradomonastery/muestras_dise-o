@@ -355,6 +355,18 @@
                 </div>
             </div>
 
+            <!-- CATEGORÍA 4: INDICADORES DE GESTIÓN. Abre Canva en modo edición. El enlace NO va aquí (repo público):
+                 llega de la base solo a quien tiene permiso (sql/30) -->
+            <div class="categoria" id="categoriaIndicadores" hidden>
+                <h3 class="categoria-titulo">🎯 Indicadores de Gestión</h3>
+                <div class="grid-botones">
+                    <a id="tarjetaIndicadores" target="_blank" rel="noopener noreferrer" class="tarjeta-menu" style="padding: 25px 12px;">
+                        <div class="icono" style="font-size: 34px;">🎯</div>
+                        <div class="texto">Resultados de Gestión<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;">Editar en Canva ↗</span></div>
+                    </a>
+                </div>
+            </div>
+
         </div>
     </div>
 
@@ -404,6 +416,15 @@
             }));
             const otros = document.getElementById('categoriaOtrosInformes');
             otros.hidden = !otros.querySelector('.tarjeta-menu:not([hidden])');
+
+            // Sin permiso la base no devuelve ninguna fila y la tarjeta sigue oculta.
+            const { data: enlace, error: errorEnlace } = await supabase.from('enlaces_panel')
+                .select('url').eq('modulo', 'indicadores_gestion').maybeSingle();
+            if (errorEnlace) console.error('[menu] No se pudo leer el enlace de indicadores:', errorEnlace);
+            if (enlace?.url?.startsWith('https://')) {
+                document.getElementById('tarjetaIndicadores').href = enlace.url;
+                document.getElementById('categoriaIndicadores').hidden = false;
+            }
         }
 
         verificarSesion();
