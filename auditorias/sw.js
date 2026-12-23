@@ -1,4 +1,11 @@
-const CACHE = 'auditorias-v4';
+// v5 (2026-12): ya no se guardan los datos de Supabase.
+// Antes se guardaba TODA respuesta GET, incluidas las auditorías y sus fotos: quedaban en el
+// celular aun después de cerrar sesión. Al subir la versión, 'activate' borra la caché anterior
+// (con esos datos). Sin internet la página abre, pero los datos se piden siempre a la red.
+const CACHE = 'auditorias-v5';
+// Librerías y fuentes públicas que las páginas necesitan para arrancar con mala señal (no llevan datos).
+// Es una lista cerrada: cualquier otro dominio, como Supabase, va directo a la red y sin copia.
+const LIBRERIAS = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 const BASICOS = [
     './',
     './index.html',
@@ -27,6 +34,8 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
     if (e.request.method !== 'GET') return;
+    const url = new URL(e.request.url);
+    if (url.origin !== self.location.origin && !LIBRERIAS.includes(url.hostname)) return;
     e.respondWith(
         fetch(e.request)
             .then(res => {
