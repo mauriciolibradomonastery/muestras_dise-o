@@ -15,6 +15,8 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
     compra (Costo FOB, en su moneda), PVP y margen bruto (Margen Monastery) se llenan solos.
     Precio, PVP y margen NO se editan: al guardar, la base los vuelve a leer del simulador.
   · Manual: unidades, SKU y todos los demás campos.
+  · Desarrollador y Colección tienen lista (tabla preorden_opciones, sql/25), pero aceptan cualquier texto.
+    Desde el mismo campo se agrega un valor nuevo a la lista para todos (pedido 2026-12-23).
   · Valor O.C = suma de cantidad × precio de cada referencia (el Excel multiplicaba los totales y
     se inflaba con 2 o más referencias). Anticipo = Valor O.C × %. Balance = Valor O.C − Anticipo.
   · Una pre-orden tiene una sola moneda (USD o COP).
@@ -81,6 +83,20 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
     .entrada input:disabled, .entrada select:disabled, textarea:disabled { color: #111827; opacity: 1; -webkit-text-fill-color: #111827; }
     /* Al consultar, un campo vacío debe verse vacío: el texto de ayuda parecería un dato guardado */
     .entrada input:disabled::placeholder { color: transparent; -webkit-text-fill-color: transparent; }
+    /* Campo con lista: se elige de ella o se escribe otro valor */
+    td.con-lista { position: relative; }
+    td.con-lista input { padding-right: 34px; }
+    .abrir-lista { position: absolute; right: 1px; top: 1px; width: 32px; height: 32px; padding: 0; justify-content: center; background: none; color: #6b7280; font-size: 11px; }
+    fieldset:disabled .abrir-lista { display: none; }
+    .lista-opciones { position: absolute; left: -1px; right: -1px; top: 100%; z-index: 50; background: #fff; border: 1px solid #9ca3af; border-radius: 0 0 8px 8px;
+        box-shadow: 0 12px 28px rgba(17,24,39,.18); max-height: 300px; overflow-y: auto; }
+    .opcion { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 0 10px; min-height: 32px; cursor: pointer; }
+    .opcion.activa, .opcion:hover { background: #eff6ff; }
+    .opcion.elegida { font-weight: 700; }
+    .opcion.nueva { color: #047857; font-weight: 600; border-top: 1px solid #e5e7eb; }
+    .opcion button { background: none; color: #9ca3af; padding: 2px 8px; font-size: 15px; }
+    .opcion button:hover { color: #b91c1c; }
+    .lista-opciones .nota { padding: 8px 10px; font-size: 12px; color: #6b7280; }
     .titulo-bloque { background: #4b5563; color: #fff; font-size: 12px; font-weight: 700; padding: 8px 12px; border-radius: 6px 6px 0 0;
         display: flex; justify-content: space-between; align-items: center; }
     .imagenes { border: 1px solid #d1d5db; border-top: none; padding: 10px; display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
@@ -255,8 +271,8 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
             <table class="datos">
                 <tr><td class="etq">PO</td><td class="entrada"><input data-campo="po" maxlength="40" aria-label="PO" autocomplete="off"></td></tr>
                 <tr><td class="etq">Fecha</td><td class="entrada"><input data-campo="fecha" type="date" aria-label="Fecha"></td></tr>
-                <tr><td class="etq">Desarrollador</td><td class="entrada"><input data-campo="desarrollador" maxlength="120" aria-label="Desarrollador"></td></tr>
-                <tr><td class="etq">Colección</td><td class="entrada"><input data-campo="coleccion" maxlength="120" aria-label="Colección"></td></tr>
+                <tr><td class="etq">Desarrollador</td><td class="entrada con-lista"><input data-campo="desarrollador" data-lista="desarrollador" maxlength="120" placeholder="Elige o escribe" aria-label="Desarrollador" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="lista_desarrollador"><button type="button" class="abrir-lista" data-abrir="desarrollador" tabindex="-1" aria-label="Ver la lista de Desarrollador">▼</button><div class="lista-opciones" id="lista_desarrollador" role="listbox" hidden></div></td></tr>
+                <tr><td class="etq">Colección</td><td class="entrada con-lista"><input data-campo="coleccion" data-lista="coleccion" maxlength="120" placeholder="Elige o escribe" aria-label="Colección" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="lista_coleccion"><button type="button" class="abrir-lista" data-abrir="coleccion" tabindex="-1" aria-label="Ver la lista de Colección">▼</button><div class="lista-opciones" id="lista_coleccion" role="listbox" hidden></div></td></tr>
                 <tr><td class="etq"># orden de compra</td><td class="entrada"><input data-campo="orden_compra" maxlength="60" aria-label="Número de orden de compra" autocomplete="off"></td></tr>
             </table>
             <table class="datos">
@@ -532,6 +548,96 @@ async function subirFotosManuales() {
         resultado[sim.id] = lista.map(f => f.url);
     }
     return resultado;
+}
+
+// =====================================================================
+// Campos con lista (Desarrollador y Colección). La lista sugiere; nunca obliga.
+// No se usa <datalist>: con el campo ya lleno solo mostraría el valor actual, no todas las opciones.
+// =====================================================================
+/** @type {{id:number, campo:string, valor:string, creado_por:string}[]} */
+let opciones = [];
+let errorOpciones = false;
+let listaAbierta = null;             // { campo, filtrar, activa } o null
+
+async function cargarOpciones() {
+    const { data, error } = await supabase.from('preorden_opciones').select('id, campo, valor, creado_por').order('id');
+    errorOpciones = !!error;
+    if (error) log.error('[listas] No se pudieron cargar las opciones', error); else opciones = data;
+}
+/** Personas en orden alfabético; colecciones en el orden en que se agregaron (1/27, 2/27…). */
+const opcionesDe = campo => opciones.filter(o => o.campo === campo).sort((a, b) => campo === 'desarrollador' ? a.valor.localeCompare(b.valor, 'es') : a.id - b.id);
+const opcionIgual = (campo, texto) => opciones.find(o => o.campo === campo && normalizarClave(o.valor) === normalizarClave(texto));
+const inputLista = campo => document.querySelector(`[data-lista="${campo}"]`);
+
+function pintarLista() {
+    for (const input of document.querySelectorAll('[data-lista]')) {
+        const campo = input.dataset.lista, caja = $(`lista_${campo}`), abierta = listaAbierta?.campo === campo;
+        caja.hidden = !abierta; input.setAttribute('aria-expanded', String(abierta));
+        input.removeAttribute('aria-activedescendant');
+        if (!abierta) { caja.innerHTML = ''; continue; }
+        const texto = input.value.trim(), clave = normalizarClave(texto);
+        const visibles = opcionesDe(campo).filter(o => !listaAbierta.filtrar || normalizarClave(o.valor).includes(clave));
+        const nueva = texto && !errorOpciones && !opcionIgual(campo, texto);
+        const total = visibles.length + (nueva ? 1 : 0);
+        listaAbierta.activa = Math.min(listaAbierta.activa, total - 1);
+        const fila = (i, clase, atributo, contenido) => `<div class="opcion ${clase} ${i === listaAbierta.activa ? 'activa' : ''}" role="option" id="op_${campo}_${i}" aria-selected="${i === listaAbierta.activa}" ${atributo}>${contenido}</div>`;
+        caja.innerHTML = visibles.map((o, i) => fila(i, normalizarClave(o.valor) === clave ? 'elegida' : '', `data-opcion="${esc(o.id)}"`,
+                `<span>${esc(o.valor)}</span>` + (puedeCambiar(o) ? `<button type="button" tabindex="-1" data-borrar-opcion="${esc(o.id)}" title="Quitar de la lista" aria-label="Quitar ${esc(o.valor)} de la lista">×</button>` : ''))).join('') +
+            (nueva ? fila(visibles.length, 'nueva', 'data-nueva', `<span>➕ Agregar «${esc(texto)}» a la lista</span>`) : '') +
+            (errorOpciones ? '<div class="nota">No se pudo cargar la lista. Puedes escribir el valor.</div>' : !total ? '<div class="nota">Escribe un valor para agregarlo.</div>' : '');
+        if (listaAbierta.activa >= 0) {
+            input.setAttribute('aria-activedescendant', `op_${campo}_${listaAbierta.activa}`);
+            $(`op_${campo}_${listaAbierta.activa}`).scrollIntoView({ block: 'nearest' });
+        }
+    }
+}
+function abrirOpciones(campo, filtrar = false) {
+    if (modo !== 'editar' || guardando) return;
+    listaAbierta = { campo, filtrar, activa: -1 };
+    pintarLista();
+}
+function cerrarOpciones() { if (listaAbierta) { listaAbierta = null; pintarLista(); } }
+
+function ponerValor(campo, valor) {
+    if (pre[campo] !== valor) { pre[campo] = valor; marcarSucio(); }
+    inputLista(campo).value = valor;
+}
+
+async function agregarOpcion(campo) {
+    const valor = inputLista(campo).value.replace(/\s+/g, ' ').trim();
+    if (!valor) return;
+    ponerValor(campo, valor); cerrarOpciones();         // el valor queda en la pre-orden aunque falle la lista
+    const { error } = await supabase.from('preorden_opciones').insert({ campo, valor });
+    if (error && error.code !== '23505') {              // 23505 = otra persona lo agregó antes: el resultado es el mismo
+        log.error('[listas] No se pudo agregar la opción', error);
+        avisar(`«${valor}» queda en esta pre-orden, pero no se pudo agregar a la lista: ${textoError(error)}`, { error: true });
+        return;
+    }
+    await cargarOpciones();
+    avisar(`«${valor}» quedó en la lista para todos.`);
+}
+
+async function borrarOpcion(id) {
+    const o = opciones.find(x => x.id === id);
+    if (!o || !confirm(`¿Quitar «${o.valor}» de la lista para todos? Las pre-órdenes que ya lo usan no cambian.`)) return;
+    const { data, error } = await supabase.from('preorden_opciones').delete().eq('id', id).select('id');
+    if (error || !data?.length) {                       // RLS no da error: devuelve 0 filas
+        log.error('[listas] No se pudo quitar la opción', error || 'sin permiso o ya no existe');
+        avisar(`No se quitó de la lista: ${error ? textoError(error) : 'ya no existe o no tienes permiso'}`, { error: true });
+    }
+    await cargarOpciones(); pintarLista();
+}
+
+/** Ejecuta la fila resaltada con el teclado. */
+function elegirActiva() {
+    const fila = document.querySelector('.lista-opciones:not([hidden]) .opcion.activa');
+    if (fila) elegirFila(listaAbierta.campo, fila);
+}
+function elegirFila(campo, fila) {
+    if (fila.dataset.nueva !== undefined) { agregarOpcion(campo); return; }
+    const o = opciones.find(x => x.id === Number(fila.dataset.opcion));
+    if (o) ponerValor(campo, o.valor);
+    cerrarOpciones();
 }
 
 // =====================================================================
@@ -868,6 +974,41 @@ $('campos').addEventListener('input', ev => {
 });
 $('cuerpoRefs').addEventListener('click', ev => { const b = ev.target.closest('[data-quitar]'); if (b) quitarLinea(+b.dataset.quitar); });
 
+// Campos con lista
+for (const input of document.querySelectorAll('[data-lista]')) {
+    const campo = input.dataset.lista, caja = $(`lista_${campo}`);
+    input.addEventListener('click', () => { if (listaAbierta?.campo !== campo) abrirOpciones(campo); });
+    input.addEventListener('input', () => abrirOpciones(campo, true));
+    input.addEventListener('blur', () => {
+        cerrarOpciones();
+        const igual = opcionIgual(campo, input.value);  // "ana perez" → "Ana Pérez", como está en la lista
+        if (igual && modo === 'editar') ponerValor(campo, igual.valor);
+    });
+    input.addEventListener('keydown', ev => {
+        if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+            ev.preventDefault();
+            if (listaAbierta?.campo !== campo) abrirOpciones(campo);
+            const total = caja.querySelectorAll('.opcion').length;
+            if (!total || !listaAbierta) return;
+            const paso = ev.key === 'ArrowDown' ? 1 : -1;
+            listaAbierta.activa = listaAbierta.activa < 0 ? (paso > 0 ? 0 : total - 1) : (listaAbierta.activa + paso + total) % total;
+            pintarLista();
+        } else if (ev.key === 'Enter' && listaAbierta) { ev.preventDefault(); if (listaAbierta.activa >= 0) elegirActiva(); else cerrarOpciones(); }
+        else if (ev.key === 'Escape') cerrarOpciones();
+    });
+    // mousedown: sin preventDefault el campo perdería el foco y la lista se cerraría antes del clic
+    caja.addEventListener('mousedown', ev => ev.preventDefault());
+    caja.addEventListener('click', ev => {
+        const borrar = ev.target.closest('[data-borrar-opcion]');
+        if (borrar) { borrarOpcion(Number(borrar.dataset.borrarOpcion)); return; }
+        const fila = ev.target.closest('.opcion');
+        if (fila) elegirFila(campo, fila);
+    });
+    const boton = document.querySelector(`[data-abrir="${campo}"]`);
+    boton.addEventListener('mousedown', ev => ev.preventDefault());
+    boton.addEventListener('click', () => { if (listaAbierta?.campo === campo) cerrarOpciones(); else { input.focus(); abrirOpciones(campo); } });
+}
+
 // Fotos: clic, arrastrar o pegar
 let simFoto = null;                  // simulación a la que va la foto que se está eligiendo
 $('cajaImagenes').addEventListener('click', ev => {
@@ -933,6 +1074,7 @@ nueva(true);
     const { data, error } = await supabase.rpc('es_editor_costeo');
     if (error) log.warn('[inicio] No se pudo verificar si es editor de costeo', error);
     esEditor = data === true;
+    await cargarOpciones();
     const { data: prov, error: eProv } = await supabase.rpc('sim_proveedores');   // solo sugerencias: el campo es libre
     if (eProv) log.warn('[inicio] No se pudieron cargar las sugerencias de proveedor', eProv);
     $('listaProveedores').innerHTML = (prov || []).map(p => `<option value="${esc(p.proveedor)}"></option>`).join('');
