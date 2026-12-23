@@ -2,6 +2,12 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Aplicación instalable: nombre, ícono y color salen del manifiesto -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#131313">
+    <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="Monastery">
     <title>Login - Inventario Monastery</title>
     <link rel="icon" type="image/png" href="favicon.png">
     <style>
@@ -133,6 +139,13 @@
         .exito { color: #28a745; background-color: rgba(40, 167, 69, 0.15); border: 1px solid #28a745; }
 
         .bloque-recuperar { display: none; text-align: left; }
+
+        @media (max-width: 600px) {
+            body { height: auto; min-height: 100vh; padding: 20px; box-sizing: border-box; }
+            .titulo-principal h1 { font-size: 26px; }
+            .caja-login { box-sizing: border-box; padding: 28px 22px; }
+            input { font-size: 16px; } /* menos de 16px hace que el iPhone acerque la pantalla */
+        }
     </style>
 </head>
 <body>

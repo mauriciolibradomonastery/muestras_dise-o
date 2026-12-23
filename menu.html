@@ -2,6 +2,12 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Aplicación instalable: nombre, ícono y color salen del manifiesto -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#131313">
+    <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="Monastery">
     <title>Menú Principal - Reign</title>
     <link rel="icon" type="image/png" href="favicon.png">
     <style>
@@ -247,6 +253,42 @@
         }
 
         .categoria[hidden], .tarjeta-menu[hidden] { display: none; }
+
+        /* --- INSTALAR COMO APLICACIÓN --- */
+        .top-navbar { gap: 10px; }
+        .btn-instalar {
+            background-color: rgba(0, 120, 212, 0.2);
+            color: #9dcbf3;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 13px;
+            border: 1px solid rgba(0, 120, 212, 0.5);
+            cursor: pointer;
+        }
+        .btn-instalar:hover { background-color: #0078D4; color: #ffffff; }
+        .btn-instalar[hidden] { display: none; }
+
+        .ayuda-instalar {
+            max-width: 340px;
+            background: #2d2d2d;
+            color: #f0f0f0;
+            border: 1px solid #555;
+            border-radius: 12px;
+            padding: 20px;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+        .ayuda-instalar::backdrop { background: rgba(0, 0, 0, 0.6); }
+        .ayuda-instalar ol { padding-left: 20px; margin: 10px 0 16px; }
+
+        @media (max-width: 600px) {
+            .top-navbar { padding: 12px 16px; }
+            .main-wrapper { padding: 0 14px 30px; box-sizing: border-box; }
+            .titulo img { width: 80px; }
+            .titulo h2 { font-size: 21px; }
+            .categoria { min-width: 0; max-width: none; width: 100%; box-sizing: border-box; padding: 16px; }
+        }
     </style>
     <!-- Guardián de sesión: cierra al cambiar el día o tras 4 horas sin uso -->
     <script type="module" src="sesion.js"></script>
@@ -254,6 +296,7 @@
 <body>
 
     <div class="top-navbar">
+        <button id="btnInstalar" class="btn-instalar" type="button" hidden>📲 Instalar aplicación</button>
         <button id="btnCerrarSesion" class="btn-logout">🚪 Cerrar Sesión</button>
     </div>
 
@@ -369,6 +412,53 @@
 
         </div>
     </div>
+
+    <dialog id="ayudaInstalar" class="ayuda-instalar">
+        <strong>Instalar en iPhone o iPad</strong>
+        <ol>
+            <li>Abre esta página en <b>Safari</b>.</li>
+            <li>Toca <b>Compartir</b> (cuadro con flecha hacia arriba).</li>
+            <li>Elige <b>Agregar a inicio</b>.</li>
+        </ol>
+        <form method="dialog"><button class="btn-instalar">Entendido</button></form>
+    </dialog>
+
+    <!-- Instalar como aplicación. Chrome, Edge y Android avisan cuando se puede; en iPhone se muestran los pasos. -->
+    <script>
+        (function () {
+            const boton = document.getElementById('btnInstalar');
+            const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+            const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+                          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            let aviso = null;
+
+            if (!instalada) {
+                window.addEventListener('beforeinstallprompt', function (e) {
+                    e.preventDefault();
+                    aviso = e;
+                    boton.hidden = false;
+                });
+                boton.hidden = !esIOS;
+            }
+            window.addEventListener('appinstalled', function () { boton.hidden = true; });
+
+            boton.addEventListener('click', async function () {
+                if (!aviso) {
+                    document.getElementById('ayudaInstalar').showModal();
+                    return;
+                }
+                const pedido = aviso;
+                aviso = null;           // el navegador solo permite usar cada aviso una vez
+                boton.hidden = true;
+                await pedido.prompt();
+            });
+
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('sw.js')
+                    .catch(function (e) { console.error('[panel] No se pudo registrar la aplicación:', e); });
+            }
+        })();
+    </script>
 
     <!-- Script aparte del de Supabase: si la librería no carga, el submenú sigue abriendo -->
     <script>
