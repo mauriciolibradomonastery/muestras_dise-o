@@ -1,0 +1,224 @@
+/* =====================================================================
+   VISTA DE CELULAR · páginas del panel
+   ---------------------------------------------------------------------
+   Se carga con <link media="..."> y SOLO aplica en pantallas táctiles
+   pequeñas. En el computador nunca se activa, aunque la ventana sea
+   angosta. Cada bloque va atado a <html data-pagina="...">.
+   ===================================================================== */
+
+html { -webkit-text-size-adjust: 100%; }
+body { padding: 12px !important; }
+
+/* Con letra menor a 16px, el iPhone acerca la pantalla al tocar un campo */
+.buscador, .search-input, .filter-input, .select-base, .filtro input, .filtro select,
+html[data-pagina="formulario"] :is(input:not([type="checkbox"]), select, textarea) { font-size: 16px !important; }
+
+/* ---------- WIPS de Diseño ---------- */
+html[data-pagina="wips"] {
+    --l-ref: 0px;
+    --w-col-10: 120px;
+}
+html[data-pagina="wips"] :is(.header-top, .header-title-box, .header-actions) { flex-wrap: wrap; gap: 10px; }
+html[data-pagina="wips"] .header-top { margin-bottom: 12px; padding-bottom: 12px; }
+html[data-pagina="wips"] .header-title-box { width: 100%; }
+html[data-pagina="wips"] .header-top h2 { font-size: 18px; flex: 1; }
+html[data-pagina="wips"] .logo-header { height: 34px; }
+html[data-pagina="wips"] .header-right { width: 100%; justify-content: space-between; }
+/* Grupos de botones: una sola línea que se desliza con el dedo */
+html[data-pagina="wips"] :is(.segmentador, .tabs-container, .acciones-izq) {
+    width: 100%; margin-left: 0; padding: 0 0 4px; border-left: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+}
+html[data-pagina="wips"] :is(.segmentador, .tabs-container, .acciones-izq) > * { flex: none; white-space: nowrap; }
+html[data-pagina="wips"] .tabs-container { margin-bottom: 10px; }
+html[data-pagina="wips"] .tab-btn { padding: 9px 14px; }
+html[data-pagina="wips"] :is(.acciones-der, .buscador) { width: 100%; }
+html[data-pagina="wips"] .kpi-card { padding: 12px; margin-bottom: 14px; }
+html[data-pagina="wips"] .kpi-table :is(th, td):first-child { position: sticky; left: 0; z-index: 1; }
+html[data-pagina="wips"] .table-container { max-height: calc(100dvh - 24px) !important; overscroll-behavior-x: contain; }
+
+/* Vista tabla: solo queda fija la referencia */
+html[data-pagina="wips"] #tablaWips :is(.col-checkbox, .col-fija-linea, .col-fija-color) { position: static !important; box-shadow: none; }
+body:not(.tarjetas) #tablaWips .col-fija-ref { border-right: 2px solid #9ca3af !important; }
+
+.movil-barra { display: flex; gap: 8px; margin-bottom: 10px; }
+.movil-barra button { flex: 1; justify-content: center; background: #fff; color: #1f2937; border: 1px solid #9ca3af; padding: 11px 8px; }
+.movil-barra button[aria-pressed="true"] { background: #1f2937; color: #fff; }
+
+/* Vista tarjetas (los nombres de los campos y el resumen los pone movil-wips.js) */
+.tarjetas .table-container { background: transparent; border: 0; box-shadow: none; border-radius: 0; overflow-x: hidden; }
+.tarjetas #tablaWips, .tarjetas #tablaWips tbody { display: block; width: 100%; }
+.tarjetas #tablaWips thead { display: none; position: static; }
+.tarjetas #tablaWips tbody tr {
+    display: grid; grid-template-columns: 76px 1fr 1fr; gap: 2px 12px; align-items: start; position: relative;
+    background: #fff !important; border: 1px solid #d1d5db; border-radius: 12px; padding: 12px; margin-bottom: 10px;
+    /* OBLIGATORIO: con 'auto' (como en la tabla) las tarjetas fuera de pantalla se leen vacías
+       y "Guardar Cambios Visibles" borraría esas muestras. */
+    content-visibility: visible !important;
+}
+.tarjetas #tablaWips tbody tr::after {
+    content: 'Ver todos los datos ▾'; grid-column: 1 / -1; order: 99; margin-top: 8px; padding: 10px; text-align: center;
+    border-radius: 8px; background: #eef2ff; color: #091f5c; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.tarjetas #tablaWips tbody tr.abierta { border-color: #091f5c; }
+.tarjetas #tablaWips tbody tr.abierta::after { content: 'Cerrar ▴'; position: sticky; bottom: 0; background: #091f5c; color: #fff; }
+.tarjetas #tablaWips tbody td {
+    display: block; position: static !important; width: auto !important; min-width: 0 !important; max-width: none !important;
+    border: 0 !important; padding: 5px 0; background: none !important; box-shadow: none; text-align: left !important;
+    white-space: normal; overflow-wrap: anywhere; font-size: 14px;
+}
+.tarjetas #tablaWips tbody td.multiline-cell { white-space: pre-wrap !important; }
+.tarjetas #tablaWips tbody td::before { display: block; font-size: 11px; font-weight: 600; color: #6b7280; line-height: 1.3; white-space: normal; }
+/* Cerrada: solo el resumen, y al tocarla se abre en vez de editar */
+.tarjetas #tablaWips tbody tr:not(.abierta) > td { pointer-events: none; }
+.tarjetas #tablaWips tbody tr:not(.abierta) > td :is(input, a, img[data-src]) { pointer-events: auto; }
+.tarjetas #tablaWips tbody tr:not(.abierta) .img-action-btn { display: none; }
+.tarjetas #tablaWips td img[data-src] { width: 68px !important; height: 68px !important; }
+/* Abierta: dos columnas iguales, para que quepan fechas y textos */
+.tarjetas #tablaWips tbody tr.abierta { grid-template-columns: 1fr 1fr; }
+/* No se muestran los campos vacíos (para llenarlos está la vista tabla) */
+.tarjetas #tablaWips tbody td:is(:empty, :has(> .date-input[value=""]), :has(> select option:checked[value=""])) { display: none; }
+.tarjetas #tablaWips .row-checkbox { width: 20px; height: 20px; }
+
+/* Panel de filtros por columna */
+.tarjetas.con-panel-filtros #tablaWips thead { display: block; background: #fff; border: 1px solid #d1d5db; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+.tarjetas #tableHeaderRow { display: none; }
+.tarjetas #tableFilterRow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tarjetas #tableFilterRow th {
+    display: block; position: static !important; width: auto !important; min-width: 0 !important; max-width: none !important;
+    border: 0 !important; padding: 0; background: none !important; white-space: normal; overflow: visible;
+}
+.tarjetas #tableFilterRow th:not(:has(input)) { display: none; }
+.tarjetas #tableFilterRow th::before { display: block; margin-bottom: 3px; font-size: 11px; font-weight: 600; color: #4b5563; }
+.tarjetas #tableFilterRow .filter-input { padding: 8px; }
+
+/* ---------- Inventario activo y Salidas ---------- */
+html:is([data-pagina="inventario"], [data-pagina="salidas"]) :is(.top-bar, .main-header) { flex-wrap: wrap; gap: 10px; }
+html:is([data-pagina="inventario"], [data-pagina="salidas"]) .header-left { width: 100%; flex-wrap: wrap; gap: 10px; }
+html:is([data-pagina="inventario"], [data-pagina="salidas"]) .header-left h2 { font-size: 18px; margin: 0; }
+html:is([data-pagina="inventario"], [data-pagina="salidas"]) .header-center { width: 100%; flex: 1 1 100%; margin: 0; padding: 0; }
+html:is([data-pagina="inventario"], [data-pagina="salidas"]) .search-input { max-width: none; box-sizing: border-box; padding: 11px 12px; }
+html:is([data-pagina="inventario"], [data-pagina="salidas"]) .stats-banner { display: block; line-height: 1.7; }
+html:is([data-pagina="inventario"], [data-pagina="salidas"]) .stat-divider { display: block; height: 0; overflow: hidden; }
+html:is([data-pagina="inventario"], [data-pagina="salidas"]) .dropdown-content { right: auto; left: 0; }
+
+:is(#tabla-datos, #tabla-salidas), :is(#tabla-datos, #tabla-salidas) tbody { display: block; background: transparent; }
+:is(#tabla-datos, #tabla-salidas) thead { display: none; }
+html:is([data-pagina="inventario"], [data-pagina="salidas"]) .table-container { border: 0; overflow: visible; }
+:is(#tabla-datos, #tabla-salidas) tbody tr {
+    display: grid; grid-template-columns: 72px 1fr 1fr; gap: 4px 12px; align-items: start;
+    background: #262626; border: 1px solid #3f3f3f; border-radius: 12px; padding: 12px; margin-bottom: 10px;
+    content-visibility: auto; contain-intrinsic-size: auto 230px;
+}
+:is(#tabla-datos, #tabla-salidas) tbody td { display: block; border: 0; padding: 3px 0; font-size: 14px !important; overflow-wrap: anywhere; }
+:is(#tabla-datos, #tabla-salidas) tbody td[colspan] { grid-column: 1 / -1; }
+:is(#tabla-datos, #tabla-salidas) tbody td:not([colspan])::before { display: block; font-size: 11px; font-weight: 400; color: #a3a3a3; }
+:is(#tabla-datos, #tabla-salidas) tbody tr { position: relative; }
+:is(#tabla-datos, #tabla-salidas) td:nth-child(1):not([colspan]) { position: absolute; top: 8px; right: 10px; }
+:is(#tabla-datos, #tabla-salidas) td:nth-child(1) input { width: 22px; height: 22px; }
+:is(#tabla-datos, #tabla-salidas) td:nth-child(2) { grid-column: 1; grid-row: 1 / 4; }
+:is(#tabla-datos, #tabla-salidas) td:nth-child(2) img { width: 68px; height: 68px; object-fit: contain; }
+:is(#tabla-datos, #tabla-salidas) td:nth-child(4) { grid-column: 2 / -1; grid-row: 1; font-size: 17px !important; }
+:is(#tabla-datos, #tabla-salidas) td:nth-child(5) { display: none; } /* repite referencia, línea, color y talla: están en 👁️ */
+:is(#tabla-datos, #tabla-salidas) td:nth-child(11) { display: none; }
+:is(#tabla-datos, #tabla-salidas) td:nth-child(12) { grid-column: 1 / -1; padding-top: 8px; }
+:is(#tabla-datos, #tabla-salidas) .action-btns { display: flex; gap: 8px; }
+:is(#tabla-datos, #tabla-salidas) .btn-action { flex: 1; padding: 11px 0; font-size: 17px; }
+#tabla-datos td:nth-child(3)::before { content: 'Fecha ingreso'; }
+#tabla-salidas td:nth-child(3)::before { content: 'Fecha salida'; }
+:is(#tabla-datos, #tabla-salidas) td:nth-child(4)::before { content: 'Precinto'; }
+:is(#tabla-datos, #tabla-salidas) td:nth-child(6)::before { content: 'Referencia'; }
+:is(#tabla-datos, #tabla-salidas) td:nth-child(7)::before { content: 'Línea'; }
+:is(#tabla-datos, #tabla-salidas) td:nth-child(8)::before { content: 'Cantidad'; }
+#tabla-datos td:nth-child(9)::before { content: 'Costo'; }
+#tabla-datos td:nth-child(10)::before { content: 'Ubicación'; }
+#tabla-salidas td:nth-child(9)::before { content: 'Tipo de salida'; }
+#tabla-salidas td:nth-child(10)::before { content: 'Remisión'; }
+html:is([data-pagina="inventario"], [data-pagina="salidas"]) :is(.modal-contenido, .modal-contenido-amplio, .modal-content) {
+    width: calc(100vw - 24px) !important; max-width: none; max-height: 90dvh; overflow-y: auto; box-sizing: border-box; padding: 18px;
+}
+html:is([data-pagina="inventario"], [data-pagina="salidas"]) .grid-form { grid-template-columns: minmax(0, 1fr); }
+html:is([data-pagina="inventario"], [data-pagina="salidas"]) .grid-form > * { grid-column: auto !important; }
+
+/* ---------- Cronograma ---------- */
+html[data-pagina="cronograma"] .header-top { flex-wrap: wrap; gap: 10px; }
+html[data-pagina="cronograma"] .header-top h2 { font-size: 19px; }
+html[data-pagina="cronograma"] .card { padding: 14px; min-width: 0; }
+html[data-pagina="cronograma"] .cabecera-coleccion { grid-template-columns: minmax(0, 1fr); }
+html[data-pagina="cronograma"] .cuenta { white-space: normal; }
+html[data-pagina="cronograma"] .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+html[data-pagina="cronograma"] .toolbar { display: grid; grid-template-columns: 1fr 1fr; }
+html[data-pagina="cronograma"] .toolbar .buscador { grid-column: 1 / -1; width: 100%; }
+html[data-pagina="cronograma"] .toolbar > * { min-width: 0; max-width: 100%; }
+html[data-pagina="cronograma"] .toolbar .spacer { display: none; }
+html[data-pagina="cronograma"] .tabla-wrap { max-height: none; background: transparent; border: 0; box-shadow: none; overflow: visible; }
+html[data-pagina="cronograma"] table.tabla { min-width: 0; }
+html[data-pagina="cronograma"] table.tabla, html[data-pagina="cronograma"] .tabla tbody { display: block; }
+html[data-pagina="cronograma"] .tabla thead { display: none; }
+html[data-pagina="cronograma"] .tabla tr { display: block; margin-bottom: 8px; }
+html[data-pagina="cronograma"] .tabla td { display: block; width: auto; min-width: 0; border: 0; }
+html[data-pagina="cronograma"] .fila-fase td { border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px; }
+html[data-pagina="cronograma"] .fase-cab { flex-wrap: wrap; white-space: normal; gap: 8px; }
+html[data-pagina="cronograma"] .fase-acciones { margin-left: 0; }
+html[data-pagina="cronograma"] .tabla :is(.fila-tarea, .fila-micro) {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; background: #fff; border: 1px solid var(--borde); border-radius: 10px; padding: 12px;
+}
+html[data-pagina="cronograma"] .tabla .fila-micro { margin-left: 14px; }
+html[data-pagina="cronograma"] .tabla .fila-tarea.alerta-atrasada { background: #fef2f2; border-color: #fca5a5; }
+html[data-pagina="cronograma"] .tabla :is(.fila-tarea, .fila-micro) td { background: none !important; padding: 0 !important; text-align: left; }
+html[data-pagina="cronograma"] .tabla :is(.c-desc, .c-obs, .c-acc, .c-num, [colspan]) { grid-column: 1 / -1; }
+html[data-pagina="cronograma"] .tabla .in { box-sizing: border-box; max-width: 100%; }
+html[data-pagina="cronograma"] .tabla .in:not(.in-fase) { font-size: 16px; }
+html[data-pagina="cronograma"] .fila-tarea td::before { display: block; font-size: 11px; font-weight: 600; color: var(--gris); }
+html[data-pagina="cronograma"] .fila-tarea .c-resp::before { content: 'Responsable'; }
+html[data-pagina="cronograma"] .fila-tarea .c-estado::before { content: 'Estado'; }
+html[data-pagina="cronograma"] .fila-tarea td:nth-child(5)::before { content: 'Fecha inicial'; }
+html[data-pagina="cronograma"] .fila-tarea td:nth-child(6)::before { content: 'Fecha final'; }
+html[data-pagina="cronograma"] .fila-tarea td:nth-child(7)::before { content: 'Días'; }
+html[data-pagina="cronograma"] .fila-tarea td:nth-child(8)::before { content: 'Fecha cumplida'; }
+html[data-pagina="cronograma"] .fila-tarea td:nth-child(9)::before { content: 'Desfase'; }
+html[data-pagina="cronograma"] .fila-tarea td:nth-child(10)::before { content: 'Alerta'; }
+html[data-pagina="cronograma"] .fila-tarea .c-obs::before { content: 'Observaciones'; }
+
+/* ---------- Producción ---------- */
+html[data-pagina="produccion"] .cuerpo { align-items: stretch; gap: 14px; }
+html[data-pagina="produccion"] .principal { width: 100%; }
+html[data-pagina="produccion"] .card { padding: 14px; }
+html[data-pagina="produccion"] .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+html[data-pagina="produccion"] .filtros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-pagina="produccion"] .filtros > * { min-width: 0; }
+html[data-pagina="produccion"] .filtros input { width: 100%; min-width: 0; }
+html[data-pagina="produccion"] .multi { min-width: 0; }
+html[data-pagina="produccion"] .filtro:nth-child(even) .multi-panel { left: auto; right: 0; }
+html[data-pagina="produccion"] .tablas, html[data-pagina="produccion"] .rejilla-part { grid-template-columns: minmax(0, 1fr); }
+html[data-pagina="produccion"] .barra-col { grid-template-columns: 90px 1fr 80px; }
+
+/* ---------- Simulador de costos ---------- */
+html[data-pagina="simulador"] .hoja { grid-template-columns: minmax(0, 1fr); }
+html[data-pagina="simulador"] .hoja-titulo { grid-template-columns: auto 1fr; gap: 10px; }
+html[data-pagina="simulador"] .hoja-titulo .nombre { letter-spacing: .12em; }
+html[data-pagina="simulador"] .caja-imagen { min-height: 220px; }
+html[data-pagina="simulador"] .caja-imagen.con-fotos { height: 320px; }
+html[data-pagina="simulador"] table.sim td { height: 42px; }
+html[data-pagina="simulador"] table.sim td.entrada :is(input, select) { height: 42px; font-size: 16px; }
+html[data-pagina="simulador"] .item-sim { grid-template-columns: 56px minmax(0, 1fr); }
+html[data-pagina="simulador"] .item-sim > :nth-child(n + 3) { grid-column: 2; justify-self: start; text-align: left; }
+
+/* ---------- Pre-orden ---------- */
+html[data-pagina="preorden"] table.compra { min-width: 0; width: 100%; }
+
+/* ---------- Ingresar prenda ---------- */
+html[data-pagina="formulario"] .contenedor-formulario { padding: 16px; }
+html[data-pagina="formulario"] .contenedor-formulario > div:first-child, html[data-pagina="formulario"] .contenedor-formulario > div:first-child > div { flex-wrap: wrap; gap: 10px !important; }
+html[data-pagina="formulario"] h2 { font-size: 19px; }
+html[data-pagina="formulario"] .cuadricula { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+
+/* ---------- Reportes de bodega ---------- */
+html[data-pagina="reportes"] .contenedor { padding: 14px; }
+html[data-pagina="reportes"] .barra-control, html[data-pagina="reportes"] .barra-control > div { flex-wrap: wrap; gap: 10px !important; }
+html[data-pagina="reportes"] .barra-control h2 { font-size: 19px; }
+html[data-pagina="reportes"] .select-segmentador { width: 100%; font-size: 16px; }
+html[data-pagina="reportes"] .tarjeta-kpi { padding: 14px 8px; min-width: 0; }
+html[data-pagina="reportes"] .kpi-valor { font-size: 21px; overflow-wrap: anywhere; }
+html[data-pagina="reportes"] .grid-graficas > * { min-width: 0; box-sizing: border-box; }
+html[data-pagina="reportes"] .grid-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
+html[data-pagina="reportes"] .grid-graficas { grid-template-columns: minmax(0, 1fr); gap: 16px; }
