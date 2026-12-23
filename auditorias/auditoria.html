@@ -297,6 +297,31 @@ if (!resSession.data || !resSession.data.session) location.replace('index.html')
 
 $('btnVolver').addEventListener('click', function() { location.href = 'agenda.html'; });
 
+// ================= LECTURA FALLIDA =================
+// Al guardar, lo que hay en pantalla REEMPLAZA lo que hay en la base. Si una lectura falla y se
+// muestra como vacía, el siguiente guardado borraría datos reales. Por eso, si falla cualquiera
+// de las lecturas, no se abre la pantalla ni aparecen los botones de guardar.
+// Recibe { nombre: respuesta de Supabase } y devuelve los nombres de las que fallaron.
+function lecturasFallidas(respuestas) {
+    return Object.keys(respuestas).filter(function(nombre) {
+        const r = respuestas[nombre];
+        if (r && !r.error && Array.isArray(r.data)) return false;
+        console.error('[cargar] No se pudo leer', nombre, 'de la auditoría', idAuditoria, r && r.error);
+        return true;
+    });
+}
+function mostrarLecturaFallida(nombres) {
+    $('pieFijo').classList.add('oculto');
+    $('contenido').innerHTML = '<div class="cargando">' +
+        '<div style="color:var(--vino); font-weight:700;">No se pudo cargar: ' + nombres.join(', ') + '.</div>' +
+        '<div style="margin:12px 0 24px;">La auditoría no se abrió para proteger lo que ya está guardado: en la base no cambió nada. Revisa tu conexión y vuelve a intentar.</div>' +
+        '<button class="btn btn-laton" id="btnReintentar">Reintentar</button></div>';
+    $('btnReintentar').addEventListener('click', function() {
+        $('contenido').innerHTML = '<div class="cargando">Cargando datos de la auditoría…</div>';
+        cargar();
+    });
+}
+
 async function cargar() {
     if (!idAuditoria) {
         $('contenido').innerHTML = '<div class="cargando" style="color:var(--vino)">No se encontró el ID de auditoría. Redirigiendo...</div>';
@@ -320,27 +345,25 @@ async function cargar() {
             return;
         }
 
+        const resMed = await supabase.from('auditoria_medidas').select('*').eq('auditoria_id', idAuditoria).order('id');
+        const resPrue = await supabase.from('auditoria_pruebas').select('*').eq('auditoria_id', idAuditoria).order('id');
+        // Los tipos también: sin ellos, una revisión 3% o de proceso se abriría aquí y se guardaría como auditoría normal
+        const fallidas = lecturasFallidas({ 'tipos de auditoría': resTip, 'cantidades': resCant, 'defectos': resDef, 'medidas': resMed, 'pruebas': resPrue, 'evidencias': resEvi });
+        if (fallidas.length) { mostrarLecturaFallida(fallidas); return; }
+
         auditoria = resAud.data;
         catalogo = resCat.data || [];
         defectos = (resDef.data || []).map(function(d) { return Object.assign({}, d); });
         evidencias = (resEvi.data || []).map(function(e) { return Object.assign({}, e); });
 
-        try {
-            const resMed = await supabase.from('auditoria_medidas').select('*').eq('auditoria_id', idAuditoria).order('id');
-            medidas = (resMed.data || []).map(function(m) { return Object.assign({}, m); });
-            migrarMedidasPorTalla();
-        } catch (e) { medidas = []; }
+        medidas = resMed.data.map(function(m) { return Object.assign({}, m); });
+        migrarMedidasPorTalla();
 
-        try {
-            const resPrue = await supabase.from('auditoria_pruebas').select('*').eq('auditoria_id', idAuditoria).order('id');
-            const pruebasBD = resPrue.data || [];
-            pruebas = PRUEBAS_BASE.map(function(pNombre) {
-                const existe = pruebasBD.find(function(x) { return x.prueba === pNombre; });
-                return existe ? Object.assign({}, existe) : { prueba: pNombre, resultado: 'PASS', observacion: '' };
-            });
-        } catch (e) {
-            pruebas = PRUEBAS_BASE.map(function(pNombre) { return { prueba: pNombre, resultado: 'PASS', observacion: '' }; });
-        }
+        const pruebasBD = resPrue.data;
+        pruebas = PRUEBAS_BASE.map(function(pNombre) {
+            const existe = pruebasBD.find(function(x) { return x.prueba === pNombre; });
+            return existe ? Object.assign({}, existe) : { prueba: pNombre, resultado: 'PASS', observacion: '' };
+        });
 
         const prov = (resProv.data || []).find(function(p) { return p.id === auditoria.proveedor_id; });
         const tipo = (resTip.data || []).find(function(t) { return t.id === auditoria.tipo_id; });

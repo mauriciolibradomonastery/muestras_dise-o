@@ -248,6 +248,31 @@ const resSesion = await supabase.auth.getSession();
 if (!resSesion.data || !resSesion.data.session) location.replace('index.html');
 $('btnVolver').addEventListener('click', function() { location.href = 'agenda.html'; });
 
+// ================= LECTURA FALLIDA =================
+// Al guardar, lo que hay en pantalla REEMPLAZA lo que hay en la base. Si una lectura falla y se
+// muestra como vacía, el siguiente guardado borraría datos reales. Por eso, si falla cualquiera
+// de las lecturas, no se abre la pantalla ni aparecen los botones de guardar.
+// Recibe { nombre: respuesta de Supabase } y devuelve los nombres de las que fallaron.
+function lecturasFallidas(respuestas) {
+    return Object.keys(respuestas).filter(function(nombre) {
+        const r = respuestas[nombre];
+        if (r && !r.error && Array.isArray(r.data)) return false;
+        console.error('[cargar] No se pudo leer', nombre, 'de la auditoría', idAuditoria, r && r.error);
+        return true;
+    });
+}
+function mostrarLecturaFallida(nombres) {
+    $('pieFijo').classList.add('oculto');
+    $('contenido').innerHTML = '<div class="cargando">' +
+        '<div style="color:var(--vino); font-weight:700;">No se pudo cargar: ' + nombres.join(', ') + '.</div>' +
+        '<div style="margin:12px 0 24px;">La auditoría no se abrió para proteger lo que ya está guardado: en la base no cambió nada. Revisa tu conexión y vuelve a intentar.</div>' +
+        '<button class="btn btn-laton" id="btnReintentar">Reintentar</button></div>';
+    $('btnReintentar').addEventListener('click', function() {
+        $('contenido').innerHTML = '<div class="cargando">Cargando la auditoría de proceso…</div>';
+        cargar();
+    });
+}
+
 // ================= CARGA =================
 async function cargar() {
     if (!idAuditoria) { $('contenido').innerHTML = '<div class="cargando" style="color:var(--vino)">No se encontró la auditoría. Volviendo a la agenda…</div>'; setTimeout(function() { location.href = 'agenda.html'; }, 2000); return; }
@@ -261,6 +286,9 @@ async function cargar() {
             supabase.from('auditoria_usuarios').select('id, nombre')
         ]);
         if (r[0].error || !r[0].data) { $('contenido').innerHTML = '<div class="cargando" style="color:var(--vino)">No se pudo cargar la auditoría.</div>'; return; }
+        const fallidas = lecturasFallidas({ 'tipos de auditoría': r[2], 'lista de chequeo': r[3], 'evidencias': r[4] });
+        if (fallidas.length) { mostrarLecturaFallida(fallidas); return; }
+
         auditoria = r[0].data;
         const tipo = (r[2].data || []).find(function(t) { return t.id === auditoria.tipo_id; });
         // Si no es de proceso, se abre la pantalla que corresponde

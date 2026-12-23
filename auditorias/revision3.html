@@ -226,6 +226,31 @@ const resSession = await supabase.auth.getSession();
 if (!resSession.data || !resSession.data.session) location.replace('index.html');
 $('btnVolver').addEventListener('click', function() { location.href = 'agenda.html'; });
 
+// ================= LECTURA FALLIDA =================
+// Al guardar, lo que hay en pantalla REEMPLAZA lo que hay en la base. Si una lectura falla y se
+// muestra como vacía, el siguiente guardado borraría datos reales. Por eso, si falla cualquiera
+// de las lecturas, no se abre la pantalla ni aparecen los botones de guardar.
+// Recibe { nombre: respuesta de Supabase } y devuelve los nombres de las que fallaron.
+function lecturasFallidas(respuestas) {
+    return Object.keys(respuestas).filter(function(nombre) {
+        const r = respuestas[nombre];
+        if (r && !r.error && Array.isArray(r.data)) return false;
+        console.error('[cargar] No se pudo leer', nombre, 'de la auditoría', idAuditoria, r && r.error);
+        return true;
+    });
+}
+function mostrarLecturaFallida(nombres) {
+    $('pieFijo').classList.add('oculto');
+    $('contenido').innerHTML = '<div class="cargando">' +
+        '<div style="color:var(--vino); font-weight:700;">No se pudo cargar: ' + nombres.join(', ') + '.</div>' +
+        '<div style="margin:12px 0 24px;">La revisión no se abrió para proteger lo que ya está guardado: en la base no cambió nada. Revisa tu conexión y vuelve a intentar.</div>' +
+        '<button class="btn btn-laton" id="btnReintentar">Reintentar</button></div>';
+    $('btnReintentar').addEventListener('click', function() {
+        $('contenido').innerHTML = '<div class="cargando">Cargando datos de la revisión…</div>';
+        cargar();
+    });
+}
+
 // ================= CARGA =================
 async function cargar() {
     if (!idAuditoria) {
@@ -249,6 +274,9 @@ async function cargar() {
             $('contenido').innerHTML = '<div class="cargando" style="color:var(--vino)">Error al cargar la revisión solicitada.</div>';
             return;
         }
+        const fallidas = lecturasFallidas({ 'tipos de auditoría': resTip, 'cantidades': resCant, 'medidas': resMed, 'procesos externos': resPrue, 'evidencias': resEvi });
+        if (fallidas.length) { mostrarLecturaFallida(fallidas); return; }
+
         auditoria = resAud.data;
         const prov = (resProv.data || []).find(function(p) { return p.id === auditoria.proveedor_id; });
         const tipo = (resTip.data || []).find(function(t) { return t.id === auditoria.tipo_id; });
