@@ -246,7 +246,7 @@
             to { opacity: 1; transform: scale(1); }
         }
 
-        .categoria[hidden] { display: none; }
+        .categoria[hidden], .tarjeta-menu[hidden] { display: none; }
         .tarjeta-menu[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
     </style>
     <!-- Guardián de sesión: cierra al cambiar el día o tras 4 horas sin uso -->
@@ -327,7 +327,7 @@
                     </a>
 
                     <!-- Vistas de SOLO CONSULTA. Para editar se entra por el login de cada módulo. -->
-                    <a href="informes/auditorias_nacionales.html" class="tarjeta-menu" style="padding: 25px 12px;">
+                    <a href="informes/auditorias_nacionales.html" id="tarjetaAuditorias" hidden class="tarjeta-menu" style="padding: 25px 12px;">
                         <div class="icono" style="font-size: 34px;">📋</div>
                         <div class="texto">Auditorías Nacionales<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;">Solo consulta</span></div>
                     </a>
@@ -404,11 +404,14 @@
                 window.location.href = 'index.html';
                 return;
             }
-            // Departamento Técnico: solo correos autorizados. Si hay error, la tarjeta sigue oculta.
-            const { data: autorizado, error: errorAcceso } =
-                await supabase.rpc('puede_ver_modulo', { p_modulo: 'departamento_tecnico' });
-            if (errorAcceso) console.error('[menu] No se pudo comprobar el acceso a Departamento Técnico:', errorAcceso);
-            document.getElementById('categoriaDptoTecnico').hidden = autorizado !== true;
+            // Tarjetas solo para correos autorizados. Si hay error, la tarjeta sigue oculta.
+            const RESTRINGIDAS = { departamento_tecnico: 'categoriaDptoTecnico', auditorias_nacionales: 'tarjetaAuditorias' };
+            await Promise.all(Object.entries(RESTRINGIDAS).map(async ([modulo, id]) => {
+                const { data: autorizado, error: errorAcceso } =
+                    await supabase.rpc('puede_ver_modulo', { p_modulo: modulo });
+                if (errorAcceso) console.error('[menu] No se pudo comprobar el acceso a ' + modulo + ':', errorAcceso);
+                document.getElementById(id).hidden = autorizado !== true;
+            }));
         }
 
         verificarSesion();

@@ -24,7 +24,7 @@ const SUPABASE_KEY = 'sb_publishable_Y4Cv4QiSPSio1hO4eWvl4A_iTigJS0W';
 // modulo: si tiene valor, exige que el correo esté autorizado (tabla accesos_panel)
 const INFORMES = {
     auditorias: {
-        carpeta: '../auditorias/', archivo: 'reportes.html', modulo: null,
+        carpeta: '../auditorias/', archivo: 'reportes.html', modulo: 'auditorias_nacionales',
         ocultar: '.volver, .btn-borrar'
     },
     departamento_tecnico: {
