@@ -20,8 +20,10 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
   · Una pre-orden tiene una sola moneda (USD o COP).
   · La "foto" es el RESUMEN de la simulación con sus datos (cuadro "Detalle simulador"), no una foto de
     la prenda (aclarado por Mauricio, 2026-12-22). Sale solo, en pantalla y en el papel.
-  · Si la simulación tiene imágenes guardadas, también salen solas junto al resumen. Si no tiene, no
-    queda espacio vacío ni se pide ninguna (pedido 2026-12-22). Vienen en la copia congelada.
+  · Si la simulación tiene imágenes guardadas, también salen solas junto al resumen (vienen en la copia
+    congelada). Si NO tiene, se pueden añadir aquí a mano, hasta 3 por simulación (pedido 2026-12-23):
+    columna fotos_manuales (sql/24), archivos en el bucket simulador-fotos. Las del simulador siempre
+    mandan. Sin ninguna foto, en el papel no queda espacio vacío.
   · Se guarda una copia del simulador: lo que se firmó no cambia si la simulación cambia o se borra.
   · Imprimir / PDF usa la impresión del navegador (tamaño carta); en "Destino" se elige la
     impresora o "Guardar como PDF". Lo impreso se arma aparte en #impresion.
@@ -84,6 +86,11 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
     .imagenes { border: 1px solid #d1d5db; border-top: none; padding: 10px; display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
     .imagenes figure { flex: 1 1 140px; min-width: 0; margin: 0; text-align: center; }
     .imagenes img { width: 100%; height: 230px; object-fit: contain; display: block; }
+    .imagenes figure { position: relative; }
+    .quitar-foto { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; padding: 0; justify-content: center; border-radius: 50%; background: #dc2626; color: #fff; font-size: 16px; }
+    .quitar-foto:hover { background: #b91c1c; }
+    .agregar-foto { flex: 1 1 140px; min-height: 96px; flex-direction: column; justify-content: center; text-align: center; background: #f9fafb; color: #374151; border: 2px dashed #cbd5e1; font-weight: 400; }
+    .agregar-foto:hover, .agregar-foto.encima { border-color: #1e3a8a; background: #eff6ff; }
     .imagenes figcaption { font-size: 11px; color: #6b7280; margin-top: 4px; }
     .sin-datos { color: #6b7280; font-size: 13px; text-align: center; padding: 24px; }
     .caja-detalle { border: 1px solid #d1d5db; border-top: none; padding: 12px; min-height: 120px; }
@@ -261,7 +268,7 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
             </table>
                 <div class="titulo-bloque">Confirmación</div>
                 <table class="datos" id="tablaConfirmacion"></table>
-                <div id="bloqueImagenes" hidden><div class="titulo-bloque">Imágenes del simulador</div><div class="imagenes" id="cajaImagenes"></div></div>
+                <div id="bloqueImagenes" hidden><div class="titulo-bloque" id="tituloImagenes"></div><div class="imagenes" id="cajaImagenes"></div><input type="file" id="inFoto" accept="image/jpeg,image/png,image/webp" multiple hidden></div>
             </div>
             <div>
                 <div class="titulo-bloque">Detalle simulador</div>
@@ -330,6 +337,8 @@ document.getElementById('usuarioActivo').textContent = miCorreo;
 // Constantes
 // =====================================================================
 const MAX_REFS = 6;     // igual al límite de la base (sql/23)
+const MAX_FOTOS = 3;    // por simulación, igual que en el simulador (límite de la base: sql/24)
+const BUCKET_FOTOS = 'simulador-fotos';
 // Mismo orden y textos de la hoja OC. La clave es lo que se guarda: no cambiarla.
 const CONFIRMACIONES = [
     ['ficha_tecnica', 'Ficha técnica'], ['strike_off', 'Strike off'], ['pp_entregada', 'PP sample entregada'],
@@ -389,6 +398,9 @@ const preordenVacia = () => ({
     fecha_bodega: '', orden_compra: '', fecha_envio_oc: '', coleccion: '', observaciones: '', confirmaciones: {},
     /** @type {Linea[]} */ lineas: [],
     simuladores: [],                 // copias completas de las simulaciones usadas
+    /** Fotos añadidas a mano, por id de simulación. url = ya subida; archivo = pendiente de subir al guardar.
+     *  @type {Record<string, {archivo: File|null, url: string|null, vista: string}[]>} */
+    fotosManuales: {},
     creado_por: null, creado_en: null, actualizado_por: null, actualizado_en: null,
 });
 let pre = preordenVacia();
@@ -449,7 +461,78 @@ function htmlDetalle(s) {
 }
 
 /** Imágenes guardadas con la simulación (las más antiguas solo tienen foto_url). */
-const imagenesDe = s => [...new Set((s?.fotos?.length ? s.fotos : [s?.foto_url]).map(urlSegura).filter(Boolean))];
+const imagenesSimulador = s => [...new Set((s?.fotos?.length ? s.fotos : [s?.foto_url]).map(urlSegura).filter(Boolean))];
+const fotosManualesDe = s => pre.fotosManuales[s?.id] || [];
+/** Lo que se muestra: las del simulador siempre mandan; las añadidas a mano solo cubren su ausencia. */
+const imagenesDe = s => { const propias = imagenesSimulador(s); return propias.length ? propias : fotosManualesDe(s).map(f => f.vista); };
+const TITULO_SIMULADOR = 'Imágenes del simulador', TITULO_MANUAL = 'Foto añadida en la pre-orden';
+
+// =====================================================================
+// Fotos añadidas a mano (solo para simulaciones sin imagen)
+// =====================================================================
+function pintarImagenes() {
+    const editable = modo === 'editar', varias = pre.simuladores.length > 1;
+    const visibles = pre.simuladores.filter(s => editable || imagenesDe(s).length);
+    $('bloqueImagenes').hidden = !visibles.length;
+    const hayDelSimulador = visibles.some(s => imagenesSimulador(s).length), hayManual = visibles.some(s => !imagenesSimulador(s).length);
+    $('tituloImagenes').textContent = hayDelSimulador && hayManual ? 'Imágenes' : hayManual ? TITULO_MANUAL : TITULO_SIMULADOR;
+    $('cajaImagenes').innerHTML = visibles.map(s => {
+        const manual = !imagenesSimulador(s).length, lista = imagenesDe(s);
+        return lista.map((u, i) => `<figure><img src="${esc(u)}" alt="Imagen de ${esc(s.nombre_referencia)}">` +
+                (manual && editable ? `<button type="button" class="quitar-foto" data-quitar-foto="${i}" data-sim="${esc(s.id)}" title="Quitar esta foto" aria-label="Quitar foto ${i + 1} de ${esc(s.nombre_referencia)}">×</button>` : '') +
+                (varias ? `<figcaption>${esc(s.nombre_referencia)}</figcaption>` : '') + '</figure>').join('') +
+            (manual && editable && lista.length < MAX_FOTOS ? `<button type="button" class="agregar-foto" data-agregar-foto="${esc(s.id)}">
+                <b>📷 ${lista.length ? 'Agregar otra foto' : 'Agregar foto'}${varias ? ` de ${esc(s.nombre_referencia)}` : ''}</b>
+                <span>${lista.length ? '' : 'Esta simulación no tiene imagen. '}Haz clic, arrastra o pega (Ctrl+V)</span></button>` : '');
+    }).join('');
+}
+
+const soltarVista = f => { if (f.vista.startsWith('blob:')) URL.revokeObjectURL(f.vista); };
+const soltarFotos = () => Object.values(pre.fotosManuales).flat().forEach(soltarVista);
+
+/** Deja las fotos en pantalla; se suben al guardar (así no quedan archivos de pre-órdenes que nadie guardó). */
+function agregarFotos(simId, archivos) {
+    const sim = pre.simuladores.find(s => String(s.id) === String(simId));
+    if (modo !== 'editar' || guardando || !sim || imagenesSimulador(sim).length) return;
+    const lista = pre.fotosManuales[sim.id] ||= [];
+    let agregadas = 0;
+    for (const archivo of [...(archivos || [])].filter(Boolean)) {
+        if (lista.length >= MAX_FOTOS) { avisar(`Máximo ${MAX_FOTOS} fotos por referencia.`, { error: true }); break; }
+        if (!/^image\/(jpeg|png|webp)$/.test(archivo.type)) { avisar('Usa imágenes JPG, PNG o WEBP.', { error: true }); continue; }
+        if (archivo.size > 20 * 1024 * 1024) { avisar('Una imagen pesa más de 20 MB. Usa una más liviana.', { error: true }); continue; }
+        lista.push({ archivo, url: null, vista: URL.createObjectURL(archivo) });
+        agregadas++;
+    }
+    if (agregadas) { marcarSucio(); pintarImagenes(); }
+}
+
+function quitarFoto(simId, i) {
+    const [f] = pre.fotosManuales[simId]?.splice(i, 1) || [];
+    if (f) { soltarVista(f); marcarSucio(); pintarImagenes(); }
+}
+
+/** Sube lo pendiente y devuelve lo que se guarda en fotos_manuales. Si algo falla lanza error y no se guarda nada. */
+async function subirFotosManuales() {
+    const resultado = {};
+    for (const sim of pre.simuladores) {
+        const lista = fotosManualesDe(sim);
+        if (!lista.length || imagenesSimulador(sim).length) continue;
+        for (const f of lista) {
+            if (f.url) continue;             // ya subida: un reintento no la sube dos veces
+            const blob = await comprimirImagen(f.archivo, 900, 0.75);     // misma calidad que el simulador
+            const base = normalizarClave(sim.nombre_referencia).replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
+            const nombre = `PREORDEN_${base}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+            const bucket = supabase.storage.from(BUCKET_FOTOS);
+            const { error } = await bucket.upload(nombre, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' });
+            if (error) throw new Error(`no se pudo subir la foto (${textoError(error)})`);
+            const { data } = bucket.getPublicUrl(nombre);
+            if (!data?.publicUrl) throw new Error('la foto se subió pero no se obtuvo su enlace');
+            f.url = data.publicUrl;
+        }
+        resultado[sim.id] = lista.map(f => f.url);
+    }
+    return resultado;
+}
 
 // =====================================================================
 // Dibujar la hoja
@@ -482,10 +565,7 @@ function pintarLineas() {
         }).join('');
     $('cajaDetalle').innerHTML = pre.simuladores.length ? pre.simuladores.map(htmlDetalle).join('')
         : '<div class="sin-datos">Aquí aparece el cuadro del simulador que elijas.</div>';
-    const conImagen = pre.simuladores.filter(s => imagenesDe(s).length);
-    $('bloqueImagenes').hidden = !conImagen.length;
-    $('cajaImagenes').innerHTML = conImagen.flatMap(s => imagenesDe(s).map(u =>
-        `<figure><img src="${esc(u)}" alt="Imagen de ${esc(s.nombre_referencia)}">${pre.simuladores.length > 1 ? `<figcaption>${esc(s.nombre_referencia)}</figcaption>` : ''}</figure>`)).join('');
+    pintarImagenes();
     pintarTotales();
 }
 
@@ -580,6 +660,10 @@ async function agregarSimulacion(id, boton) {
 function quitarLinea(i) {
     pre.lineas.splice(i, 1);
     pre.simuladores = pre.simuladores.filter(s => pre.lineas.some(l => l.sim_id === s.id));
+    for (const id of Object.keys(pre.fotosManuales)) {
+        if (pre.simuladores.some(s => String(s.id) === id)) continue;
+        pre.fotosManuales[id].forEach(soltarVista); delete pre.fotosManuales[id];
+    }
     marcarSucio(); pintarLineas();
 }
 
@@ -604,6 +688,8 @@ function desdeRegistro(r) {
     p.anticipo = r.anticipo_pct ? String(Math.round(Number(r.anticipo_pct) * 1e6) / 1e4).replace('.', ',') : '';
     p.confirmaciones = { ...(r.confirmaciones || {}) };
     p.simuladores = r.simuladores || [];
+    p.fotosManuales = Object.fromEntries(Object.entries(r.fotos_manuales || {}).map(([id, urls]) =>
+        [id, (urls || []).map(urlSegura).filter(Boolean).map(u => ({ archivo: null, url: u, vista: u }))]));
     p.lineas = (r.referencias || []).map(l => ({ sim_id: l.sim_id, referencia: l.referencia || '', sku: l.sku || '', cantidad: String(l.cantidad ?? ''),
         tela: l.tela || '', tela_fecha: l.tela_fecha || '', insumos: l.insumos || '', insumos_fecha: l.insumos_fecha || '' }));
     return p;
@@ -627,6 +713,8 @@ async function guardar() {
         };
         for (const k of ['po', 'desarrollador', 'proveedor', 'termino_pago', 'orden_compra', 'coleccion', 'observaciones', ...CAMPOS_FECHA]) registro[k] = pre[k] || null;
 
+        registro.fotos_manuales = await subirFotosManuales();
+
         const tabla = supabase.from('preordenes');
         // Con .eq('version') la base solo acepta el cambio si nadie más guardó desde que se abrió
         const { data, error } = pre.id
@@ -635,6 +723,7 @@ async function guardar() {
         if (error) throw error;
         if (!data?.length) throw new Error('otra persona la modificó o eliminó mientras la editabas. Anota tus cambios, ábrela de nuevo desde «Pre-órdenes guardadas» y vuelve a aplicarlos');
         log.info(`[guardar] Pre-orden ${data[0].id} guardada (versión ${data[0].version})`);
+        soltarFotos();
         pre = desdeRegistro(data[0]);
         modo = 'ver'; sucio = false;
         avisar(`✅ Pre-orden ${pre.po ? 'PO ' + pre.po : '#' + pre.id} guardada.`);
@@ -669,6 +758,7 @@ async function abrirPreorden(id) {
     try {
         const { data, error } = await supabase.from('preordenes').select('*').eq('id', id).single();
         if (error) throw error;
+        soltarFotos();
         pre = desdeRegistro(data); modo = 'ver'; sucio = false;
         $('modalPre').classList.remove('abierto');
         pintarTodo();
@@ -696,6 +786,7 @@ async function eliminar() {
 
 function nueva(forzar = false) {
     if (!forzar && !confirmarDescarte()) return;
+    soltarFotos();
     pre = preordenVacia(); modo = 'editar'; sucio = false;
     pintarTodo();
 }
@@ -706,7 +797,7 @@ function nueva(forzar = false) {
 /** Bloque de imágenes de una simulación para el papel; vacío si no tiene (no deja espacio). */
 function htmlImagenes(s) {
     const lista = imagenesDe(s);
-    return !lista.length ? '' : `<div class="i-bloque-img"><div class="i-tit">Imágenes del simulador</div>
+    return !lista.length ? '' : `<div class="i-bloque-img"><div class="i-tit">${imagenesSimulador(s).length ? TITULO_SIMULADOR : TITULO_MANUAL}</div>
         <div class="i-imagenes">${lista.map(u => `<div><img src="${esc(u)}" alt=""></div>`).join('')}</div></div>`;
 }
 
@@ -776,6 +867,34 @@ $('campos').addEventListener('input', ev => {
     marcarSucio();
 });
 $('cuerpoRefs').addEventListener('click', ev => { const b = ev.target.closest('[data-quitar]'); if (b) quitarLinea(+b.dataset.quitar); });
+
+// Fotos: clic, arrastrar o pegar
+let simFoto = null;                  // simulación a la que va la foto que se está eligiendo
+$('cajaImagenes').addEventListener('click', ev => {
+    const quitar = ev.target.closest('[data-quitar-foto]');
+    if (quitar) { quitarFoto(quitar.dataset.sim, Number(quitar.dataset.quitarFoto)); return; }
+    const agregar = ev.target.closest('[data-agregar-foto]');
+    if (agregar) { simFoto = agregar.dataset.agregarFoto; $('inFoto').click(); }
+});
+$('inFoto').addEventListener('change', ev => { agregarFotos(simFoto, ev.target.files); ev.target.value = ''; });
+for (const tipo of ['dragover', 'dragleave', 'drop']) $('cajaImagenes').addEventListener(tipo, ev => {
+    ev.preventDefault();             // sin esto, el navegador abriría la imagen y se saldría de la página
+    const zona = ev.target.closest('[data-agregar-foto]');
+    zona?.classList.toggle('encima', tipo === 'dragover');
+    if (tipo === 'drop' && zona) agregarFotos(zona.dataset.agregarFoto, ev.dataTransfer.files);
+});
+document.addEventListener('paste', ev => {
+    if (modo !== 'editar' || document.querySelector('.modal-fondo.abierto')) return;
+    const datos = ev.clipboardData;
+    // Al copiar celdas de Excel viene texto Y una imagen de las celdas: ahí lo que se quiere pegar es el texto
+    if (!datos || datos.types.includes('text/plain')) return;
+    const imagenes = [...datos.files].filter(f => f.type.startsWith('image/'));
+    if (!imagenes.length) return;
+    const zonas = [...document.querySelectorAll('[data-agregar-foto]')];
+    const destino = zonas.find(z => z === document.activeElement) || (zonas.length === 1 ? zonas[0] : null);
+    if (destino) { ev.preventDefault(); agregarFotos(destino.dataset.agregarFoto, imagenes); }
+    else if (zonas.length) avisar('Hay varias referencias sin imagen: usa clic o arrastra la foto al recuadro de la que corresponde.', { error: true });
+});
 
 $('btnNueva').addEventListener('click', () => nueva());
 $('btnGuardar').addEventListener('click', guardar);

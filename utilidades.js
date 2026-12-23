@@ -143,7 +143,10 @@ function comprimirImagen(archivo, lado = 600, calidad = 0.6) {
             else if (height > lado) { width *= lado / height; height = lado; }
             const canvas = document.createElement('canvas');
             canvas.width = Math.round(width); canvas.height = Math.round(height);
-            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            const ctx = canvas.getContext('2d');
+            // JPEG no tiene transparencia: sin este fondo, un PNG recortado quedaría con el fondo negro
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
             canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('No se pudo comprimir la imagen.')), 'image/jpeg', calidad);
         };
         img.src = url;
