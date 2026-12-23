@@ -247,7 +247,6 @@
         }
 
         .categoria[hidden], .tarjeta-menu[hidden] { display: none; }
-        .tarjeta-menu[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
     </style>
     <!-- Guardián de sesión: cierra al cambiar el día o tras 4 horas sin uso -->
     <script type="module" src="sesion.js"></script>
@@ -332,9 +331,9 @@
                         <div class="texto">Auditorías Nacionales<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;">Solo consulta</span></div>
                     </a>
 
-                    <a id="tarjetaGarantias" aria-disabled="true" class="tarjeta-menu" style="padding: 25px 12px;">
+                    <a href="informes/garantias.html" id="tarjetaGarantias" hidden class="tarjeta-menu" style="padding: 25px 12px;">
                         <div class="icono" style="font-size: 34px;">🛡️</div>
-                        <div class="texto">Garantías<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;"><span id="notaGarantias">Enlace pendiente</span></span></div>
+                        <div class="texto">Garantías<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;">Solo consulta</span></div>
                     </a>
                 </div>
             </div>
@@ -377,26 +376,6 @@
         })();
     </script>
 
-    <script>
-        // Garantías: pega aquí el vínculo de Power BI (informe → Compartir → Copiar vínculo).
-        // NO uses "Publicar en la web": lo dejaría abierto a cualquiera en internet.
-        (function () {
-            const ENLACE_GARANTIAS = '';
-            if (!ENLACE_GARANTIAS) return;
-            const url = new URL(ENLACE_GARANTIAS);
-            if (url.protocol !== 'https:' || url.hostname !== 'app.powerbi.com') {
-                console.error('[menu] El enlace de Garantías no es de Power BI.');
-                return;
-            }
-            const tarjeta = document.getElementById('tarjetaGarantias');
-            tarjeta.href = url.href;
-            tarjeta.target = '_blank';
-            tarjeta.rel = 'noopener noreferrer';
-            tarjeta.removeAttribute('aria-disabled');
-            document.getElementById('notaGarantias').textContent = 'Solo consulta · Power BI';
-        })();
-    </script>
-
     <script type="module">
         import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm'
 
@@ -414,7 +393,8 @@
             const RESTRINGIDAS = {
                 departamento_tecnico: 'tarjetaDptoTecnico',
                 auditorias_nacionales: 'tarjetaAuditorias',
-                comercio_exterior: 'tarjetaComercioExterior'
+                comercio_exterior: 'tarjetaComercioExterior',
+                garantias: 'tarjetaGarantias'
             };
             await Promise.all(Object.entries(RESTRINGIDAS).map(async ([modulo, id]) => {
                 const { data: autorizado, error: errorAcceso } =

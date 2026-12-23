@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Garantías · Solo consulta</title>
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="garantias.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script src="../utilidades.js"></script>
+<script type="module" src="garantias.js"></script>
+<script type="module" src="../sesion.js" data-login="../index.html"></script>
+</head>
+<body>
+<header class="barra">
+    <a href="../menu.html">← Volver al panel</a>
+    <h1>Garantías</h1>
+    <span class="etiqueta">👁 Solo consulta</span>
+</header>
+
+<main id="aviso" class="aviso"><h2 id="avisoTitulo">Cargando…</h2><p id="avisoDetalle"></p></main>
+
+<main id="tablero" class="tablero" hidden>
+    <div class="fila-filtros">
+        <label>Año <select id="fAnio"></select></label>
+        <label>Línea <select id="fLinea"></select></label>
+        <label>Proveedor <select id="fProveedor"></select></label>
+        <label>Motivo <select id="fMotivo"></select></label>
+        <button type="button" id="btnLimpiar">Limpiar filtros</button>
+        <span id="sello" class="sello"></span>
+    </div>
+
+    <nav class="pestanas" aria-label="Secciones">
+        <button type="button" data-seccion="resumen">Resumen</button>
+        <button type="button" data-seccion="causas">Motivos y proveedores</button>
+        <button type="button" data-seccion="control">Control estadístico</button>
+        <button type="button" data-seccion="cambios">Cambios ref-talla-color</button>
+        <button type="button" data-seccion="datos">Control de datos</button>
+    </nav>
+
+    <section id="resumen">
+        <div class="kpis" id="kpis"></div>
+        <div class="tarjeta">
+            <div class="cabeza"><div><h2>Unidades en garantía</h2><p class="sub">Unidades de calidad, según la fecha de revisión</p></div>
+                <label>Ver por <select id="fPeriodo"><option value="mes">Mes</option><option value="semana">Semana (últimas 26)</option></select></label></div>
+            <div class="lienzo"><canvas id="gUnidades" role="img" aria-label="Unidades en garantía por periodo"></canvas></div>
+        </div>
+        <div class="dos">
+            <div class="tarjeta"><h2>Principales motivos</h2><p class="sub">Haz clic en uno para filtrar todo el tablero</p><div id="topMotivos"></div></div>
+            <div class="tarjeta"><h2>Principales referencias</h2><p class="sub">Unidades en garantía por referencia</p><div id="topReferencias"></div></div>
+        </div>
+    </section>
+
+    <section id="causas" hidden>
+        <div class="tarjeta"><h2>Motivos: ¿cuáles concentran las garantías?</h2><p class="sub">Unidades, participación y porcentaje acumulado. Los que suman hasta el 80 % son los primeros por atender.</p><div id="pareto"></div></div>
+        <div class="dos">
+            <div class="tarjeta"><h2>Proveedores</h2><p class="sub" id="subProveedores"></p><div id="topProveedores"></div></div>
+            <div class="tarjeta"><h2>Colecciones</h2><p class="sub" id="subColecciones"></p><div id="topColecciones"></div></div>
+        </div>
+        <div class="dos">
+            <div class="tarjeta"><h2>Líneas de producto</h2><p class="sub">Haz clic en una para filtrar</p><div id="topLineas"></div></div>
+            <div class="tarjeta"><h2>Resultado de la revisión</h2><p class="sub">Unidades aprobadas y rechazadas por calidad</p><div id="estados"></div></div>
+        </div>
+    </section>
+
+    <section id="control" hidden>
+        <p class="nota" id="notaControl"></p>
+        <div id="cuerpoControl">
+            <div class="tarjeta"><h2>% de devoluciones por mes</h2>
+                <p class="sub">Garantías de calidad ÷ unidades vendidas. Un punto por encima del límite superior merece investigarse; dentro de los límites es variación normal.</p>
+                <div class="lienzo"><canvas id="gControl" role="img" aria-label="Gráfico de control del porcentaje de devoluciones"></canvas></div></div>
+            <div class="tarjeta"><h2>Detalle por mes</h2><div class="desliza"><table id="tControl"></table></div>
+                <p class="sub" id="pieControl"></p></div>
+        </div>
+    </section>
+
+    <section id="cambios" hidden>
+        <p class="nota">Son cambios de referencia, talla o color. No son defectos, por eso no suman en las garantías de calidad. El filtro de motivo no se aplica aquí.</p>
+        <div class="dos">
+            <div class="tarjeta"><h2>Por mes</h2><p class="sub" id="subCambios"></p><div id="cambiosMes"></div></div>
+            <div class="tarjeta"><h2>Referencias con más cambios</h2><p class="sub">Unidades cambiadas</p><div id="cambiosRef"></div></div>
+        </div>
+    </section>
+
+    <section id="datos" hidden>
+        <p class="nota">Muestra qué falta diligenciar en los Excel. Se corrige allí, no en esta página. Los filtros de línea, proveedor y motivo no se aplican aquí.</p>
+        <div class="tarjeta"><h2>Campos por completar</h2><p class="sub" id="subDatos"></p><div class="desliza"><table id="tDatos"></table></div></div>
+        <div class="tarjeta"><h2>Última carga</h2><div class="desliza"><table id="tCarga"></table></div></div>
+    </section>
+</main>
+</body>
+</html>

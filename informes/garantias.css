@@ -1,0 +1,48 @@
+/* Colores por función: azul = medida, grises = referencia; los estados llevan siempre ícono y texto */
+:root { --azul: #257de0; --critico: #dc3c3d; --texto: #1f2937; --texto-2: #5b6472; --borde: #e5e7eb; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; background: #eef1f6; color: var(--texto); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+.barra { display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: #131313; color: #fff; }
+.barra h1 { flex: 1; margin: 0; font-size: 16px; font-weight: 600; text-align: center; }
+.barra a { color: #8ec5f0; text-decoration: none; font-size: 14px; }
+.etiqueta { font-size: 13px; color: #d1d1d1; border: 1px solid #555; border-radius: 8px; padding: 4px 10px; white-space: nowrap; }
+.aviso { margin: 18vh auto 0; padding: 24px; max-width: 440px; text-align: center; line-height: 1.5; }
+.tablero { max-width: 1320px; margin: 0 auto; padding: 20px; }
+label { font-size: 12px; font-weight: 600; color: var(--texto-2); }
+select { display: block; margin-top: 4px; min-width: 130px; max-width: 220px; padding: 7px 9px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: var(--texto); font: inherit; font-size: 13px; }
+button { font: inherit; font-size: 13px; font-weight: 600; padding: 8px 14px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: #374151; cursor: pointer; }
+button:hover { background: #f3f4f6; }
+:focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; }
+.fila-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 16px; }
+.sello { margin-left: auto; font-size: 12.5px; color: var(--texto-2); }
+.sello.viejo { color: #b45309; font-weight: 600; }
+.pestanas { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.pestanas button[aria-current] { background: #1e3a8a; border-color: #1e3a8a; color: #fff; }
+.tarjeta, .kpi { background: #fff; border: 1px solid var(--borde); border-radius: 12px; }
+.tarjeta { padding: 18px 20px; margin-bottom: 18px; min-width: 0; }
+h2 { margin: 0 0 4px; font-size: 16px; }
+.sub { margin: 0 0 14px; font-size: 12.5px; color: var(--texto-2); line-height: 1.45; }
+.cabeza { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+.dos { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 900px) { .dos { grid-template-columns: 1fr; gap: 0; } }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.kpi { padding: 14px 16px; }
+.kpi .titulo { font-size: 12px; font-weight: 600; color: var(--texto-2); }
+.kpi .valor { margin-top: 4px; font-size: 28px; font-weight: 700; color: #111827; }
+.kpi .detalle { margin-top: 2px; font-size: 12px; color: var(--texto-2); }
+.lienzo { position: relative; height: 290px; }
+.nota { margin: 0 0 16px; padding: 10px 14px; font-size: 13px; line-height: 1.5; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; }
+.item { display: grid; grid-template-columns: minmax(110px, 34%) 1fr auto; align-items: center; gap: 10px; width: 100%; padding: 5px 6px; border: 0; background: none; font-size: 13px; font-weight: 400; text-align: left; color: var(--texto); }
+div.item { cursor: default; }
+.item .nombre { overflow-wrap: anywhere; }
+.item .pista { height: 14px; }
+.item .barrita { display: block; height: 100%; min-width: 2px; background: var(--azul); border-radius: 0 4px 4px 0; }
+.item .cifra { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.item .cifra small { color: var(--texto-2); font-size: 12px; }
+.vacio { font-size: 13px; color: var(--texto-2); }
+.desliza { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--borde); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+th { font-size: 12px; color: var(--texto-2); }
+th:first-child, td:first-child { text-align: left; }
