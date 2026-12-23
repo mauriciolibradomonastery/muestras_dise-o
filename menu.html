@@ -339,13 +339,19 @@
                 </div>
             </div>
 
-            <!-- CATEGORÍA 3: DEPARTAMENTO TÉCNICO. Oculta hasta confirmar que el correo está autorizado (sql/26) -->
-            <div class="categoria" id="categoriaDptoTecnico" hidden>
-                <h3 class="categoria-titulo">📐 Departamento Técnico</h3>
+            <!-- CATEGORÍA 3: OTROS INFORMES. Cada informe aparece solo si el correo está autorizado (sql/26 a 28);
+                 si no puede ver ninguno, no aparece la categoría -->
+            <div class="categoria" id="categoriaOtrosInformes" hidden>
+                <h3 class="categoria-titulo">📑 Otros Informes</h3>
                 <div class="grid-botones">
-                    <a href="informes/departamento_tecnico.html" class="tarjeta-menu" style="padding: 25px 12px;">
+                    <a href="informes/departamento_tecnico.html" id="tarjetaDptoTecnico" hidden class="tarjeta-menu" style="padding: 25px 12px;">
                         <div class="icono" style="font-size: 34px;">🧵</div>
                         <div class="texto">Informe Dpto. Técnico<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;">Solo consulta</span></div>
+                    </a>
+
+                    <a href="informes/comercio_exterior.html" id="tarjetaComercioExterior" hidden class="tarjeta-menu" style="padding: 25px 12px;">
+                        <div class="icono" style="font-size: 34px;">🚢</div>
+                        <div class="texto">Comercio Exterior<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;">Solo consulta</span></div>
                     </a>
                 </div>
             </div>
@@ -405,13 +411,19 @@
                 return;
             }
             // Tarjetas solo para correos autorizados. Si hay error, la tarjeta sigue oculta.
-            const RESTRINGIDAS = { departamento_tecnico: 'categoriaDptoTecnico', auditorias_nacionales: 'tarjetaAuditorias' };
+            const RESTRINGIDAS = {
+                departamento_tecnico: 'tarjetaDptoTecnico',
+                auditorias_nacionales: 'tarjetaAuditorias',
+                comercio_exterior: 'tarjetaComercioExterior'
+            };
             await Promise.all(Object.entries(RESTRINGIDAS).map(async ([modulo, id]) => {
                 const { data: autorizado, error: errorAcceso } =
                     await supabase.rpc('puede_ver_modulo', { p_modulo: modulo });
                 if (errorAcceso) console.error('[menu] No se pudo comprobar el acceso a ' + modulo + ':', errorAcceso);
                 document.getElementById(id).hidden = autorizado !== true;
             }));
+            const otros = document.getElementById('categoriaOtrosInformes');
+            otros.hidden = !otros.querySelector('.tarjeta-menu:not([hidden])');
         }
 
         verificarSesion();
