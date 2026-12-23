@@ -556,6 +556,8 @@ async function eliminarAuditoria(id) {
     } catch (e) { console.warn('[agenda] La auditoría', id, 'se eliminó, pero sus fotos siguen en Storage:', e); }
 }
 let esquemaAuditoras = {};
+// true cuando la abre el visor del panel (informes/visor.js): quien consulta no tiene que ser del equipo
+const soloConsulta = window.SOLO_CONSULTA === true;
 let lunes = inicioSemana(new Date());
 let vista = 'semana';
 let mesRef = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -566,7 +568,9 @@ let editando = null;
 const { data: { session } } = await supabase.auth.getSession();
 if (!session) location.replace('index.html');
 
-{
+if (soloConsulta) {
+    yo = { id: null, nombre: 'Solo consulta', rol: 'consulta' };   // sin signOut: es la misma sesión del panel
+} else {
     const { data } = await supabase.from('auditoria_usuarios')
         .select('id, nombre, rol, activo').eq('id', session.user.id).maybeSingle();
     if (!data || !data.activo) { await supabase.auth.signOut(); location.replace('index.html'); }
@@ -1521,7 +1525,7 @@ $('vMes').addEventListener('click', function() { mesRef = new Date(lunes.getFull
 window.irASemana = function(clave) { lunes = inicioSemana(new Date(clave + 'T00:00:00')); cambiarVista('semana'); };
 $('filtroAuditora').addEventListener('change', function() { pintar(); pintarLineas(); pintarPendientes(); });
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
+if (!soloConsulta && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
 await cargarCatalogos(); await cargarAuditorias(); cargarReferencias();
 </script>
 </body>
