@@ -29,6 +29,9 @@ Reglas de esta página:
     Pasan a ser oficiales únicamente si un editor de costeo pulsa "Guardar como oficiales".
   · Una simulación guardada (sim_simulaciones, sql/19) conserva una copia de los parámetros
     de ese día: al consultarla se ve lo que se calculó entonces, no se recalcula sola.
+  · "Editar" cambia la MISMA simulación (no crea otra) y conserva los parámetros con que se calculó;
+    solo puede el autor o un editor de costeo (RLS). Si otra persona la cambió mientras tanto, no se
+    sobrescribe (se compara actualizado_en). "Recalcular" sí usa los parámetros de hoy y crea una nueva.
   · Hasta 3 fotos (columna fotos, sql/21) en Storage (bucket simulador-fotos); si una subida falla, no se guarda nada.
   · "Exportar PDF" (jsPDF 2.5.2) descarga lo que está en pantalla o una guardada; la imagen va abajo.
 =====================================================================
@@ -76,6 +79,7 @@ Reglas de esta página:
     .aviso[hidden] { display: none; }
     .aviso .texto { flex: 1; min-width: 240px; }
     .aviso-temp { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; }
+    .aviso-editar { background: #ecfdf5; border: 1px solid #6ee7b7; color: #065f46; }
     .aviso-ver { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
     .aviso-error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
     .aviso-ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
@@ -267,9 +271,15 @@ Reglas de esta página:
 
 <div id="avisoVer" class="aviso aviso-ver" hidden>
     <div class="texto" id="avisoVerTexto"></div>
+    <button class="btn-verde btn-mini" id="btnEditarVista" type="button">✏️ Editar</button>
     <button class="btn-oscuro btn-mini" id="btnRecalcular" type="button">🔁 Recalcular con parámetros actuales</button>
     <button class="btn-rojo btn-mini" id="btnEliminarVista" type="button">🗑 Eliminar</button>
     <button class="btn-claro btn-mini" id="btnCerrarVista" type="button">✖ Cerrar</button>
+</div>
+
+<div id="avisoEditar" class="aviso aviso-editar" hidden>
+    <div class="texto" id="avisoEditarTexto"></div>
+    <button class="btn-claro btn-mini" id="btnCancelarEdicion" type="button">↩ Cancelar edición</button>
 </div>
 
 <div class="card">
@@ -546,6 +556,14 @@ let temp = { params: {}, nac: [], margenes: [] };
 let esEditor = false;
 let modo = 'editar';           // 'editar' | 'ver' (simulación guardada, solo lectura)
 let simVista = null;           // registro completo de la simulación abierta en modo 'ver'
+/**
+ * Edición de una simulación guardada; null = lo que está en pantalla es una simulación nueva.
+ *   original  registro tal como estaba en la base al abrirlo (su actualizado_en detecta cambios de otra persona)
+ *   base      parámetros con que arrancó la edición (los de ese día)
+ *   previo    parámetros de trabajo que había antes de editar; se devuelven al terminar
+ * @type {{original: object, base: object, previo: object}|null}
+ */
+let edicion = null;
 /** Fotos de la simulación en pantalla (máx. 3): { archivo: File|null, url: https ya subida|null, vista: lo que se muestra } */
 let fotos = [];
 const MAX_FOTOS = 3;
@@ -605,6 +623,16 @@ async function revisarEditor() {
 // =====================================================================
 // Lógica de cálculo (idéntica a produccion.html / hoja SIMULADOR)
 // =====================================================================
+/** Fila de prod_nacionalizacion que aplica a país + tipo (undefined si no hay). */
+function filaNacionalizacion(P, pais, linea) {
+    const paisN = normalizarClave(pais).replace(/\bITALY\b/g, 'ITALIA');
+    const esPrenda = normalizarClave(linea).includes('PRENDA');
+    const candidatos = P.nac.filter(r => paisN.includes(normalizarClave(r.pais)));
+    const exactos = candidatos.filter(r => normalizarClave(r.pais) === paisN);
+    const lista = exactos.length ? exactos : candidatos;
+    return (esPrenda && lista.find(r => normalizarClave(r.familia) === 'PRENDAS')) || lista.find(r => normalizarClave(r.familia) === '');
+}
+
 /**
  * % de nacionalización según país y tipo. China distingue PRENDAS (60 %) del resto (40 %).
  * País sin fila o con % vacío → 0 % con alerta (nunca se inventa un porcentaje).
@@ -613,15 +641,17 @@ async function revisarEditor() {
  */
 function nacionalizacion(P, pais, linea) {
     const paisN = normalizarClave(pais).replace(/\bITALY\b/g, 'ITALIA');
-    const esPrenda = normalizarClave(linea).includes('PRENDA');
-    const filas = P.nac.map(r => ({ ...r, paisN: normalizarClave(r.pais), familiaN: normalizarClave(r.familia) }));
-    const candidatos = filas.filter(r => paisN === r.paisN || paisN.includes(r.paisN));
-    const exactos = candidatos.filter(r => r.paisN === paisN);
-    const lista = exactos.length ? exactos : candidatos;
-    const fila = (esPrenda && lista.find(r => r.familiaN === 'PRENDAS')) || lista.find(r => r.familiaN === '');
+    const fila = filaNacionalizacion(P, pais, linea);
     if (!fila) return { pct: 0, alerta: `${paisN || 'País vacío'}: sin tarifa de nacionalización, se calculó con 0 %.` };
-    if (!esNumero(fila.porcentaje)) return { pct: 0, alerta: `${fila.paisN}: % de nacionalización sin definir, se calculó con 0 %.` };
+    if (!esNumero(fila.porcentaje)) return { pct: 0, alerta: `${normalizarClave(fila.pais)}: % de nacionalización sin definir, se calculó con 0 %.` };
     return { pct: fila.porcentaje, alerta: null };
+}
+
+/** Fila de wip_margenes_minimos que aplica a categoría + género (o la de la categoría sin género). */
+function filaMargen(P, sublinea, genero) {
+    const s = normalizarClave(sublinea), g = normalizarClave(genero);
+    const filas = P.margenes.filter(r => normalizarClave(r.sublinea) === s && esNumero(r.margen));
+    return filas.find(r => normalizarClave(r.genero) === g) || filas.find(r => normalizarClave(r.genero) === '');
 }
 
 /**
@@ -630,12 +660,10 @@ function nacionalizacion(P, pais, linea) {
  */
 function margenMinimo(P, sublinea, genero) {
     const s = normalizarClave(sublinea), g = normalizarClave(genero);
-    const filas = P.margenes.filter(r => normalizarClave(r.sublinea) === s && esNumero(r.margen));
-    const exacta = filas.find(r => normalizarClave(r.genero) === g);
-    if (exacta) return { valor: exacta.margen, fuente: g ? `${s} · ${g}` : s };
-    const general = filas.find(r => normalizarClave(r.genero) === '');
-    if (general) return { valor: general.margen, fuente: `${s} (sin género)` };
-    return null;
+    const fila = filaMargen(P, sublinea, genero);
+    if (!fila) return null;
+    const exacta = normalizarClave(fila.genero) === g;
+    return { valor: fila.margen, fuente: !exacta ? `${s} (sin género)` : g ? `${s} · ${g}` : s };
 }
 
 /** PVP registrados para categoría + género (o, si no hay, los de la categoría sin género). */
@@ -900,13 +928,16 @@ function pintarAvisoTemporal() {
     const cambios = listarCambios();
     const aviso = $('avisoTemp');
     aviso.hidden = !cambios.length || modo !== 'editar';
-    $('avisoTempTexto').innerHTML = `⚠️ <b>Simulando con ${cambios.length} parámetro(s) modificado(s)</b> que no son oficiales: ` +
+    $('avisoTempTexto').innerHTML = (edicion
+        ? `⚠️ <b>Esta simulación usa ${cambios.length} parámetro(s) distinto(s)</b> de los oficiales de hoy: `
+        : `⚠️ <b>Simulando con ${cambios.length} parámetro(s) modificado(s)</b> que no son oficiales: `) +
         esc(cambios.slice(0, 3).map(c => `${c.etiqueta} ${textoValor(c.antes, c.tipo)} → ${textoValor(c.despues, c.tipo)}`).join(' · ')) +
         (cambios.length > 3 ? ` y ${cambios.length - 3} más.` : '.') +
-        (esEditor ? ' ¿Quieres dejarlos como oficiales?' : ' Solo un editor de costeo puede dejarlos como oficiales.');
-    $('btnOficialAviso').hidden = !esEditor;
-    $('btnOficialModal').disabled = !esEditor || !cambios.length;
-    $('btnOficialModal').title = esEditor ? '' : 'Solo los editores de costeo pueden cambiar los parámetros oficiales.';
+        (edicion ? '' : esEditor ? ' ¿Quieres dejarlos como oficiales?' : ' Solo un editor de costeo puede dejarlos como oficiales.');
+    // Editando una guardada los parámetros son los de ESE día: publicarlos como oficiales devolvería tarifas viejas a todos.
+    $('btnOficialAviso').hidden = !esEditor || !!edicion;
+    $('btnOficialModal').disabled = !esEditor || !cambios.length || !!edicion;
+    $('btnOficialModal').title = edicion ? 'No disponible mientras editas una simulación guardada.' : esEditor ? '' : 'Solo los editores de costeo pueden cambiar los parámetros oficiales.';
     $('btnRestaurarModal').disabled = !cambios.length;
     $('piePararametros').textContent = cambios.length
         ? `${cambios.length} cambio(s) temporal(es). Solo afectan esta simulación hasta que se guarden como oficiales.`
@@ -915,6 +946,7 @@ function pintarAvisoTemporal() {
 
 function restaurarOficiales() {
     temp = { params: clonar(oficial.params), nac: clonar(oficial.nac), margenes: clonar(oficial.margenes) };
+    if (edicion) marcarSucio();
     pintarTablasParametros();
     recalcular();
 }
@@ -925,7 +957,7 @@ function restaurarOficiales() {
  */
 async function guardarComoOficiales() {
     const cambios = listarCambios();
-    if (!cambios.length) return;
+    if (!cambios.length || edicion) return;
     if (!esEditor) { avisar('Solo los editores de costeo pueden cambiar los parámetros oficiales.', { error: true }); return; }
     const tocaMargenes = cambios.some(c => c.tabla === 'wip_margenes_minimos');
     const resumen = cambios.map(c => `• ${c.etiqueta}: ${textoValor(c.antes, c.tipo)} → ${textoValor(c.despues, c.tipo)}`).join('\n');
@@ -1135,7 +1167,7 @@ function pintarFotos() {
 
 /** Agrega fotos (clic, arrastrar o pegar). Respeta el máximo y valida tipo y peso. */
 function agregarFotos(archivos) {
-    if (modo !== 'editar') return;
+    if (modo !== 'editar' || guardando) return;
     let agregadas = 0;
     for (const archivo of [...(archivos || [])]) {
         if (!archivo) continue;
@@ -1149,6 +1181,7 @@ function agregarFotos(archivos) {
 }
 
 function quitarFoto(indice) {
+    if (guardando) return;
     const [f] = fotos.splice(indice, 1);
     if (f && f.vista.startsWith('blob:')) URL.revokeObjectURL(f.vista);
     pintarFotos(); marcarSucio();
@@ -1183,13 +1216,19 @@ async function guardarSimulacion() {
     if (!e.nombre) { avisar('Escribe el Nombre Referencia para poder guardar.', { error: true }); ENTRADAS.nombre.focus(); return; }
     if (!r.listo) { avisar('La simulación está incompleta: revisa país, categoría, costo FOB, dólar y PVP.', { error: true }); return; }
 
-    const cambios = listarCambios();
+    if (edicion && !sucio) { avisar('No hay cambios para guardar.'); return; }
+
+    const enEdicion = edicion;
+    const cambios = cambiosDelUsuario();
     if (cambios.length && !confirm(`Esta simulación usa ${cambios.length} parámetro(s) modificado(s) que NO son oficiales.\n` +
         'Se guardará así, con esos valores, y quedará marcado.\n\n¿Guardar?')) return;
 
     guardando = true;
     const btn = $('btnGuardar');
     btn.disabled = true; btn.textContent = '⏳ Guardando…';
+    let guardada = null;
+    // Al editar se bloquea la hoja mientras guarda: lo que se escribiera en ese momento no quedaría en la base.
+    if (enEdicion) { bloquearEntradas(); $('btnCancelarEdicion').disabled = true; }
     try {
         // Sube las fotos nuevas (las ya subidas se reutilizan). Si alguna falla, no se guarda nada.
         const urls = [];
@@ -1206,11 +1245,17 @@ async function guardarSimulacion() {
                 nacionalizacion: r.nacPct,
                 margen_minimo: r.margenMinimo,
                 margen_minimo_fuente: r.margenMinimoFuente,
-                modificados: cambios.map(c => `${c.etiqueta}: ${textoValor(c.antes, c.tipo)} → ${textoValor(c.despues, c.tipo)}`),
+                modificados: marcasModificados(),
             },
             resultados: r,
             fotos: urls,                     // foto_url (principal) la pone la base = primera de la lista
         };
+        if (enEdicion) {
+            guardada = await actualizarSimulacion(enEdicion.original, registro);
+            recordarProveedor(e.proveedor);
+            cacheGuardadas = [];
+            return;                          // el finally cierra la edición y muestra lo guardado
+        }
         const { data, error } = await supabase.from('sim_simulaciones').insert(registro).select('id, creado_en').single();
         if (error) throw error;
         log.info(`[guardar] Simulación ${data.id} guardada`);
@@ -1225,9 +1270,62 @@ async function guardarSimulacion() {
         avisar(`No se guardó la simulación: ${textoError(err)}`, { error: true, ms: 7000 });
     } finally {
         guardando = false;
-        btn.textContent = '💾 Guardar simulación';
-        recalcular();
+        $('btnCancelarEdicion').disabled = false;
+        if (guardada && edicion === enEdicion) {
+            mostrarGuardada(guardada);
+            avisar(`✅ Cambios guardados en "${guardada.nombre_referencia}".`);
+        } else {
+            if (enEdicion && edicion === enEdicion) habilitarEntradas();
+            pintarBotonGuardar();
+            recalcular();
+        }
     }
+}
+
+/**
+ * Actualiza una simulación existente solo si sigue igual a como se abrió (bloqueo optimista, como preorden.html).
+ * Sin esto, si dos personas editan la misma, la última borraría sin aviso lo que guardó la primera.
+ * @param {object} original  registro leído al empezar a editar
+ * @param {object} registro  valores nuevos
+ * @returns {Promise<object>}  registro completo como quedó en la base
+ */
+async function actualizarSimulacion(original, registro) {
+    const { data, error } = await supabase.from('sim_simulaciones').update(registro)
+        .eq('id', original.id).eq('actualizado_en', original.actualizado_en).select('*');
+    if (error) throw error;
+    if (data && data.length) { log.info(`[guardar] Simulación ${original.id} actualizada`); return data[0]; }
+
+    // 0 filas no es un error para Supabase: hay que averiguar por qué no se aplicó.
+    const { data: actual, error: eActual } = await supabase.from('sim_simulaciones')
+        .select('actualizado_en').eq('id', original.id).maybeSingle();
+    if (eActual) throw eActual;
+    if (!actual) throw new Error('otra persona eliminó esta simulación mientras la editabas.');
+    if (actual.actualizado_en !== original.actualizado_en)
+        throw new Error('otra persona la cambió mientras la editabas. Anota tus cambios, cancela la edición y vuelve a abrirla.');
+    throw new Error('solo puede editarla quien la creó o un editor de costeo.');
+}
+
+const pintarBotonGuardar = () => { $('btnGuardar').textContent = edicion ? '💾 Guardar cambios' : '💾 Guardar simulación'; };
+const textoCambio = c => `${c.etiqueta}: ${textoValor(c.antes, c.tipo)} → ${textoValor(c.despues, c.tipo)}`;
+
+/** Valor que tiene en la copia de parámetros `P` el mismo parámetro del cambio `c`. */
+function valorEn(P, c) {
+    if (c.tabla === 'prod_parametros') return P.params[c.clave];
+    if (c.tabla === 'prod_nacionalizacion') return P.nac.find(r => claveNac(r) === claveNac(c.fila))?.porcentaje ?? null;
+    return P.margenes.find(r => claveMargen(r) === claveMargen(c.fila))?.margen ?? null;
+}
+/** Parámetros no oficiales que puso el usuario AHORA (al editar no cuentan los que la simulación ya traía). */
+const cambiosDelUsuario = () => listarCambios().filter(c => !edicion || !mismoValor(valorEn(edicion.base, c), c.despues));
+
+/**
+ * Marcas "no oficial" que se guardan con la simulación. Al editar, un parámetro que ya traía conserva su
+ * marca original; si ese día era el oficial (y cambió después) no se marca: nadie lo modificó a mano.
+ */
+function marcasModificados() {
+    const nuevos = new Set(cambiosDelUsuario().map(c => c.etiqueta));
+    const originales = (edicion && edicion.original.parametros && edicion.original.parametros.modificados) || [];
+    return listarCambios().map(c => nuevos.has(c.etiqueta) || !edicion
+        ? textoCambio(c) : originales.find(t => t.startsWith(`${c.etiqueta}: `))).filter(Boolean);
 }
 
 /** Trae todas las simulaciones (paginado: Supabase entrega máximo 1000 filas por consulta). */
@@ -1235,7 +1333,7 @@ async function traerGuardadas() {
     const todas = [];
     for (let desde = 0; ; desde += 1000) {
         const { data, error } = await supabase.from('sim_simulaciones')
-            .select('id, nombre_referencia, pais, linea, sublinea, genero, margen, margen_minimo, foto_url, fotos, proveedor, creado_por, creado_en')
+            .select('id, nombre_referencia, pais, linea, sublinea, genero, margen, margen_minimo, foto_url, fotos, proveedor, creado_por, creado_en, actualizado_en')
             .order('creado_en', { ascending: false }).range(desde, desde + 999);
         if (error) throw error;
         todas.push(...data);
@@ -1260,7 +1358,8 @@ async function abrirGuardadas() {
     $('buscarSim').focus();
 }
 
-const puedeBorrar = s => esEditor || String(s.creado_por || '').toLowerCase() === miCorreo;
+/** Misma regla que las políticas RLS de cambiar y borrar: el autor o un editor de costeo. */
+const puedeModificar = s => esEditor || String(s.creado_por || '').toLowerCase() === miCorreo;
 
 function pintarGuardadas() {
     const filtro = normalizarClave($('buscarSim').value);
@@ -1277,38 +1376,48 @@ function pintarGuardadas() {
                 <div>
                     <div class="nombre">${esc(s.nombre_referencia)}</div>
                     <div class="detalle">${esc([s.sublinea, s.genero, s.pais, s.proveedor].filter(Boolean).join(' · '))}</div>
-                    <div class="detalle">📅 ${esc(fmtFechaHora(s.creado_en))} · ${esc(s.creado_por || '')}</div>
+                    <div class="detalle">📅 ${esc(fmtFechaHora(s.creado_en))} · ${esc(s.creado_por || '')}${fueEditada(s) ? ` · ✏️ editada ${esc(fmtFechaHora(s.actualizado_en))}` : ''}</div>
                 </div>
                 <div class="margen-item ${cumple === false ? 'no-cumple' : cumple ? 'cumple' : ''}">
                     ${esc(fmtPct(s.margen, 1))}<small>mín. ${esc(fmtPct(s.margen_minimo, 1))}</small></div>
                 <div class="botones">
                     <button type="button" class="btn-oscuro btn-mini" data-ver="${s.id}">Ver</button>
                     <button type="button" class="btn-claro btn-mini" data-pdf="${s.id}" title="Descargar en PDF">📄 PDF</button>
-                    ${puedeBorrar(s) ? `<button type="button" class="btn-rojo btn-mini" data-borrar="${s.id}" title="Eliminar">🗑</button>` : ''}
+                    ${puedeModificar(s) ? `<button type="button" class="btn-claro btn-mini" data-editar="${s.id}" title="Editar esta simulación">✏️ Editar</button>
+                    <button type="button" class="btn-rojo btn-mini" data-borrar="${s.id}" title="Eliminar">🗑</button>` : ''}
                 </div>
             </div>`;
         }).join('');
 }
 
 async function verSimulacion(id) {
+    if (guardando) return;
     if (sucio && modo === 'editar' && !confirm('Tienes una simulación sin guardar. Si abres otra se perderá. ¿Continuar?')) return;
     try {
         const { data, error } = await supabase.from('sim_simulaciones').select('*').eq('id', id).single();
         if (error) throw error;
-        simVista = data;
-        modo = 'ver';
         cerrarModal('modalGuardadas');
-        pintarVista();
+        mostrarGuardada(data);
     } catch (e) {
         log.error('[guardadas] No se pudo abrir la simulación', e);
         avisar(`No se pudo abrir la simulación: ${textoError(e)}`, { error: true });
     }
 }
 
+/** La base pone creado_en = actualizado_en al crear; si difieren, alguien la editó después. */
+const fueEditada = s => !!s.actualizado_en && s.actualizado_en !== s.creado_en;
+
+/** Pasa a solo lectura mostrando el registro `s`. */
+function mostrarGuardada(s) {
+    terminarEdicion();
+    simVista = s; modo = 'ver'; sucio = false; guardadaInfo = null;
+    pintarVista();
+}
+
 /** Muestra una simulación guardada TAL COMO se calculó (no recalcula con parámetros nuevos). */
 function pintarVista() {
     const s = simVista, e = s.entradas || {}, r = s.resultados || {}, prm = (s.parametros && s.parametros.params) || {};
-    for (const [k, el] of Object.entries(ENTRADAS)) el.disabled = true;
+    bloquearEntradas();
     ENTRADAS.pais.value = e.pais || ''; if (e.pais && ENTRADAS.pais.value !== e.pais) llenarSelect(ENTRADAS.pais, [], { valor: e.pais, vacio: '—' });
     for (const k of ['sublinea', 'genero', 'linea']) {
         ENTRADAS[k].value = e[k] || '';
@@ -1329,26 +1438,31 @@ function pintarVista() {
     $('hojaFecha').textContent = fmtFechaHora(s.creado_en);
 
     const modificados = (s.parametros && s.parametros.modificados) || [];
-    $('avisoVerTexto').innerHTML = `📄 <b>${esc(s.nombre_referencia)}</b> · guardada el ${esc(fmtFechaHora(s.creado_en))} por ${esc(s.creado_por || '—')}. ` +
+    $('avisoVerTexto').innerHTML = `📄 <b>${esc(s.nombre_referencia)}</b> · guardada el ${esc(fmtFechaHora(s.creado_en))} por ${esc(s.creado_por || '—')}` +
+        (fueEditada(s) ? ` · ✏️ editada el ${esc(fmtFechaHora(s.actualizado_en))}` : '') + '. ' +
         'Se muestran los valores y parámetros de ese día.' +
         (modificados.length ? `<br>⚠️ Se calculó con parámetros NO oficiales: ${esc(modificados.join(' · '))}` : '');
     $('avisoVer').hidden = false;
-    $('btnEliminarVista').hidden = !puedeBorrar(s);
+    $('btnEliminarVista').hidden = $('btnEditarVista').hidden = !puedeModificar(s);
     $('avisoTemp').hidden = true;
     $('btnGuardar').disabled = true;
     $('btnPdf').disabled = false; $('btnPdf').title = 'Descarga esta simulación guardada en PDF';
     pintarFotos();
 }
 
-/** Lleva la simulación guardada a modo edición, con los parámetros ACTUALES (crea una simulación nueva al guardar). */
-function recalcularVista() {
-    const s = simVista, e = s.entradas || {};
+/** Copia una simulación guardada a la hoja, lista para modificar. No recalcula. */
+function cargarEnHoja(s) {
+    const e = s.entradas || {};
     modo = 'editar'; simVista = null;
     habilitarEntradas();
     llenarListas();
-    ENTRADAS.pais.value = e.pais || ''; ENTRADAS.sublinea.value = e.sublinea || '';
-    ENTRADAS.genero.value = e.genero || ''; ENTRADAS.linea.value = e.linea || '';
-    llenarListas();   // vuelve a llenar para conservar valores que ya no estén en las listas
+    for (const k of ['pais', 'sublinea', 'genero', 'linea']) {
+        ENTRADAS[k].value = e[k] || '';
+        if (e[k] && ENTRADAS[k].value !== e[k]) {   // valor que ya no está en la lista: se agrega para no perderlo
+            const op = document.createElement('option'); op.value = e[k]; op.textContent = `${e[k]} (no está en la lista)`;
+            ENTRADAS[k].appendChild(op); ENTRADAS[k].value = e[k];
+        }
+    }
     ENTRADAS.nombre.value = e.nombre || s.nombre_referencia || '';
     ENTRADAS.proveedor.value = e.proveedor || s.proveedor || '';
     ENTRADAS.fob.value = esNumero(e.fob) ? fmtNum(e.fob, 2) : '';
@@ -1357,12 +1471,81 @@ function recalcularVista() {
     pvpAutomatico = false;
     limpiarFotos();
     fotos = fotosDeGuardada(s).map(u => ({ archivo: null, url: u, vista: u }));   // reutiliza las ya subidas
+    guardadaInfo = null;
     $('avisoVer').hidden = true;
-    $('hojaFecha').textContent = hoyTexto();
     pintarFotos();
+}
+
+/** Lleva la simulación guardada a modo edición, con los parámetros ACTUALES (crea una simulación nueva al guardar). */
+function recalcularVista() {
+    cargarEnHoja(simVista);
+    $('hojaFecha').textContent = hoyTexto();
     sucio = true;
     recalcular();
     avisar('Recalculada con los parámetros actuales. Si la guardas, se crea una simulación nueva.');
+}
+
+// ---------- Editar una simulación guardada (actualiza la misma, no crea otra) ----------
+/**
+ * Parámetros con que se calculó `s`: los oficiales de hoy, reemplazando los que la simulación guardó ese día.
+ * Si el usuario cambia país o categoría, para los nuevos se usan los oficiales de hoy (los de ese día no se guardaron).
+ */
+function parametrosDeGuardada(s) {
+    const e = s.entradas || {}, p = s.parametros || {};
+    const P = { params: { ...clonar(oficial.params), ...(p.params || {}) }, nac: clonar(oficial.nac), margenes: clonar(oficial.margenes) };
+    const nac = filaNacionalizacion(P, e.pais, e.linea);
+    if (nac && esNumero(p.nacionalizacion)) nac.porcentaje = p.nacionalizacion;
+    const mar = filaMargen(P, e.sublinea, e.genero);
+    if (mar && esNumero(p.margen_minimo)) mar.margen = p.margen_minimo;
+    return P;
+}
+
+async function editarSimulacion(id) {
+    if (guardando) return;
+    if (sucio && modo === 'editar' && !confirm('Tienes cambios sin guardar en pantalla. Si editas otra simulación se perderán. ¿Continuar?')) return;
+    try {
+        // Siempre se lee de la base: lo que está en pantalla puede llevar horas abierto.
+        const { data: s, error } = await supabase.from('sim_simulaciones').select('*').eq('id', id).single();
+        if (error) throw error;
+        if (!puedeModificar(s)) throw new Error('solo puede editarla quien la creó o un editor de costeo.');
+        cerrarModal('modalGuardadas');
+        terminarEdicion();
+        cargarEnHoja(s);
+        const base = parametrosDeGuardada(s);
+        edicion = { original: s, base: clonar(base), previo: temp };
+        temp = base;
+        sucio = false;
+        $('hojaFecha').textContent = fmtFechaHora(s.creado_en);
+        $('avisoEditarTexto').innerHTML = `✏️ Editando <b>${esc(s.nombre_referencia)}</b> · guardada el ${esc(fmtFechaHora(s.creado_en))} ` +
+            `por ${esc(s.creado_por || '—')}. Al guardar se reemplazan sus datos; se conservan los parámetros con que se calculó.`;
+        $('avisoEditar').hidden = false;
+        pintarBotonGuardar();
+        const r = recalcular();
+        // Si hoy falta una fila de parámetros que existía ese día, el resultado no sería el mismo: se avisa, no se calla.
+        const antes = s.resultados || {};
+        if (r && ['margen', 'margenMinimo', 'costoPesos'].some(k => !mismoValor(r[k] ?? null, antes[k] ?? null))) {
+            log.warn(`[editar] La simulación ${s.id} no se reproduce igual con los parámetros guardados`);
+            avisar('Ojo: con los parámetros disponibles hoy el resultado no es igual al guardado. Revísalo antes de guardar.', { error: true, ms: 8000 });
+        }
+    } catch (e) {
+        log.error('[editar] No se pudo abrir para editar', e);
+        avisar(`No se pudo editar la simulación: ${textoError(e)}`, { error: true, ms: 6000 });
+    }
+}
+
+/** Sale de la edición (guardada o no) y devuelve los parámetros de trabajo que había antes. */
+function terminarEdicion() {
+    if (!edicion) return;
+    temp = edicion.previo;
+    edicion = null;
+    $('avisoEditar').hidden = true;
+    pintarBotonGuardar();
+}
+
+function cancelarEdicion() {
+    if (!edicion || guardando) return;
+    if (sucio && !confirm('¿Descartar los cambios? La simulación guardada queda como estaba.')) return;
+    mostrarGuardada(edicion.original);
 }
 
 async function eliminarSimulacion(id) {
@@ -1374,7 +1557,7 @@ async function eliminarSimulacion(id) {
         if (!data || !data.length) throw new Error('la base no la eliminó (solo puede hacerlo quien la creó o un editor de costeo)');
         cacheGuardadas = cacheGuardadas.filter(x => x.id !== id);
         avisar('🗑 Simulación eliminada.');
-        if (simVista && simVista.id === id) nuevaSimulacion(true);
+        if ((simVista && simVista.id === id) || (edicion && edicion.original.id === id)) nuevaSimulacion(true);
         if ($('modalGuardadas').classList.contains('abierto')) pintarGuardadas();
     } catch (e) {
         log.error('[guardadas] No se pudo eliminar', e);
@@ -1438,8 +1621,9 @@ function documentoActual() {
     return {
         e, r: calcular(e, temp), prm: { ...temp.params },
         nombre: e.nombre || 'Sin nombre de referencia', fecha: hoyTexto(), fechaIso: new Date().toISOString(),
-        estado: guardadaInfo && !sucio ? `Simulación guardada el ${guardadaInfo}.` : 'Borrador: simulación sin guardar.',
-        modificados: listarCambios().map(c => `${c.etiqueta}: ${textoValor(c.antes, c.tipo)} → ${textoValor(c.despues, c.tipo)}`),
+        estado: edicion ? `Borrador: edición sin guardar de la simulación del ${fmtFechaHora(edicion.original.creado_en)}.`
+            : guardadaInfo && !sucio ? `Simulación guardada el ${guardadaInfo}.` : 'Borrador: simulación sin guardar.',
+        modificados: marcasModificados(),
         fotos: fotos.map(f => f.vista),
     };
 }
@@ -1618,10 +1802,13 @@ async function exportarPdfGuardada(id, boton) {
 // =====================================================================
 // Nueva simulación
 // =====================================================================
+function bloquearEntradas() { for (const el of Object.values(ENTRADAS)) el.disabled = true; }
 function habilitarEntradas() { for (const el of Object.values(ENTRADAS)) el.disabled = false; }
 
 function nuevaSimulacion(forzar = false) {
+    if (guardando) return;
     if (!forzar && sucio && modo === 'editar' && !confirm('Tienes una simulación sin guardar. ¿Empezar una nueva y descartarla?')) return;
+    terminarEdicion();
     modo = 'editar'; simVista = null;
     habilitarEntradas();
     llenarListas();
@@ -1673,6 +1860,7 @@ for (const [input, clave] of [[ENTRADAS.pctDist, 'pct_venta_distribuidor'], [ENT
         const n = leerNumero(input.value);
         if (n === null) return;
         temp.params[clave] = n / 100;
+        if (edicion) marcarSucio();          // al editar, el % también es un cambio de la simulación
         recalcular();
         if ($('modalParametros').classList.contains('abierto')) pintarTablasParametros();
     });
@@ -1732,6 +1920,8 @@ $('btnRestaurarModal').addEventListener('click', restaurarOficiales);
 $('btnOficialAviso').addEventListener('click', guardarComoOficiales);
 $('btnOficialModal').addEventListener('click', guardarComoOficiales);
 $('btnRecalcular').addEventListener('click', recalcularVista);
+$('btnEditarVista').addEventListener('click', () => simVista && editarSimulacion(simVista.id));
+$('btnCancelarEdicion').addEventListener('click', cancelarEdicion);
 $('btnCerrarVista').addEventListener('click', () => nuevaSimulacion(true));
 $('btnEliminarVista').addEventListener('click', () => simVista && eliminarSimulacion(simVista.id));
 
@@ -1767,6 +1957,7 @@ $('modalParametros').addEventListener('input', ev => {
         const o = oficial.margenes.find(r => claveMargen(r) === claveMargen(f));
         inp.classList.toggle('cambiado', !o || !mismoValor(valor, o.margen));
     }
+    if (edicion) marcarSucio();
     recalcular();
 });
 $('modalParametros').addEventListener('click', ev => {
@@ -1778,6 +1969,7 @@ $('modalParametros').addEventListener('click', ev => {
 $('listaGuardadas').addEventListener('click', ev => {
     const ver = ev.target.closest('[data-ver]'); if (ver) { verSimulacion(Number(ver.dataset.ver)); return; }
     const pdf = ev.target.closest('[data-pdf]'); if (pdf) { exportarPdfGuardada(Number(pdf.dataset.pdf), pdf); return; }
+    const editar = ev.target.closest('[data-editar]'); if (editar) { editarSimulacion(Number(editar.dataset.editar)); return; }
     const borrar = ev.target.closest('[data-borrar]'); if (borrar) eliminarSimulacion(Number(borrar.dataset.borrar));
 });
 
