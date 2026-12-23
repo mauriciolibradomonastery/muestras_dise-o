@@ -246,6 +246,8 @@
             to { opacity: 1; transform: scale(1); }
         }
 
+        .categoria[hidden] { display: none; }
+        .tarjeta-menu[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
     </style>
     <!-- Guardián de sesión: cierra al cambiar el día o tras 4 horas sin uso -->
     <script type="module" src="sesion.js"></script>
@@ -323,6 +325,28 @@
                         <div class="icono" style="font-size: 34px;">🧮</div>
                         <div class="texto">Simulador de Costos<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;">Margen por referencia</span></div>
                     </a>
+
+                    <!-- Vistas de SOLO CONSULTA. Para editar se entra por el login de cada módulo. -->
+                    <a href="informes/auditorias_nacionales.html" class="tarjeta-menu" style="padding: 25px 12px;">
+                        <div class="icono" style="font-size: 34px;">📋</div>
+                        <div class="texto">Auditorías Nacionales<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;">Solo consulta</span></div>
+                    </a>
+
+                    <a id="tarjetaGarantias" aria-disabled="true" class="tarjeta-menu" style="padding: 25px 12px;">
+                        <div class="icono" style="font-size: 34px;">🛡️</div>
+                        <div class="texto">Garantías<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;"><span id="notaGarantias">Enlace pendiente</span></span></div>
+                    </a>
+                </div>
+            </div>
+
+            <!-- CATEGORÍA 3: DEPARTAMENTO TÉCNICO. Oculta hasta confirmar que el correo está autorizado (sql/26) -->
+            <div class="categoria" id="categoriaDptoTecnico" hidden>
+                <h3 class="categoria-titulo">📐 Departamento Técnico</h3>
+                <div class="grid-botones">
+                    <a href="informes/departamento_tecnico.html" class="tarjeta-menu" style="padding: 25px 12px;">
+                        <div class="icono" style="font-size: 34px;">🧵</div>
+                        <div class="texto">Informe Dpto. Técnico<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;">Solo consulta</span></div>
+                    </a>
                 </div>
             </div>
 
@@ -347,6 +371,26 @@
         })();
     </script>
 
+    <script>
+        // Garantías: pega aquí el vínculo de Power BI (informe → Compartir → Copiar vínculo).
+        // NO uses "Publicar en la web": lo dejaría abierto a cualquiera en internet.
+        (function () {
+            const ENLACE_GARANTIAS = '';
+            if (!ENLACE_GARANTIAS) return;
+            const url = new URL(ENLACE_GARANTIAS);
+            if (url.protocol !== 'https:' || url.hostname !== 'app.powerbi.com') {
+                console.error('[menu] El enlace de Garantías no es de Power BI.');
+                return;
+            }
+            const tarjeta = document.getElementById('tarjetaGarantias');
+            tarjeta.href = url.href;
+            tarjeta.target = '_blank';
+            tarjeta.rel = 'noopener noreferrer';
+            tarjeta.removeAttribute('aria-disabled');
+            document.getElementById('notaGarantias').textContent = 'Solo consulta · Power BI';
+        })();
+    </script>
+
     <script type="module">
         import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm'
 
@@ -358,7 +402,13 @@
             const { data: { session }, error } = await supabase.auth.getSession();
             if (!session) {
                 window.location.href = 'index.html';
+                return;
             }
+            // Departamento Técnico: solo correos autorizados. Si hay error, la tarjeta sigue oculta.
+            const { data: autorizado, error: errorAcceso } =
+                await supabase.rpc('puede_ver_modulo', { p_modulo: 'departamento_tecnico' });
+            if (errorAcceso) console.error('[menu] No se pudo comprobar el acceso a Departamento Técnico:', errorAcceso);
+            document.getElementById('categoriaDptoTecnico').hidden = autorizado !== true;
         }
 
         verificarSesion();
