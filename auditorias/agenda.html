@@ -538,15 +538,22 @@ const fechaCorta = function(f) { if (!f) return ''; const d = new Date(f + 'T00:
 
 // ---------- Eliminar una auditoría con todo lo suyo ----------
 async function eliminarAuditoria(id) {
-    const tablas = ['auditoria_cantidades', 'auditoria_defectos', 'auditoria_medidas', 'auditoria_pruebas', 'auditoria_evidencias'];
-    await Promise.all(tablas.map(function(t) { return supabase.from(t).delete().eq('auditoria_id', id); }));
-    try {
-        const { data: archivos } = await supabase.storage.from('auditorias-evidencias').list(String(id));
-        if (archivos && archivos.length) await supabase.storage.from('auditorias-evidencias').remove(archivos.map(function(a) { return id + '/' + a.name; }));
-    } catch (e) { console.warn(e); }
+    // Se elimina SOLO la auditoría: la base borra su contenido en cascada (ON DELETE CASCADE). NUNCA borrar el
+    // contenido antes: una auditora sin permiso de eliminar (sql/18) dejaba la auditoría vacía.
+    // (Corregido el 2026-11-26; se perdió el 2026-12-15 al subir una copia anterior de este archivo.)
     const { data, error } = await supabase.from('auditorias').delete().eq('id', id).select('id');
     if (error) throw error;
-    if (!data || !data.length) throw new Error('La base de datos no permitió eliminarla. Revisa que el paso 1 (permiso para eliminar) se haya ejecutado.');
+    if (!data || !data.length) throw new Error('Solo puede eliminarla la auditora asignada, quien la programó o un jefe. No se borró nada.');
+    // Las fotos están en Storage (fuera de la cascada): se quitan solo si la auditoría ya se eliminó.
+    try {
+        const fotos = supabase.storage.from('auditorias-evidencias');
+        const { data: archivos, error: errLista } = await fotos.list(String(id));
+        if (errLista) throw errLista;
+        if (archivos && archivos.length) {
+            const { error: errFotos } = await fotos.remove(archivos.map(function(a) { return id + '/' + a.name; }));
+            if (errFotos) throw errFotos;
+        }
+    } catch (e) { console.warn('[agenda] La auditoría', id, 'se eliminó, pero sus fotos siguen en Storage:', e); }
 }
 let esquemaAuditoras = {};
 let lunes = inicioSemana(new Date());

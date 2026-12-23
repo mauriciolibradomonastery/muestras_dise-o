@@ -602,15 +602,23 @@ window.borrarDelHistorial = async function(id, btn) {
     if (!confirm(texto)) return;
     btn.disabled = true; btn.textContent = '…';
     try {
-        const tablas = ['auditoria_cantidades', 'auditoria_defectos', 'auditoria_medidas', 'auditoria_pruebas', 'auditoria_evidencias'];
-        await Promise.all(tablas.map(t => supabase.from(t).delete().eq('auditoria_id', id)));
-        try {
-            const { data: archivos } = await supabase.storage.from('auditorias-evidencias').list(String(id));
-            if (archivos && archivos.length) await supabase.storage.from('auditorias-evidencias').remove(archivos.map(f => id + '/' + f.name));
-        } catch (e) { console.warn(e); }
+        // Se elimina SOLO la auditoría: la base borra cantidades, defectos, medidas, pruebas y evidencias en
+        // cascada (ON DELETE CASCADE), todo en una misma operación. NUNCA borrar el contenido antes: cualquier
+        // auditora puede editar el contenido, pero eliminar solo puede la asignada, quien la programó o un jefe
+        // (sql/18). Al revés, una auditora sin permiso dejaba la auditoría vacía.
         const { data, error } = await supabase.from('auditorias').delete().eq('id', id).select('id');
         if (error) throw error;
-        if (!data || !data.length) throw new Error('La base de datos no permitió eliminarla.');
+        if (!data || !data.length) throw new Error('Solo puede eliminarla la auditora asignada, quien la programó o un jefe. No se borró nada.');
+        // Las fotos están en Storage (fuera de la cascada): se quitan solo si la auditoría ya se eliminó.
+        try {
+            const fotos = supabase.storage.from('auditorias-evidencias');
+            const { data: archivos, error: errLista } = await fotos.list(String(id));
+            if (errLista) throw errLista;
+            if (archivos && archivos.length) {
+                const { error: errFotos } = await fotos.remove(archivos.map(f => id + '/' + f.name));
+                if (errFotos) throw errFotos;
+            }
+        } catch (e) { console.warn('[reportes] La auditoría', id, 'se eliminó, pero sus fotos siguen en Storage:', e); }
         auditorias = auditorias.filter(x => x.id !== id);
         renderData();
     } catch (e) {
