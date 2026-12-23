@@ -254,6 +254,23 @@
 
         .categoria[hidden], .tarjeta-menu[hidden] { display: none; }
 
+        /* --- CARGA: el panel aparece cuando ya se sabe qué tarjetas puede ver la persona.
+           Antes se pintaba primero y las tarjetas con permiso, al llegar, movían a las demás --- */
+        .cargando .main-wrapper { visibility: hidden; }
+        .cargando .main-wrapper * { animation-play-state: paused; }
+        .cargando::after {
+            content: "Cargando panel…";
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #a0a0a0;
+            font-size: 14px;
+            pointer-events: none;
+            animation: fadeIn 0.3s ease-out 0.4s backwards;
+        }
+
         /* --- INSTALAR COMO APLICACIÓN --- */
         .top-navbar { gap: 10px; }
         .btn-instalar {
@@ -294,6 +311,12 @@
     <script type="module" src="sesion.js"></script>
 </head>
 <body>
+    <script>
+        // Si los permisos tardan o la librería no carga, a los 4 segundos el panel se muestra igual.
+        document.body.classList.add('cargando');
+        window.mostrarPanel = function () { document.body.classList.remove('cargando'); };
+        setTimeout(window.mostrarPanel, 4000);
+    </script>
 
     <div class="top-navbar">
         <button id="btnInstalar" class="btn-instalar" type="button" hidden>📲 Instalar aplicación</button>
@@ -498,6 +521,9 @@
                 comercio_exterior: 'tarjetaComercioExterior',
                 garantias: 'tarjetaGarantias'
             };
+            // El enlace se pide al mismo tiempo que los permisos para no alargar la espera.
+            const pedidoEnlace = supabase.from('enlaces_panel')
+                .select('url').eq('modulo', 'indicadores_gestion').maybeSingle().then(r => r);
             await Promise.all(Object.entries(RESTRINGIDAS).map(async ([modulo, id]) => {
                 const { data: autorizado, error: errorAcceso } =
                     await supabase.rpc('puede_ver_modulo', { p_modulo: modulo });
@@ -508,8 +534,7 @@
             otros.hidden = !otros.querySelector('.tarjeta-menu:not([hidden])');
 
             // Sin permiso la base no devuelve ninguna fila y la tarjeta sigue oculta.
-            const { data: enlace, error: errorEnlace } = await supabase.from('enlaces_panel')
-                .select('url').eq('modulo', 'indicadores_gestion').maybeSingle();
+            const { data: enlace, error: errorEnlace } = await pedidoEnlace;
             if (errorEnlace) console.error('[menu] No se pudo leer el enlace de indicadores:', errorEnlace);
             if (enlace?.url?.startsWith('https://')) {
                 document.getElementById('tarjetaIndicadores').href = enlace.url;
@@ -517,7 +542,9 @@
             }
         }
 
-        verificarSesion();
+        verificarSesion()
+            .catch(e => console.error('[menu] No se pudo preparar el panel:', e))
+            .finally(window.mostrarPanel);
 
         document.getElementById('btnCerrarSesion').addEventListener('click', async function(e) {
             e.preventDefault();
