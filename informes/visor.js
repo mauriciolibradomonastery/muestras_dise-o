@@ -25,7 +25,9 @@ const SUPABASE_KEY = 'sb_publishable_Y4Cv4QiSPSio1hO4eWvl4A_iTigJS0W';
 
 // modulo: si tiene valor, exige que el correo esté autorizado (tabla accesos_panel)
 // paginas: otras páginas de consulta de la misma carpeta que se pueden abrir en el visor
-// pestanas: vistas del informe que se eligen arriba; cada una puede tener su propio `ocultar` y `bloquear`
+// pestanas: vistas del informe que se eligen arriba; cada una puede tener su propio `ocultar` y `bloquear`,
+//   y `celular`: estilos que solo se aplican en un teléfono (el computador no cambia)
+const SOLO_CELULAR = '(pointer: coarse) and (max-width: 640px), (pointer: coarse) and (max-height: 500px)';   // igual que movil.css
 const INFORMES = {
     auditorias: {
         carpeta: '../auditorias/', archivo: 'reportes.html', modulo: 'auditorias_nacionales',
@@ -50,7 +52,13 @@ const INFORMES = {
                 ocultar: '.top-bar, #btnGuardarGlobal, #bulkActions, a[href="reportes_patronaje.html"], '
                     + '[onclick^="abrirBuscadorDiseno"], [onclick^="actualizarDesdeDiseno"], [onclick^="agregarFilaVacia"], '
                     + '#tableBody button, .col-checkbox input',
-                bloquear: '#tableBody input, #tableBody select'
+                bloquear: '#tableBody input, #tableBody select',
+                // Cinco columnas fijas no caben en un celular: solo queda fija la referencia
+                celular: 'body { padding: 12px; } .header-actions, .acciones-der { flex-wrap: wrap; gap: 8px !important; } '
+                    + '.search-input { width: 100%; font-size: 16px; box-sizing: border-box; } '
+                    + '.table-container { height: 75vh; max-height: 75vh; } .col-checkbox { display: none; } '
+                    + '.col-precinto, .col-pinta, .col-desc { position: relative !important; left: auto !important; box-shadow: none !important; } '
+                    + 'th.col-nombre, td.col-nombre { left: 0 !important; right: 0; width: 112px !important; min-width: 112px !important; max-width: 112px !important; white-space: normal !important; box-shadow: 0 0 0 1px #9ca3af; }'
             }
         ]
     },
@@ -204,7 +212,9 @@ async function mostrarPagina(informe, base, archivo) {
     if (conCandado === html) throw new Error('No se pudo poner el candado de solo consulta');   // nunca abrir sin candado
 
     const marco = document.getElementById('marco');
-    marco.srcdoc = conCandado;
+    marco.srcdoc = vista.celular                // al final, para que gane sobre los estilos de la página
+        ? conCandado.replace(/<\/body>(?![\s\S]*<\/body>)/i, `<style media="${SOLO_CELULAR}">${vista.celular}</style>$&`)
+        : conCandado;
     marco.hidden = false;
     document.getElementById('aviso').hidden = true;
     document.querySelectorAll('#pestanas button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.archivo === archivo)));
