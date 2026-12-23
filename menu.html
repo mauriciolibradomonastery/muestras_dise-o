@@ -198,6 +198,43 @@
             line-height: 1.3;
         }
 
+        /* --- SUBMENÚ DE INVENTARIO --- */
+        button.tarjeta-menu {
+            font-family: inherit; /* los <button> no heredan la letra de la página */
+            width: 100%;
+        }
+
+        .tarjeta-menu[aria-expanded="true"] {
+            border-color: #0078D4;
+            background-color: rgba(60, 60, 60, 0.8);
+        }
+
+        .flecha {
+            display: inline-block;
+            transition: transform 0.25s ease;
+        }
+
+        [aria-expanded="true"] .flecha { transform: rotate(180deg); }
+
+        .submenu {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            padding: 10px;
+            border-radius: 12px;
+            border: 1px solid rgba(0, 120, 212, 0.35);
+            background: rgba(0, 0, 0, 0.25);
+            animation: fadeIn 0.25s ease-out;
+        }
+
+        /* display:grid le gana al atributo hidden; sin esta regla nunca se ocultaría */
+        .submenu[hidden] { display: none; }
+
+        .submenu .tarjeta-menu { padding: 14px 6px; }
+        .submenu .icono { font-size: 24px; margin-bottom: 8px; }
+        .submenu .texto { font-size: 12px; }
+
         /* --- ANIMACIONES --- */
         @keyframes fadeInDown {
             from { opacity: 0; transform: translateY(-20px); }
@@ -228,28 +265,7 @@
 
         <div class="contenedor-categorias">
 
-            <!-- CATEGORÍA 1: INVENTARIO DE MUESTRAS -->
-            <div class="categoria">
-                <h3 class="categoria-titulo">📦 Inventario</h3>
-                <div class="grid-botones">
-                    <a href="formulario.html" class="tarjeta-menu">
-                        <div class="icono">➕</div>
-                        <div class="texto">Ingresar Nueva<br>Prenda</div>
-                    </a>
-
-                    <a href="dashboard.html" class="tarjeta-menu">
-                        <div class="icono">📦</div>
-                        <div class="texto">Ver / Modificar<br>Inventario</div>
-                    </a>
-
-                    <a href="reportes.html" class="tarjeta-menu" style="grid-column: 1 / -1;">
-                        <div class="icono">📊</div>
-                        <div class="texto">Indicadores y Reportes</div>
-                    </a>
-                </div>
-            </div>
-
-            <!-- CATEGORÍA 2: DISEÑO (WIPS + CRONOGRAMA + PREORDEN) -->
+            <!-- CATEGORÍA 1: DISEÑO (WIPS + CRONOGRAMA + PREORDEN + INVENTARIO DE MUESTRAS) -->
             <div class="categoria">
                 <h3 class="categoria-titulo">🎨 Diseño</h3>
                 <div class="grid-botones">
@@ -263,14 +279,38 @@
                         <div class="texto">Cronograma de Colecciones<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;">Planeación y Seguimiento</span></div>
                     </a>
 
-                    <a href="preorden.html" class="tarjeta-menu" style="padding: 25px 12px; grid-column: 1 / -1;">
+                    <a href="preorden.html" class="tarjeta-menu" style="padding: 25px 12px;">
                         <div class="icono" style="font-size: 34px;">🧾</div>
                         <div class="texto">Preorden<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;">Pre-orden de compra desde el simulador</span></div>
                     </a>
+
+                    <!-- Solo abre/cierra el submenú. Las páginas del inventario no cambian de dirección. -->
+                    <button type="button" id="btnInventario" class="tarjeta-menu" style="padding: 25px 12px;"
+                            aria-expanded="false" aria-controls="submenuInventario">
+                        <div class="icono" style="font-size: 34px;">📦</div>
+                        <div class="texto">Inventario de Muestras<br><span style="font-size: 11px; font-weight: normal; color: #aaa; margin-top: 4px; display: block;">Ingreso, consulta y reportes <span class="flecha">▾</span></span></div>
+                    </button>
+
+                    <div id="submenuInventario" class="submenu" role="group" aria-labelledby="btnInventario" hidden>
+                        <a href="formulario.html" class="tarjeta-menu">
+                            <div class="icono">➕</div>
+                            <div class="texto">Ingresar prenda nueva</div>
+                        </a>
+
+                        <a href="dashboard.html" class="tarjeta-menu">
+                            <div class="icono">🔎</div>
+                            <div class="texto">Ver inventario</div>
+                        </a>
+
+                        <a href="reportes.html" class="tarjeta-menu">
+                            <div class="icono">📊</div>
+                            <div class="texto">Reportes</div>
+                        </a>
+                    </div>
                 </div>
             </div>
 
-            <!-- CATEGORÍA 3: PRODUCCIÓN -->
+            <!-- CATEGORÍA 2: PRODUCCIÓN -->
             <div class="categoria">
                 <h3 class="categoria-titulo">🏭 Producción</h3>
                 <div class="grid-botones">
@@ -288,6 +328,24 @@
 
         </div>
     </div>
+
+    <!-- Script aparte del de Supabase: si la librería no carga, el submenú sigue abriendo -->
+    <script>
+        (function () {
+            const boton = document.getElementById('btnInventario');
+            const submenu = document.getElementById('submenuInventario');
+            if (!boton || !submenu) {
+                console.error('[menu] No se encontró el submenú de inventario.');
+                return;
+            }
+            boton.addEventListener('click', function () {
+                const abrir = submenu.hidden;
+                submenu.hidden = !abrir;
+                boton.setAttribute('aria-expanded', String(abrir));
+                if (abrir) submenu.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            });
+        })();
+    </script>
 
     <script type="module">
         import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm'

@@ -22,7 +22,7 @@ de cada muestra y genera reportes de gestión.
 ```
 /                       Páginas del módulo de muestras (Diseño)
   index.html            Login general
-  menu.html             Menú
+  menu.html             Menú. El inventario (formulario, dashboard, reportes) se abre desde Diseño → "Inventario de Muestras" (submenú `#submenuInventario`)
   formulario.html       Registro de muestras → tabla `prendas`
   dashboard.html, reportes.html, salidas.html, produccion.html, seguimiento_diseno.html
   preorden.html         Pre-orden de compra (hoja OC del Excel) desde simulaciones guardadas → tabla `preordenes`. La "foto" es el resumen del simulador; las imágenes de la simulación también salen si existen; si no tiene, se añaden a mano en la pre-orden (`fotos_manuales`, sql/24). Impreso en carta (`.i-hoja`)
