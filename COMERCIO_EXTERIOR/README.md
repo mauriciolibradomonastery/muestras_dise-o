@@ -89,7 +89,10 @@ Todas las páginas cargan `../sesion.js` con `data-login="index_comex.html"` y `
   1. La página hace un POST a la web app (`URL_SINCRONIZAR` en `comercio_exterior.html`) con el JWT de la sesión de Supabase.
   2. `doPost` valida ese JWT contra `/auth/v1/user` y limita a una sincronización por minuto (CacheService).
   3. La web app está desplegada con acceso "Cualquiera". Eso es seguro porque sin un JWT válido no hace nada.
-- **Recarga de la página:** cada 5 minutos, solo si la pestaña está visible. El sello de la cabecera dice "hace N min".
+- **Recarga de la página:** cada 5 minutos, solo si la pestaña está visible, y enseguida al volver a la pestaña (`recargarSiHaceFalta`). Si una carga falla, se reintenta a los 30 segundos.
+- **Sello de la cabecera:** dice "hace N min". Pasados 30 minutos distingue dos casos (`pintarSello`):
+  - "el sincronizador no ha corrido": al leer la base, la última corrida ya tenía más de 30 minutos. Revisar Apps Script → Ejecuciones.
+  - "esta pantalla está desactualizada": el dato estaba al día cuando se leyó, pero la página no ha podido volver a leer. El sincronizador no tiene la culpa.
 - **Rotar el token:**
   1. Ejecutar `select public.comex_nuevo_token();` en el SQL Editor.
   2. Pegar el resultado en `TOKEN_SYNC`.
