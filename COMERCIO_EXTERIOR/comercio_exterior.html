@@ -644,6 +644,10 @@ const FRESCURA = {
 const URL_SINCRONIZAR = 'https://script.google.com/macros/s/AKfycbxhtgxwSPW3K_fMfdXG2ilx1xIV2LXy03uFKd4SK3lLyyBsa6j5wtxQ_GRkm2chx3Oc3w/exec';
 /** La pantalla vuelve a leer Supabase sola cada 5 minutos mientras la pestaña esté visible. */
 const MINUTOS_RECARGA = 5;
+/** Al volver a la pestaña se recarga enseguida, salvo que se haya leído hace menos de este tiempo. */
+const MINUTOS_AL_VOLVER = 1;
+/** Con el activador de 5 minutos, un dato de más de 30 minutos ya no es normal. */
+const MINUTOS_DATO_VIEJO = 30;
 
 const PARAM_DEFECTO = { tol: 3, pct: 90, min: '2025-09-01', max: '2027-12-31' };
 const LLAVE_PARAM = 'comex_parametros_v1';
@@ -682,7 +686,10 @@ const mediana = v => percentil(v, 0.5);
 // Estado de la página
 // ---------------------------------------------------------------------
 let embarques = [];          // filas crudas de Supabase
-let ultimaSync = null;
+let ultimaSync = null;       // hora de la última sincronización que conoce ESTA pantalla
+let ultimaLectura = 0;       // cuándo se leyó esa hora de la base (ms); 0 = nunca
+let ultimoIntento = 0;       // cuándo empezó la última carga (ms); 0 = toca reintentar ya
+let turnoCarga = 0;          // consecutivo de cargas: solo la más reciente puede pintar
 let param = leerParametros();
 const graficos = {};
 let exportable = { activas: [], finalizadas: [], calidad: [] };
@@ -773,6 +780,10 @@ async function traerTodo() {
 }
 
 window.cargarDatos = async function () {
+    // Dos cargas pueden cruzarse (la automática y el botón ⚡): si la más vieja termina de última,
+    // no debe pisar los datos nuevos. Por eso cada una toma un turno y solo pinta la última.
+    const turno = ++turnoCarga;
+    ultimoIntento = Date.now();
     mostrarError('');
     document.getElementById('cargando').style.display = 'block';
     try {
@@ -781,31 +792,44 @@ window.cargarDatos = async function () {
             supabase.from('comex_sincronizaciones').select('estado, filas, creado_en')
                 .order('creado_en', { ascending: false }).limit(1),
         ]);
+        if (turno !== turnoCarga) { log.info('Carga descartada: ya hay una más reciente'); return; }
         if (sync.error) log.warn('No se pudo leer la bitácora de sincronización', sync.error);
         embarques = filas;
         ultimaSync = sync.data?.[0]?.creado_en || null;
+        ultimaLectura = Date.now();
         log.info(`Embarques cargados: ${filas.length}`);
         construirFiltros();
         recalcular();
     } catch (e) {
         log.error('Error cargando embarques', e);
+        if (turno !== turnoCarga) return;
+        ultimoIntento = 0;   // no esperar 5 minutos: se reintenta en la siguiente revisión
         mostrarError(`No se pudieron cargar los embarques: ${e.message || e}. Revisa tu conexión y vuelve a intentar. ` +
             'Si el problema sigue, la sesión pudo vencer: vuelve a iniciar sesión.');
     } finally {
-        document.getElementById('cargando').style.display = 'none';
+        if (turno === turnoCarga) document.getElementById('cargando').style.display = 'none';
     }
 };
 
+/**
+ * Sello de la cabecera. Un dato viejo tiene dos causas distintas y el aviso debe decir cuál es:
+ *  - El sincronizador se detuvo: al LEER la base, su última corrida ya era vieja.
+ *  - Esta pantalla se quedó atrás: al leer, el dato estaba al día, pero no se ha podido volver a leer
+ *    (sin internet, sesión vencida, computador suspendido). No dice nada malo del sincronizador.
+ */
 function pintarSello() {
     const sello = document.getElementById('selloDatos');
     if (!ultimaSync) { sello.textContent = '⚠️ Sin fecha de sincronización'; sello.classList.add('viejo'); return; }
     const minutos = Math.max(0, Math.round((Date.now() - new Date(ultimaSync).getTime()) / 60000));
     const cuando = new Date(ultimaSync).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' });
     const hace = minutos < 1 ? 'hace menos de 1 min' : minutos < 60 ? `hace ${minutos} min` : minutos < 1440 ? `hace ${Math.round(minutos / 60)} h` : cuando;
-    // Con el activador de 5 minutos, más de 30 min sin sincronizar indica que el script se detuvo
-    const viejo = minutos > 30;
-    sello.textContent = `Datos del informe: ${hace}` + (viejo ? ' ⚠️ el sincronizador no ha corrido' : '');
-    sello.title = cuando;
+    const viejo = minutos > MINUTOS_DATO_VIEJO;
+    const detenido = ultimaLectura - new Date(ultimaSync).getTime() > MINUTOS_DATO_VIEJO * 60000;
+    const aviso = !viejo ? '' : detenido ? ' ⚠️ el sincronizador no ha corrido' : ' ⚠️ esta pantalla está desactualizada';
+    sello.textContent = `Datos del informe: ${hace}${aviso}`;
+    sello.title = !viejo ? cuando : detenido
+        ? `Última sincronización: ${cuando}. Prueba ⚡ Sincronizar ahora; si sigue igual, revisa Apps Script → Ejecuciones.`
+        : `Datos de: ${cuando}. La página está intentando actualizarse; si sigue igual, recárgala con F5.`;
     sello.classList.toggle('viejo', viejo);
 }
 
@@ -1629,9 +1653,18 @@ window.exportarExcel = function () {
 pintarParametros();
 document.getElementById('btnSincronizar').hidden = !URL_SINCRONIZAR;
 await cargarDatos();
+/**
+ * Recarga solo si la pestaña se ve y la última carga ya es vieja. Compara contra el RELOJ y no cuenta
+ * vueltas del temporizador, porque el navegador lo congela si el computador se suspende.
+ */
+function recargarSiHaceFalta(minutosMinimos) {
+    if (document.visibilityState !== 'visible') return;
+    if (Date.now() - ultimoIntento >= minutosMinimos * 60000) cargarDatos();
+}
 // Recarga automática: para reuniones, la pantalla abierta se mantiene al día sin tocar nada
-setInterval(() => { if (document.visibilityState === 'visible') cargarDatos(); }, MINUTOS_RECARGA * 60000);
-setInterval(pintarSello, 60000);
+setInterval(() => { pintarSello(); recargarSiHaceFalta(MINUTOS_RECARGA); }, 30000);
+// En segundo plano no se recarga (sería gasto inútil); al volver a la pestaña se pone al día enseguida
+document.addEventListener('visibilitychange', () => recargarSiHaceFalta(MINUTOS_AL_VOLVER));
 </script>
 <dialog id="dlgBitacora" aria-labelledby="bitTitulo">
     <div class="bit-cabecera">
