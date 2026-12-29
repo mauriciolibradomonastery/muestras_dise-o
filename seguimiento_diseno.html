@@ -401,6 +401,27 @@
         const colsDiseno = ['IMAGEN', 'COLECCIÓN', 'LINEA', 'RESPONSABLE', 'PAIS ORIGEN', 'PROVEEDOR', 'GÉNERO', 'FAMILIA', 'CARACTERISTICA', 'REFERENCIA', 'CÓDIGO SKU', 'DISEÑADOR', 'COLOR COLECCIÓN', 'COLOR SKU', 'BASE TEXTIL', 'INSUMO ARTE', 'PRECIO', 'MONEDA', 'FECHA INICIAL DE ENVÍO DE FICHA TÉCNICA', 'FECHA CAMBIO #1', 'OBSERVACIONES CAMBIO #1', 'FECHA CAMBIO #2', 'OBSERVACIONES CAMBIO #2', 'FECHA LLEGADA STRIKE OFF O PROTO', 'FECHA APROBACIÓN STRIKE OFF O PROTO', 'OBSERVACIONES APROBACIÓN STRIKE OFF O PROTO', 'FECHA LLEGADA PP SAMPLE', 'OBSERVACIONES DE DISEÑO', 'FECHA ENTREGA PP SAMPLE A CALIDAD', 'FECHA INFORME CALIDAD PP SAMPLE', 'OBSERVACIONES', 'FECHA LLEGADA SEGUNDA PP SAMPLE', 'OBSERVACIONES DE DISEÑO2', 'FECHA ENTREGA SEGUNDA PP SAMPLE A CALIDAD2', 'FECHA INFORME CALIDAD SEGUNDA PP SAMPLE2', 'OBSERVACIONES2', 'Pp Sample aprobado por CALIDAD', 'FECHA LLEGADA PHOTO SAMPLE', 'OBSERVACIONES DE DISEÑO23', 'FECHA ENTREGA PHOTO SAMPLE A CALIDAD', 'FECHA INFORME CALIDAD PHOTO SAMPLE', 'OBERVACIONES', 'FECHA DE ENTREGA A MERCADEO PARA FOTOS', 'ESTADO', 'SEMÁFORO (Colores)', 'FECHA LIBERACIÓN', 'FECHA PROFORMA', 'SOPORTE PROFORMA (IMAGEN)', 'PRECINTO', 'VALOR', 'FICHA TECNICA'];
         const colsProduccion = ['ORDEN', 'FECHA TENTATIVA LLEGADA DE MUESTRA', 'FECHA LLEGADA DE MUESTRA', 'VENTA DISTRIBUIDOR', 'CANAL PROPIO', 'COSTO UNITARIO INICIAL', 'COSTO UNITARIO FINAL', 'TIPO DE MONEDA', 'PVP UNITARIO', 'PVP PACK', 'OBSERVACIONES WIP', 'MARGEN MÍNIMO', 'MARGEN REAL'];
         const allCols = [...colsDiseno, ...colsProduccion]; 
+
+        // Reparto con el que nacen las muestras nuevas (se puede editar en cada fila).
+        // La posición se busca por nombre: si cambia el orden de las columnas, sigue funcionando.
+        const REPARTO_INICIAL = [['VENTA DISTRIBUIDOR', '30%'], ['CANAL PROPIO', '70%']]
+            .map(([columna, valor]) => ({ indice: allCols.indexOf(columna), valor }));
+
+        /** Pone 30% / 70% solo si AMBAS celdas están vacías: completar una sola podría dar un reparto que no sume 100%. */
+        function aplicarRepartoInicial(datos) {
+            if (REPARTO_INICIAL.every(r => String(datos[r.indice] ?? '').trim() === '')) {
+                REPARTO_INICIAL.forEach(r => { datos[r.indice] = r.valor; });
+            }
+            return datos;
+        }
+
+        /** ¿Alguien llenó algo? El reparto automático no cuenta: si contara, toda fila en blanco se guardaría como muestra fantasma. */
+        function tieneDatosDelUsuario(datos) {
+            return datos.some((v, i) => {
+                const texto = String(v ?? '').trim();
+                return texto !== '' && !REPARTO_INICIAL.some(r => r.indice === i && r.valor === texto);
+            });
+        }
         
         const colsSinFiltro = [
             'RESPONSABLE','CÓDIGO SKU', 'DISEÑADOR', 'COLOR SKU', 
@@ -1770,7 +1791,7 @@
         };
 
         window.agregarFilaVacia = function() {
-            let datosInic = new Array(64).fill('');
+            let datosInic = aplicarRepartoInicial(new Array(64).fill(''));
             if (window.categoriaActiva === 'femenina') { datosInic[6] = 'WOMEN'; datosInic[7] = 'PRENDAS'; }
             if (window.categoriaActiva === 'masculina') { datosInic[6] = 'MEN'; datosInic[7] = 'PRENDAS'; }
             if (window.categoriaActiva === 'accesorios') { datosInic[7] = 'ACCESORIOS'; }
@@ -1784,7 +1805,7 @@
         };
 
         window.insertarFilaAbajo = function(btn) {
-            let datosInic = new Array(64).fill('');
+            let datosInic = aplicarRepartoInicial(new Array(64).fill(''));
             if (window.categoriaActiva === 'femenina') { datosInic[6] = 'WOMEN'; datosInic[7] = 'PRENDAS'; }
             if (window.categoriaActiva === 'masculina') { datosInic[6] = 'MEN'; datosInic[7] = 'PRENDAS'; }
             if (window.categoriaActiva === 'accesorios') { datosInic[7] = 'ACCESORIOS'; }
@@ -1824,7 +1845,7 @@
                 else { 
                     // No se guardan filas nuevas vacías: así no aparecen
                     // muestras fantasma como "(SIN COLECCIÓN)" en los indicadores.
-                    const tieneContenido = datosFila.some(v => String(v ?? '').trim() !== '');
+                    const tieneContenido = tieneDatosDelUsuario(datosFila);
                     if (!tieneContenido) continue;
                     registrosNuevos.push({ datos: datosFila, pestana: pestanaValida(tr.dataset.pestana) }); 
                     filasNuevasDOM.push(tr); 
@@ -1970,8 +1991,8 @@
                         let datosLimpios = fila.map(celda => String(celda).trim());
                         while(datosLimpios.length < 64) datosLimpios.push(""); 
                         // Las filas cargadas en Desarrollos quedan en Desarrollos; desde cualquier otra pestaña, en Activas
-                        return { datos: datosLimpios.slice(0, 64), pestana: window.vistaActual === 'desarrollos' ? 'desarrollos' : 'activas' };
-                    }).filter(r => r.datos.join("").trim() !== ""); 
+                        return { datos: aplicarRepartoInicial(datosLimpios.slice(0, 64)), pestana: window.vistaActual === 'desarrollos' ? 'desarrollos' : 'activas' };
+                    }).filter(r => tieneDatosDelUsuario(r.datos)); 
 
                     if(registrosParaSupabase.length === 0) { alert("Archivo vacío."); btn.innerHTML = textoOriginal; btn.disabled = false; document.getElementById('fileCSV').value = ""; return; }
                     if(!confirm(`¿Cargar ${registrosParaSupabase.length} muestras?`)) { btn.innerHTML = textoOriginal; btn.disabled = false; document.getElementById('fileCSV').value = ""; return; }
