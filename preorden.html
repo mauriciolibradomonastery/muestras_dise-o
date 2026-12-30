@@ -23,8 +23,9 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
   · Precio de orden de compra con IVA = Precio de compra (por unidad) + IVA, con la tasa guardada en la simulación. NO es
     sobre el Valor O.C (aclarado 2026-12-30). Con varias referencias sale el de cada una: sumar precios unitarios de
     prendas distintas no es el precio de nada.
-  · % Distribuidores y % Venta directa siempre suman 100: al escribir uno se calcula el otro. Se guarda solo
-    pct_distribuidores (sql/31).
+  · % y unidades de Distribuidores / Venta Directa: se escribe cualquiera de los 4 campos y los otros 3 se calculan
+    (siempre suman 100 % y la cantidad total; pedido 2026-12-30). Se guarda solo la proporción exacta (pct_distribuidores,
+    sql/31): con ella las unidades vuelven a dar lo mismo. Si cambia la cantidad, se mantiene el % y cambian las unidades.
   · La "foto" es el RESUMEN de la simulación con sus datos (cuadro "Detalle simulador"), no una foto de
     la prenda (aclarado por Mauricio, 2026-12-22). Sale solo, en pantalla y en el papel.
   · Si la simulación tiene imágenes guardadas, también salen solas junto al resumen (vienen en la copia
@@ -163,10 +164,12 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
     @media (max-width: 560px) { .oc-iva td { display: block; border: none !important; } .oc-iva .etq-iva { width: auto; padding-bottom: 4px; }
         .oc-iva .valor-iva { font-size: 28px; padding-top: 0; } }
     table.canales { font-size: 14px; }
-    table.canales td.etq { background: #fdf0e7; font-weight: 600; padding: 0 12px; width: 60%; }
+    table.canales td.etq { background: #fdf0e7; font-weight: 600; padding: 0 12px; width: 42%; }
     table.canales td.entrada { position: relative; padding: 0; height: 40px; }
-    table.canales input { height: 39px; font-size: 16px; font-weight: 700; text-align: right; padding-right: 30px; }
-    table.canales td.entrada::after { content: '%'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #6b7280; pointer-events: none; }
+    table.canales input { height: 39px; font-size: 16px; font-weight: 700; text-align: right; padding: 0 28px 0 4px; }
+    table.canales input[data-canal^="un"] { padding-right: 40px; }
+    table.canales td.und::after { content: 'und' !important; }
+    table.canales td.entrada::after { content: '%'; position: absolute; right: 10px; font-size: 13px; top: 50%; transform: translateY(-50%); color: #6b7280; pointer-events: none; }
     .rotulo { font-size: 13px; font-weight: 700; margin-bottom: 6px; display: block; }
     textarea { width: 100%; min-height: 110px; border: 1px solid #d1d5db; border-radius: 6px; padding: 10px; font: inherit; font-size: 13px; resize: vertical; }
     .firmas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; margin-top: 60px; text-align: center; font-size: 12px; font-weight: 700; }
@@ -253,8 +256,8 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
         .i-hoja:has(.muchos) .i-bloque-img { min-height: 24mm; }
         #impresion .i-hoja:has(.muchos) .i-izq { gap: 1.8mm; } #impresion .i-hoja:has(.muchos) .i-izq .i-tabla td { padding: .5mm 2mm; }
         #impresion .i-hoja:has(.muchos) .i-firmas { margin-top: 12mm; } #impresion .i-hoja:has(.muchos) .i-obs { min-height: 9mm; padding: 1mm 2mm; }
-        .i-cierre-oc .can-etq { background: #fdf0e7; font-weight: 700; width: 62%; }
-        .i-cierre-oc .can-val { font-weight: 700; font-size: 10pt; text-align: right; white-space: nowrap; }
+        .i-cierre-oc .can-etq { background: #fdf0e7; font-weight: 700; width: 45%; white-space: nowrap; }
+        .i-cierre-oc .can-val { font-weight: 700; font-size: 9pt; text-align: right; white-space: nowrap; }
         .i-cierre { display: flex; flex-direction: column; break-inside: avoid; }
         .i-obs { flex: 1; border: .5pt solid #9ca3af; min-height: 13mm; padding: 1.5mm 2mm; white-space: pre-wrap; overflow-wrap: anywhere; }
         /* Filas apretadas: con el nuevo orden, es lo que mantiene las firmas en la misma hoja */
@@ -354,8 +357,8 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
         <div class="cierre-oc">
             <table class="oc-iva"><tr><td class="etq-iva">Precio de orden de compra con IVA<small id="tasaIva"></small></td><td class="valor-iva" id="valorIva"></td></tr></table>
             <table class="canales">
-                <tr><td class="etq">% Distribuidores</td><td class="entrada"><input data-canal="pctDistribuidores" inputmode="decimal" placeholder="Ej.: 30" maxlength="8" aria-label="Porcentaje de distribuidores" autocomplete="off"></td></tr>
-                <tr><td class="etq">% Venta Directa</td><td class="entrada"><input data-canal="pctDirecta" inputmode="decimal" placeholder="Ej.: 70" maxlength="8" aria-label="Porcentaje de venta directa" autocomplete="off"></td></tr>
+                <tr><td class="etq">% Distribuidores</td><td class="entrada"><input data-canal="pctDistribuidores" inputmode="decimal" placeholder="Ej.: 30" maxlength="8" aria-label="Porcentaje de distribuidores" autocomplete="off"></td><td class="entrada und"><input data-canal="unDistribuidores" inputmode="numeric" maxlength="9" aria-label="Unidades de distribuidores" autocomplete="off"></td></tr>
+                <tr><td class="etq">% Venta Directa</td><td class="entrada"><input data-canal="pctDirecta" inputmode="decimal" placeholder="Ej.: 70" maxlength="8" aria-label="Porcentaje de venta directa" autocomplete="off"></td><td class="entrada und"><input data-canal="unDirecta" inputmode="numeric" maxlength="9" aria-label="Unidades de venta directa" autocomplete="off"></td></tr>
             </table>
         </div>
 
@@ -444,11 +447,6 @@ function leerUnidades(texto) {
 }
 /** 0.3 → "30" · 0.125 → "12,5". Porcentaje guardado como proporción, listo para un campo de texto. */
 const textoPorcentaje = p => String(Math.round(Number(p) * 1e6) / 1e4).replace('.', ',');
-/** Lo que falta para 100: "30" → "70". Vacío si el dato está vacío, no se entiende o pasa de 100. */
-function complemento(texto) {
-    const pct = leerPorcentaje(texto);
-    return pct === null || Number.isNaN(pct) || pct > 100 ? '' : textoPorcentaje((100 - pct) / 100);
-}
 const fmtNum = (n, dec = 2) => esNumero(n) ? n.toLocaleString('es-CO', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : '';
 const fmtDinero = (n, dec = 2) => esNumero(n) ? `$ ${fmtNum(n, dec)}` : '—';
 /** Con la moneda siempre visible: "US$ 22,70" · "COP $ 83.900". */
@@ -473,7 +471,8 @@ function avisar(mensaje, { error = false, ms = error ? 6500 : 3500 } = {}) {
 /** @typedef {{sim_id:number, referencia:string, sku:string, cantidad:string|number, tela:string, tela_fecha:string, insumos:string, insumos_fecha:string}} Linea */
 const preordenVacia = () => ({
     id: null, version: null, po: '', fecha: hoyIso(), desarrollador: '', proveedor: '', termino_pago: '', anticipo: '',
-    pctDistribuidores: '', pctDirecta: '',   // textos de pantalla; suman 100
+    propDist: null,                  // proporción EXACTA para distribuidores (0.3 = 30 %); null = sin definir
+    canalMalo: null,                 // { campo, texto } si lo último que se escribió en % o unidades no es válido
     fecha_bodega: '', orden_compra: '', fecha_envio_oc: '', coleccion: '', observaciones: '', confirmaciones: {},
     /** @type {Linea[]} */ lineas: [],
     simuladores: [],                 // copias completas de las simulaciones usadas
@@ -739,10 +738,39 @@ function pintarTotales() {
         <tr class="total"><td>Valor O.C</td><td>${esc(fmtMoneda(c.valor, c.moneda))}</td></tr>`;
     $('valorIva').innerHTML = htmlPreciosIva();
     $('tasaIva').textContent = textoIva();
+    pintarCanales();
+}
+
+/** Textos de los 4 campos a partir de la proporción. Venta directa es siempre el resto: así nunca deja de cuadrar. */
+function textosCanales() {
+    const p = pre.propDist, total = calcular().unidades;
+    if (p === null) return { pctDistribuidores: '', pctDirecta: '', unDistribuidores: '', unDirecta: '' };
+    const pct = Math.round(p * 1e4) / 100, texto = n => String(Math.round(n * 100) / 100).replace('.', ',');
+    // El redondeo intermedio quita el ruido de los decimales (0.145 × 100 = 14.499999…)
+    const unidades = Math.round(Math.round(total * p * 1e6) / 1e6);
+    return { pctDistribuidores: texto(pct), pctDirecta: texto(100 - pct),
+        unDistribuidores: total ? fmtNum(unidades, 0) : '', unDirecta: total ? fmtNum(total - unidades, 0) : '' };
+}
+
+/** Interpreta lo escrito en uno de los 4 campos y deja la proporción de distribuidores. */
+function leerCanal(campo, texto) {
+    const enUnidades = campo.startsWith('un'), tope = enUnidades ? calcular().unidades : 100;
+    const n = enUnidades ? leerUnidades(texto) : leerPorcentaje(texto);
+    pre.canalMalo = null; pre.propDist = null;
+    if (n === null) return;                                   // vacío = sin definir
+    if (Number.isNaN(n) || n > tope || !tope) { pre.canalMalo = { campo, texto }; return; }
+    pre.propDist = (campo.endsWith('Directa') ? tope - n : n) / tope;
 }
 
 function pintarCanales() {
-    document.querySelectorAll('[data-canal]').forEach(el => { if (el !== document.activeElement || modo === 'ver') el.value = pre[el.dataset.canal]; });
+    if (pre.canalMalo) leerCanal(pre.canalMalo.campo, pre.canalMalo.texto);     // pudo volverse válido al cambiar la cantidad
+    const textos = textosCanales(), malo = pre.canalMalo, sinCantidad = !calcular().unidades;
+    if (malo) textos[malo.campo] = malo.texto;
+    document.querySelectorAll('[data-canal]').forEach(el => {
+        const campo = el.dataset.canal;
+        if (campo.startsWith('un')) { el.disabled = sinCantidad; el.title = sinCantidad ? 'Escribe primero la cantidad de cada referencia' : ''; }
+        if (el !== document.activeElement || modo === 'ver') el.value = textos[campo];   // no pisar lo que se está escribiendo
+    });
 }
 
 function pintarLineas() {
@@ -769,7 +797,6 @@ function pintarLineas() {
 function pintarTodo() {
     document.querySelectorAll('[data-campo]').forEach(el => { el.value = pre[el.dataset.campo] ?? ''; });
     $('inAnticipo').value = pre.anticipo;
-    pintarCanales();
     $('tablaConfirmacion').innerHTML = CONFIRMACIONES.map(([clave, texto]) => {
         const v = pre.confirmaciones[clave] || '';
         return `<tr><td class="etq">${esc(texto)}</td><td class="entrada"><select data-confirma="${clave}" aria-label="${esc(texto)}">` +
@@ -868,17 +895,19 @@ function quitarLinea(i) {
 // =====================================================================
 // Guardar, consultar, editar y eliminar
 // =====================================================================
+function problemaCanal() {
+    if (!pre.canalMalo) return null;
+    return pre.canalMalo.campo.startsWith('un') ? `Las unidades de distribuidores y venta directa deben ser enteras y no pasar de ${fmtNum(calcular().unidades, 0)}.`
+        : '% Distribuidores y % Venta Directa deben estar entre 0 y 100.';
+}
 /** Devuelve el primer problema que impide guardar, o null. */
 function problema() {
     if (!pre.lineas.length) return 'Agrega al menos una referencia desde el simulador.';
     if (!pre.fecha) return 'Falta la fecha de la pre-orden.';
     const pct = leerPorcentaje(pre.anticipo);
     if (Number.isNaN(pct) || pct > 100) return 'El anticipo debe ser un porcentaje entre 0 y 100.';
-    // Se revisan los dos: si uno está mal escrito, el otro queda vacío y se guardaría sin porcentaje y sin aviso
-    const canales = [pre.pctDistribuidores, pre.pctDirecta].map(leerPorcentaje);
-    if (canales.some(v => Number.isNaN(v) || v > 100)) return '% Distribuidores y % Venta Directa deben estar entre 0 y 100.';
     const mala = pre.lineas.find(l => !(leerUnidades(l.cantidad) > 0));
-    return mala ? `Escribe las unidades de "${mala.referencia}" (número entero mayor que 0).` : null;
+    return mala ? `Escribe las unidades de "${mala.referencia}" (número entero mayor que 0).` : problemaCanal();
 }
 
 /** Pasa un registro de la base al estado de la pantalla. */
@@ -887,8 +916,7 @@ function desdeRegistro(r) {
     for (const k of ['id', 'version', 'creado_por', 'creado_en', 'actualizado_por', 'actualizado_en']) p[k] = r[k];
     for (const k of ['po', 'fecha', 'desarrollador', 'proveedor', 'termino_pago', 'fecha_bodega', 'orden_compra', 'fecha_envio_oc', 'coleccion', 'observaciones']) p[k] = r[k] ?? '';
     p.anticipo = r.anticipo_pct ? textoPorcentaje(r.anticipo_pct) : '';
-    p.pctDistribuidores = r.pct_distribuidores == null ? '' : textoPorcentaje(r.pct_distribuidores);   // 0 % es un dato, no vacío
-    p.pctDirecta = complemento(p.pctDistribuidores);
+    p.propDist = r.pct_distribuidores == null ? null : Number(r.pct_distribuidores);   // 0 % es un dato, no vacío
     p.confirmaciones = { ...(r.confirmaciones || {}) };
     p.simuladores = r.simuladores || [];
     p.fotosManuales = Object.fromEntries(Object.entries(r.fotos_manuales || {}).map(([id, urls]) =>
@@ -908,9 +936,8 @@ async function guardar() {
     btn.disabled = true; btn.textContent = '⏳ Guardando…';
     $('campos').disabled = true;          // lo que se teclee mientras guarda se perdería al recargar la hoja
     try {
-        const pctDist = leerPorcentaje(pre.pctDistribuidores);
         const registro = {
-            pct_distribuidores: pctDist === null ? null : pctDist / 100,   // % Venta directa no se envía: es el resto
+            pct_distribuidores: pre.propDist,   // venta directa y unidades no se envían: salen de aquí
             confirmaciones: pre.confirmaciones,
             anticipo_pct: (leerPorcentaje(pre.anticipo) || 0) / 100,
             // Precio, PVP, margen y totales NO se envían: los pone la base leyendo el simulador
@@ -1007,7 +1034,7 @@ function htmlImagenes(s) {
 }
 
 function htmlImpresion() {
-    const c = calcular();
+    const c = calcular(), can = textosCanales();
     const fila = (etq, v) => `<tr><td class="etq">${etq}</td><td>${esc(v)}</td></tr>`;
     const sims = pre.simuladores;
     const sinGuardar = !pre.id || sucio;
@@ -1036,8 +1063,8 @@ function htmlImpresion() {
         <tr><td>Balance</td><td>${esc(fmtMoneda(c.balance, c.moneda))}</td></tr><tr class="total"><td>Valor O.C</td><td>${esc(fmtMoneda(c.valor, c.moneda))}</td></tr></table>
     <div class="i-cierre-oc">
         <table><tr><td class="iva-etq">Precio de orden de compra con IVA<small>${esc(textoIva())}</small></td><td class="iva-val">${htmlPreciosIva()}</td></tr></table>
-        <table><tr><td class="can-etq">% Distribuidores</td><td class="can-val">${pre.pctDistribuidores ? esc(pre.pctDistribuidores) + ' %' : '—'}</td></tr>
-            <tr><td class="can-etq">% Venta Directa</td><td class="can-val">${pre.pctDirecta ? esc(pre.pctDirecta) + ' %' : '—'}</td></tr></table>
+        <table><tr><td class="can-etq">% Distribuidores</td><td class="can-val">${can.pctDistribuidores ? esc(can.pctDistribuidores) + ' %' : '—'}</td><td class="can-val">${can.unDistribuidores ? esc(can.unDistribuidores) + ' und' : '—'}</td></tr>
+            <tr><td class="can-etq">% Venta Directa</td><td class="can-val">${can.pctDirecta ? esc(can.pctDirecta) + ' %' : '—'}</td><td class="can-val">${can.unDirecta ? esc(can.unDirecta) + ' und' : '—'}</td></tr></table>
     </div>
     <div class="i-cierre${hayImagen ? '' : ' i-crece'}"><b>Observaciones</b><div class="i-obs">${esc(pre.observaciones)}</div></div>
     <div class="i-firmas"><div>PRESIDENCIA</div><div>GERENCIA GENERAL</div><div>GERENCIA DE PRODUCTO</div></div>
@@ -1070,9 +1097,7 @@ $('campos').addEventListener('input', ev => {
     if (el.dataset.campo) pre[el.dataset.campo] = el.value;
     else if (el.id === 'inAnticipo') { pre.anticipo = el.value.replace('%', '').trim(); pintarTotales(); }
     else if (el.dataset.canal) {
-        const otro = el.dataset.canal === 'pctDistribuidores' ? 'pctDirecta' : 'pctDistribuidores';
-        pre[el.dataset.canal] = el.value.replace('%', '').trim();
-        pre[otro] = complemento(pre[el.dataset.canal]);
+        leerCanal(el.dataset.canal, el.value.trim());
         pintarCanales();
     }
     else if (el.dataset.confirma) pre.confirmaciones[el.dataset.confirma] = el.value;
@@ -1080,6 +1105,8 @@ $('campos').addEventListener('input', ev => {
     else return;
     marcarSucio();
 });
+// Al salir del campo se muestra el valor ya ordenado ("1000" → "1.000")
+$('campos').addEventListener('focusout', ev => { if (ev.target.dataset.canal) setTimeout(pintarCanales); });
 $('cuerpoRefs').addEventListener('click', ev => { const b = ev.target.closest('[data-quitar]'); if (b) quitarLinea(+b.dataset.quitar); });
 
 // Campos con lista
