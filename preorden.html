@@ -20,6 +20,9 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
   · Valor O.C = suma de cantidad × precio de cada referencia (el Excel multiplicaba los totales y
     se inflaba con 2 o más referencias). Anticipo = Valor O.C × %. Balance = Valor O.C − Anticipo.
   · Una pre-orden tiene una sola moneda (USD o COP).
+  · Precio de orden de compra con IVA = Valor O.C + IVA, con la tasa guardada en cada simulación (pedido 2026-12-30).
+  · % Distribuidores y % Venta directa siempre suman 100: al escribir uno se calcula el otro. Se guarda solo
+    pct_distribuidores (sql/31).
   · La "foto" es el RESUMEN de la simulación con sus datos (cuadro "Detalle simulador"), no una foto de
     la prenda (aclarado por Mauricio, 2026-12-22). Sale solo, en pantalla y en el papel.
   · Si la simulación tiene imágenes guardadas, también salen solas junto al resumen (vienen en la copia
@@ -144,6 +147,21 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
     table.compra td { padding: 6px 10px; }
     table.compra td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
     table.compra tr.total td { background: #fef08a; font-weight: 800; }
+    .cierre-oc { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; align-items: stretch; margin-bottom: 20px; }
+    .cierre-oc table { border-collapse: collapse; width: 100%; height: 100%; }
+    .cierre-oc td { border: 1px solid #d1d5db; }
+    .oc-iva td { background: #fef08a; border-color: #eab308 !important; padding: 12px 16px; }
+    .oc-iva .etq-iva { font-size: 15px; font-weight: 700; width: 42%; }
+    .oc-iva .etq-iva small { display: block; font-size: 12px; font-weight: 500; color: #4b5563; margin-top: 2px; }
+    .oc-iva .valor-iva { font-size: 32px; line-height: 1.1; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; color: #111827; overflow-wrap: anywhere; }
+    @media (max-width: 900px) { .cierre-oc { grid-template-columns: 1fr; } }
+    @media (max-width: 560px) { .oc-iva td { display: block; border: none !important; } .oc-iva .etq-iva { width: auto; padding-bottom: 4px; }
+        .oc-iva .valor-iva { font-size: 28px; padding-top: 0; } }
+    table.canales { font-size: 14px; }
+    table.canales td.etq { background: #fdf0e7; font-weight: 600; padding: 0 12px; width: 60%; }
+    table.canales td.entrada { position: relative; padding: 0; height: 40px; }
+    table.canales input { height: 39px; font-size: 16px; font-weight: 700; text-align: right; padding-right: 30px; }
+    table.canales td.entrada::after { content: '%'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #6b7280; pointer-events: none; }
     .rotulo { font-size: 13px; font-weight: 700; margin-bottom: 6px; display: block; }
     textarea { width: 100%; min-height: 110px; border: 1px solid #d1d5db; border-radius: 6px; padding: 10px; font: inherit; font-size: 13px; resize: vertical; }
     .firmas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; margin-top: 60px; text-align: center; font-size: 12px; font-weight: 700; }
@@ -215,6 +233,13 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
         .i-refs td.num { text-align: right; white-space: nowrap; }
         .i-refs tr.total td { background: #e5e7eb; font-weight: 700; }
         .i-refs tr { break-inside: avoid; }
+        #impresion .i-cierre-oc { margin-bottom: 1.5mm; break-inside: avoid; }
+        .i-cierre-oc td { border: .5pt solid #9ca3af; padding: .5mm 2mm; }
+        .i-cierre-oc .iva-etq { background: #fef08a; font-weight: 700; font-size: 9pt; width: 32%; }
+        .i-cierre-oc .iva-etq small { display: block; font-size: 7pt; font-weight: 400; }
+        .i-cierre-oc .iva-val { background: #fef08a; font-weight: 800; font-size: 17pt; text-align: right; white-space: nowrap; }
+        .i-cierre-oc .can { background: #fdf0e7; width: 16%; text-align: center; font-size: 7.6pt; white-space: nowrap; }
+        .i-cierre-oc .can b { display: block; font-size: 11pt; }
         .i-cierre { display: grid; grid-template-columns: 1fr 62mm; gap: 4mm; break-inside: avoid; }
         .i-cierre > div { display: flex; flex-direction: column; } .i-cierre .i-obs { flex: 1; }
         .i-obs { border: .5pt solid #9ca3af; min-height: 17mm; padding: 1.5mm 2mm; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -307,6 +332,14 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
         </div>
         <div class="bajo-tabla"><table class="compra" id="tablaCompra"></table></div>
 
+        <div class="cierre-oc">
+            <table class="oc-iva"><tr><td class="etq-iva">Precio de orden de compra con IVA<small id="tasaIva"></small></td><td class="valor-iva" id="valorIva"></td></tr></table>
+            <table class="canales">
+                <tr><td class="etq">% Distribuidores</td><td class="entrada"><input data-canal="pctDistribuidores" inputmode="decimal" placeholder="Ej.: 30" maxlength="8" aria-label="Porcentaje de distribuidores" autocomplete="off"></td></tr>
+                <tr><td class="etq">% Venta Directa</td><td class="entrada"><input data-canal="pctDirecta" inputmode="decimal" placeholder="Ej.: 70" maxlength="8" aria-label="Porcentaje de venta directa" autocomplete="off"></td></tr>
+            </table>
+        </div>
+
         <label class="rotulo" for="inObs">Observaciones</label>
         <textarea id="inObs" data-campo="observaciones" maxlength="4000"></textarea>
         <div class="firmas"><div>PRESIDENCIA</div><div>GERENCIA GENERAL</div><div>GERENCIA DE PRODUCTO</div></div>
@@ -358,10 +391,11 @@ const MAX_REFS = 6;     // igual al límite de la base (sql/23)
 const MAX_FOTOS = 3;    // por simulación, igual que en el simulador (límite de la base: sql/24)
 const BUCKET_FOTOS = 'simulador-fotos';
 // Mismo orden y textos de la hoja OC. La clave es lo que se guarda: no cambiarla.
+// Retirados el 2026-12-30 (pedido del usuario): pp_aprobado_2, compra_foto y reprogramacion. No reutilizar esas
+// claves: las pre-órdenes anteriores conservan en la base lo que se respondió.
 const CONFIRMACIONES = [
     ['ficha_tecnica', 'Ficha técnica'], ['strike_off', 'Strike off'], ['pp_entregada', 'PP sample entregada'],
     ['pp_aprobado', 'PP sample aprobado'], ['contramuestra', 'Muestra con cambios requiere contramuestra'],
-    ['pp_aprobado_2', 'PP sample aprobado'], ['compra_foto', 'Compra por foto'], ['reprogramacion', 'Reprogramación'],
 ];
 const CAMPOS_FECHA = ['fecha', 'fecha_bodega', 'fecha_envio_oc'];
 
@@ -389,6 +423,13 @@ function leerUnidades(texto) {
     if (!t) return null;
     return /^\d+$/.test(t) || /^\d{1,3}(\.\d{3})+$/.test(t) ? Number(t.replaceAll('.', '')) : NaN;
 }
+/** 0.3 → "30" · 0.125 → "12,5". Porcentaje guardado como proporción, listo para un campo de texto. */
+const textoPorcentaje = p => String(Math.round(Number(p) * 1e6) / 1e4).replace('.', ',');
+/** Lo que falta para 100: "30" → "70". Vacío si el dato está vacío, no se entiende o pasa de 100. */
+function complemento(texto) {
+    const pct = leerPorcentaje(texto);
+    return pct === null || Number.isNaN(pct) || pct > 100 ? '' : textoPorcentaje((100 - pct) / 100);
+}
 const fmtNum = (n, dec = 2) => esNumero(n) ? n.toLocaleString('es-CO', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : '';
 const fmtDinero = (n, dec = 2) => esNumero(n) ? `$ ${fmtNum(n, dec)}` : '—';
 /** Con la moneda siempre visible: "US$ 22,70" · "COP $ 83.900". */
@@ -413,6 +454,7 @@ function avisar(mensaje, { error = false, ms = error ? 6500 : 3500 } = {}) {
 /** @typedef {{sim_id:number, referencia:string, sku:string, cantidad:string|number, tela:string, tela_fecha:string, insumos:string, insumos_fecha:string}} Linea */
 const preordenVacia = () => ({
     id: null, version: null, po: '', fecha: hoyIso(), desarrollador: '', proveedor: '', termino_pago: '', anticipo: '',
+    pctDistribuidores: '', pctDirecta: '',   // textos de pantalla; suman 100
     fecha_bodega: '', orden_compra: '', fecha_envio_oc: '', coleccion: '', observaciones: '', confirmaciones: {},
     /** @type {Linea[]} */ lineas: [],
     simuladores: [],                 // copias completas de las simulaciones usadas
@@ -429,21 +471,26 @@ let cacheSim = [], cachePre = [];
 const simDe = linea => pre.simuladores.find(s => s.id === linea.sim_id);
 const monedaDe = sim => sim?.resultados?.moneda || null;
 const precioDe = sim => sim?.entradas?.fob;
+const ivaDe = sim => sim?.parametros?.params?.iva;     // tasa congelada con la simulación (0.19 = 19 %)
 const puedeCambiar = p => esEditor || String(p.creado_por || '').toLowerCase() === miCorreo;
 const marcarSucio = () => { if (modo === 'editar') sucio = true; };
 
 /** Adelanta en pantalla el mismo cálculo que hace la base al guardar (sql/23). */
 function calcular() {
-    let unidades = 0, valor = 0, precios = 0, pvps = 0;
+    let unidades = 0, valor = 0, precios = 0, pvps = 0, conIva = 0;
     for (const l of pre.lineas) {
         const s = simDe(l), cant = leerUnidades(l.cantidad), precio = precioDe(s);
         precios += precio || 0; pvps += s?.entradas?.pvp || 0;
-        if (esNumero(cant)) { unidades += cant; valor += cant * (precio || 0); }
+        if (esNumero(cant)) { unidades += cant; valor += cant * (precio || 0); conIva += cant * (precio || 0) * (1 + ivaDe(s)); }
     }
     valor = Math.round(valor * 100) / 100;
+    // Si a una simulación le falta la tasa, se muestra "—": un total sin IVA con ese título sería falso
+    const tasas = [...new Set(pre.lineas.map(l => ivaDe(simDe(l))))];
+    const valorConIva = tasas.every(esNumero) ? Math.round(conIva * 100) / 100 : null;
+    const textoIva = !tasas.length ? '' : valorConIva === null ? 'La simulación no tiene tasa de IVA' : `Valor O.C + IVA ${tasas.map(t => fmtPct(t)).join(' y ')}`;
     const pct = leerPorcentaje(pre.anticipo);
     const anticipo = Number.isNaN(pct) ? null : Math.round(valor * (pct || 0)) / 100;
-    return { moneda: monedaDe(pre.simuladores[0]), unidades, precios, pvps, valor, anticipo, balance: anticipo === null ? null : valor - anticipo };
+    return { moneda: monedaDe(pre.simuladores[0]), unidades, precios, pvps, valor, valorConIva, textoIva, anticipo, balance: anticipo === null ? null : valor - anticipo };
 }
 
 // =====================================================================
@@ -654,6 +701,12 @@ function pintarTotales() {
         <tr><td>Anticipo</td><td>${esc(fmtMoneda(c.anticipo, c.moneda))}</td></tr>
         <tr><td>Balance</td><td>${esc(fmtMoneda(c.balance, c.moneda))}</td></tr>
         <tr class="total"><td>Valor O.C</td><td>${esc(fmtMoneda(c.valor, c.moneda))}</td></tr>`;
+    $('valorIva').textContent = fmtMoneda(c.valorConIva, c.moneda);
+    $('tasaIva').textContent = c.textoIva;
+}
+
+function pintarCanales() {
+    document.querySelectorAll('[data-canal]').forEach(el => { if (el !== document.activeElement || modo === 'ver') el.value = pre[el.dataset.canal]; });
 }
 
 function pintarLineas() {
@@ -680,6 +733,7 @@ function pintarLineas() {
 function pintarTodo() {
     document.querySelectorAll('[data-campo]').forEach(el => { el.value = pre[el.dataset.campo] ?? ''; });
     $('inAnticipo').value = pre.anticipo;
+    pintarCanales();
     $('tablaConfirmacion').innerHTML = CONFIRMACIONES.map(([clave, texto]) => {
         const v = pre.confirmaciones[clave] || '';
         return `<tr><td class="etq">${esc(texto)}</td><td class="entrada"><select data-confirma="${clave}" aria-label="${esc(texto)}">` +
@@ -784,6 +838,9 @@ function problema() {
     if (!pre.fecha) return 'Falta la fecha de la pre-orden.';
     const pct = leerPorcentaje(pre.anticipo);
     if (Number.isNaN(pct) || pct > 100) return 'El anticipo debe ser un porcentaje entre 0 y 100.';
+    // Se revisan los dos: si uno está mal escrito, el otro queda vacío y se guardaría sin porcentaje y sin aviso
+    const canales = [pre.pctDistribuidores, pre.pctDirecta].map(leerPorcentaje);
+    if (canales.some(v => Number.isNaN(v) || v > 100)) return '% Distribuidores y % Venta Directa deben estar entre 0 y 100.';
     const mala = pre.lineas.find(l => !(leerUnidades(l.cantidad) > 0));
     return mala ? `Escribe las unidades de "${mala.referencia}" (número entero mayor que 0).` : null;
 }
@@ -793,7 +850,9 @@ function desdeRegistro(r) {
     const p = preordenVacia();
     for (const k of ['id', 'version', 'creado_por', 'creado_en', 'actualizado_por', 'actualizado_en']) p[k] = r[k];
     for (const k of ['po', 'fecha', 'desarrollador', 'proveedor', 'termino_pago', 'fecha_bodega', 'orden_compra', 'fecha_envio_oc', 'coleccion', 'observaciones']) p[k] = r[k] ?? '';
-    p.anticipo = r.anticipo_pct ? String(Math.round(Number(r.anticipo_pct) * 1e6) / 1e4).replace('.', ',') : '';
+    p.anticipo = r.anticipo_pct ? textoPorcentaje(r.anticipo_pct) : '';
+    p.pctDistribuidores = r.pct_distribuidores == null ? '' : textoPorcentaje(r.pct_distribuidores);   // 0 % es un dato, no vacío
+    p.pctDirecta = complemento(p.pctDistribuidores);
     p.confirmaciones = { ...(r.confirmaciones || {}) };
     p.simuladores = r.simuladores || [];
     p.fotosManuales = Object.fromEntries(Object.entries(r.fotos_manuales || {}).map(([id, urls]) =>
@@ -813,7 +872,9 @@ async function guardar() {
     btn.disabled = true; btn.textContent = '⏳ Guardando…';
     $('campos').disabled = true;          // lo que se teclee mientras guarda se perdería al recargar la hoja
     try {
+        const pctDist = leerPorcentaje(pre.pctDistribuidores);
         const registro = {
+            pct_distribuidores: pctDist === null ? null : pctDist / 100,   // % Venta directa no se envía: es el resto
             confirmaciones: pre.confirmaciones,
             anticipo_pct: (leerPorcentaje(pre.anticipo) || 0) / 100,
             // Precio, PVP, margen y totales NO se envían: los pone la base leyendo el simulador
@@ -935,6 +996,8 @@ function htmlImpresion() {
             <td class="num">${esc(fmtMoneda(precioDe(s), monedaDe(s)))}</td><td class="num">${esc(fmtDinero(s?.entradas?.pvp, 0))}</td><td class="num">${esc(fmtPct(s?.margen, 1))}</td>
             <td>${esc(l.tela)}</td><td class="num">${fmtFecha(l.tela_fecha)}</td><td>${esc(l.insumos)}</td><td class="num">${fmtFecha(l.insumos_fecha)}</td></tr>`; }).join('')}
         <tr class="total"><td colspan="2">Total</td><td class="num">${esc(fmtNum(c.unidades, 0))}</td><td class="num">${esc(fmtMoneda(c.precios, c.moneda))}</td><td class="num">${esc(fmtDinero(c.pvps, 0))}</td><td colspan="5"></td></tr></tbody></table>
+    <table class="i-cierre-oc"><tr><td class="iva-etq">Precio de orden de compra con IVA<small>${esc(c.textoIva)}</small></td><td class="iva-val">${esc(fmtMoneda(c.valorConIva, c.moneda))}</td>
+        <td class="can">% Distribuidores<b>${pre.pctDistribuidores ? esc(pre.pctDistribuidores) + ' %' : '—'}</b></td><td class="can">% Venta Directa<b>${pre.pctDirecta ? esc(pre.pctDirecta) + ' %' : '—'}</b></td></tr></table>
     <div class="i-cierre${hayImagen ? '' : ' i-crece'}">
         <div><b>Observaciones</b><div class="i-obs">${esc(pre.observaciones)}</div></div>
         <table class="i-compra" style="align-self:start"><tr><th colspan="2">Compra (${esc(c.moneda || '')})</th></tr><tr><td>Anticipo</td><td>${esc(fmtMoneda(c.anticipo, c.moneda))}</td></tr>
@@ -969,6 +1032,12 @@ $('campos').addEventListener('input', ev => {
     const el = ev.target;
     if (el.dataset.campo) pre[el.dataset.campo] = el.value;
     else if (el.id === 'inAnticipo') { pre.anticipo = el.value.replace('%', '').trim(); pintarTotales(); }
+    else if (el.dataset.canal) {
+        const otro = el.dataset.canal === 'pctDistribuidores' ? 'pctDirecta' : 'pctDistribuidores';
+        pre[el.dataset.canal] = el.value.replace('%', '').trim();
+        pre[otro] = complemento(pre[el.dataset.canal]);
+        pintarCanales();
+    }
     else if (el.dataset.confirma) pre.confirmaciones[el.dataset.confirma] = el.value;
     else if (el.dataset.dato) { pre.lineas[+el.dataset.linea][el.dataset.dato] = el.value; if (el.dataset.dato === 'cantidad') pintarTotales(); }
     else return;
