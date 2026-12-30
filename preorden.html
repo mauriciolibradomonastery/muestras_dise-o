@@ -20,7 +20,9 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
   · Valor O.C = suma de cantidad × precio de cada referencia (el Excel multiplicaba los totales y
     se inflaba con 2 o más referencias). Anticipo = Valor O.C × %. Balance = Valor O.C − Anticipo.
   · Una pre-orden tiene una sola moneda (USD o COP).
-  · Precio de orden de compra con IVA = Valor O.C + IVA, con la tasa guardada en cada simulación (pedido 2026-12-30).
+  · Precio de orden de compra con IVA = Precio de compra (por unidad) + IVA, con la tasa guardada en la simulación. NO es
+    sobre el Valor O.C (aclarado 2026-12-30). Con varias referencias sale el de cada una: sumar precios unitarios de
+    prendas distintas no es el precio de nada.
   · % Distribuidores y % Venta directa siempre suman 100: al escribir uno se calcula el otro. Se guarda solo
     pct_distribuidores (sql/31).
   · La "foto" es el RESUMEN de la simulación con sus datos (cuadro "Detalle simulador"), no una foto de
@@ -154,6 +156,9 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
     .oc-iva .etq-iva { font-size: 15px; font-weight: 700; width: 42%; }
     .oc-iva .etq-iva small { display: block; font-size: 12px; font-weight: 500; color: #4b5563; margin-top: 2px; }
     .oc-iva .valor-iva { font-size: 32px; line-height: 1.1; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; color: #111827; overflow-wrap: anywhere; }
+    .varios-iva > div { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; }
+    .varios-iva span { font-size: 13px; font-weight: 600; text-align: left; }
+    .varios-iva b { font-size: 22px; font-weight: 800; white-space: nowrap; }
     @media (max-width: 900px) { .cierre-oc { grid-template-columns: 1fr; } }
     @media (max-width: 560px) { .oc-iva td { display: block; border: none !important; } .oc-iva .etq-iva { width: auto; padding-bottom: 4px; }
         .oc-iva .valor-iva { font-size: 28px; padding-top: 0; } }
@@ -233,17 +238,31 @@ Réplica web de la hoja "OC" de PREORDEN.xlsm. Tabla: preordenes (sql/23).
         .i-refs td.num { text-align: right; white-space: nowrap; }
         .i-refs tr.total td { background: #e5e7eb; font-weight: 700; }
         .i-refs tr { break-inside: avoid; }
-        #impresion .i-cierre-oc { margin-bottom: 1.5mm; break-inside: avoid; }
-        .i-cierre-oc td { border: .5pt solid #9ca3af; padding: .5mm 2mm; }
-        .i-cierre-oc .iva-etq { background: #fef08a; font-weight: 700; font-size: 9pt; width: 32%; }
+        /* Mismo orden que la pantalla: Compra a la derecha → precio con IVA y porcentajes → observaciones a todo el ancho */
+        #impresion table.i-compra { width: 62mm; margin: 0 0 2mm auto; }
+        .i-cierre-oc { display: grid; grid-template-columns: 1.7fr 1fr; gap: 4mm; margin-bottom: 2mm; break-inside: avoid; }
+        #impresion .i-cierre-oc table { height: 100%; }
+        .i-cierre-oc td { border: .5pt solid #9ca3af; padding: .8mm 2mm; }
+        .i-cierre-oc .iva-etq { background: #fef08a; font-weight: 700; font-size: 8.6pt; width: 48%; }
         .i-cierre-oc .iva-etq small { display: block; font-size: 7pt; font-weight: 400; }
         .i-cierre-oc .iva-val { background: #fef08a; font-weight: 800; font-size: 17pt; text-align: right; white-space: nowrap; }
-        .i-cierre-oc .can { background: #fdf0e7; width: 16%; text-align: center; font-size: 7.6pt; white-space: nowrap; }
-        .i-cierre-oc .can b { display: block; font-size: 11pt; }
-        .i-cierre { display: grid; grid-template-columns: 1fr 62mm; gap: 4mm; break-inside: avoid; }
-        .i-cierre > div { display: flex; flex-direction: column; } .i-cierre .i-obs { flex: 1; }
-        .i-obs { border: .5pt solid #9ca3af; min-height: 17mm; padding: 1.5mm 2mm; white-space: pre-wrap; overflow-wrap: anywhere; }
-        .i-compra td, .i-compra th { padding: .8mm 2mm; } .i-compra th { border-bottom: 1pt solid #374151; }
+        #impresion .varios-iva > div { gap: 2mm; } #impresion .varios-iva span { font-size: 7pt; white-space: normal; overflow-wrap: anywhere; }
+        #impresion .varios-iva b { font-size: 11pt; line-height: 1.15; }
+        /* 4 a 6 referencias: todo un poco más bajo, para que las firmas no pasen a otra hoja */
+        #impresion .varios-iva.muchos b { font-size: 8.6pt; line-height: 1.05; } #impresion .varios-iva.muchos span { font-size: 6.8pt; line-height: 1.05; }
+        .i-hoja:has(.muchos) .i-bloque-img { min-height: 24mm; }
+        #impresion .i-hoja:has(.muchos) .i-izq { gap: 1.8mm; } #impresion .i-hoja:has(.muchos) .i-izq .i-tabla td { padding: .5mm 2mm; }
+        #impresion .i-hoja:has(.muchos) .i-firmas { margin-top: 12mm; } #impresion .i-hoja:has(.muchos) .i-obs { min-height: 9mm; padding: 1mm 2mm; }
+        .i-cierre-oc .can-etq { background: #fdf0e7; font-weight: 700; width: 62%; }
+        .i-cierre-oc .can-val { font-weight: 700; font-size: 10pt; text-align: right; white-space: nowrap; }
+        .i-cierre { display: flex; flex-direction: column; break-inside: avoid; }
+        .i-obs { flex: 1; border: .5pt solid #9ca3af; min-height: 13mm; padding: 1.5mm 2mm; white-space: pre-wrap; overflow-wrap: anywhere; }
+        /* Filas apretadas: con el nuevo orden, es lo que mantiene las firmas en la misma hoja */
+        #impresion .i-hoja .i-refs th, #impresion .i-hoja .i-refs td { padding: .5mm 1.2mm; }
+        #impresion .i-hoja .det td { padding: .28mm 1.8mm; }
+        .i-compra td, .i-compra th { padding: .8mm 2mm; }
+        #impresion .i-hoja .i-compra td, #impresion .i-hoja .i-compra th { padding: .4mm 2mm; }
+        .i-compra th { border-bottom: 1pt solid #374151; }
         .i-compra td:last-child { text-align: right; } .i-compra tr.total td { background: #fef08a; font-weight: 700; }
         .i-firmas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9mm; margin-top: 15mm; text-align: center; font-weight: 700; font-size: 8pt; break-inside: avoid; }
         .i-firmas div { border-top: .8pt solid #111; padding-top: 1mm; }
@@ -477,20 +496,37 @@ const marcarSucio = () => { if (modo === 'editar') sucio = true; };
 
 /** Adelanta en pantalla el mismo cálculo que hace la base al guardar (sql/23). */
 function calcular() {
-    let unidades = 0, valor = 0, precios = 0, pvps = 0, conIva = 0;
+    let unidades = 0, valor = 0, precios = 0, pvps = 0;
     for (const l of pre.lineas) {
         const s = simDe(l), cant = leerUnidades(l.cantidad), precio = precioDe(s);
         precios += precio || 0; pvps += s?.entradas?.pvp || 0;
-        if (esNumero(cant)) { unidades += cant; valor += cant * (precio || 0); conIva += cant * (precio || 0) * (1 + ivaDe(s)); }
+        if (esNumero(cant)) { unidades += cant; valor += cant * (precio || 0); }
     }
     valor = Math.round(valor * 100) / 100;
-    // Si a una simulación le falta la tasa, se muestra "—": un total sin IVA con ese título sería falso
-    const tasas = [...new Set(pre.lineas.map(l => ivaDe(simDe(l))))];
-    const valorConIva = tasas.every(esNumero) ? Math.round(conIva * 100) / 100 : null;
-    const textoIva = !tasas.length ? '' : valorConIva === null ? 'La simulación no tiene tasa de IVA' : `Valor O.C + IVA ${tasas.map(t => fmtPct(t)).join(' y ')}`;
     const pct = leerPorcentaje(pre.anticipo);
     const anticipo = Number.isNaN(pct) ? null : Math.round(valor * (pct || 0)) / 100;
-    return { moneda: monedaDe(pre.simuladores[0]), unidades, precios, pvps, valor, valorConIva, textoIva, anticipo, balance: anticipo === null ? null : valor - anticipo };
+    return { moneda: monedaDe(pre.simuladores[0]), unidades, precios, pvps, valor, anticipo, balance: anticipo === null ? null : valor - anticipo };
+}
+
+/** Precio de compra por unidad con IVA, uno por simulación (la misma referencia con dos SKU sale una vez).
+ *  Sin tasa de IVA devuelve null y se muestra "—": un precio sin IVA con ese título sería falso. */
+function preciosConIva() {
+    return pre.simuladores.map(s => {
+        const precio = precioDe(s), iva = ivaDe(s), decimales = monedaDe(s) === 'COP' ? 1 : 100;   // pesos sin centavos
+        return { nombre: pre.lineas.find(l => l.sim_id === s.id)?.referencia || s.nombre_referencia, moneda: monedaDe(s),
+            valor: esNumero(precio) && esNumero(iva) ? Math.round(precio * (1 + iva) * decimales) / decimales : null };
+    });
+}
+function textoIva() {
+    const tasas = [...new Set(pre.simuladores.map(ivaDe))];
+    if (!tasas.length) return '';
+    return tasas.every(esNumero) ? `Precio de compra por unidad + IVA ${tasas.map(t => fmtPct(t)).join(' y ')}` : 'Falta la tasa de IVA en una simulación';
+}
+/** Un solo precio: el número grande. Varios: una línea por referencia. Lo usan pantalla e impresión. */
+function htmlPreciosIva() {
+    const precios = preciosConIva();
+    if (precios.length < 2) return precios.length ? esc(fmtMoneda(precios[0].valor, precios[0].moneda)) : '—';
+    return `<div class="varios-iva${precios.length > 3 ? ' muchos' : ''}">${precios.map(p => `<div><span>${esc(p.nombre)}</span><b>${esc(fmtMoneda(p.valor, p.moneda))}</b></div>`).join('')}</div>`;
 }
 
 // =====================================================================
@@ -701,8 +737,8 @@ function pintarTotales() {
         <tr><td>Anticipo</td><td>${esc(fmtMoneda(c.anticipo, c.moneda))}</td></tr>
         <tr><td>Balance</td><td>${esc(fmtMoneda(c.balance, c.moneda))}</td></tr>
         <tr class="total"><td>Valor O.C</td><td>${esc(fmtMoneda(c.valor, c.moneda))}</td></tr>`;
-    $('valorIva').textContent = fmtMoneda(c.valorConIva, c.moneda);
-    $('tasaIva').textContent = c.textoIva;
+    $('valorIva').innerHTML = htmlPreciosIva();
+    $('tasaIva').textContent = textoIva();
 }
 
 function pintarCanales() {
@@ -996,13 +1032,14 @@ function htmlImpresion() {
             <td class="num">${esc(fmtMoneda(precioDe(s), monedaDe(s)))}</td><td class="num">${esc(fmtDinero(s?.entradas?.pvp, 0))}</td><td class="num">${esc(fmtPct(s?.margen, 1))}</td>
             <td>${esc(l.tela)}</td><td class="num">${fmtFecha(l.tela_fecha)}</td><td>${esc(l.insumos)}</td><td class="num">${fmtFecha(l.insumos_fecha)}</td></tr>`; }).join('')}
         <tr class="total"><td colspan="2">Total</td><td class="num">${esc(fmtNum(c.unidades, 0))}</td><td class="num">${esc(fmtMoneda(c.precios, c.moneda))}</td><td class="num">${esc(fmtDinero(c.pvps, 0))}</td><td colspan="5"></td></tr></tbody></table>
-    <table class="i-cierre-oc"><tr><td class="iva-etq">Precio de orden de compra con IVA<small>${esc(c.textoIva)}</small></td><td class="iva-val">${esc(fmtMoneda(c.valorConIva, c.moneda))}</td>
-        <td class="can">% Distribuidores<b>${pre.pctDistribuidores ? esc(pre.pctDistribuidores) + ' %' : '—'}</b></td><td class="can">% Venta Directa<b>${pre.pctDirecta ? esc(pre.pctDirecta) + ' %' : '—'}</b></td></tr></table>
-    <div class="i-cierre${hayImagen ? '' : ' i-crece'}">
-        <div><b>Observaciones</b><div class="i-obs">${esc(pre.observaciones)}</div></div>
-        <table class="i-compra" style="align-self:start"><tr><th colspan="2">Compra (${esc(c.moneda || '')})</th></tr><tr><td>Anticipo</td><td>${esc(fmtMoneda(c.anticipo, c.moneda))}</td></tr>
-            <tr><td>Balance</td><td>${esc(fmtMoneda(c.balance, c.moneda))}</td></tr><tr class="total"><td>Valor O.C</td><td>${esc(fmtMoneda(c.valor, c.moneda))}</td></tr></table>
+    <table class="i-compra"><tr><th colspan="2">Compra (${esc(c.moneda || '')})</th></tr><tr><td>Anticipo</td><td>${esc(fmtMoneda(c.anticipo, c.moneda))}</td></tr>
+        <tr><td>Balance</td><td>${esc(fmtMoneda(c.balance, c.moneda))}</td></tr><tr class="total"><td>Valor O.C</td><td>${esc(fmtMoneda(c.valor, c.moneda))}</td></tr></table>
+    <div class="i-cierre-oc">
+        <table><tr><td class="iva-etq">Precio de orden de compra con IVA<small>${esc(textoIva())}</small></td><td class="iva-val">${htmlPreciosIva()}</td></tr></table>
+        <table><tr><td class="can-etq">% Distribuidores</td><td class="can-val">${pre.pctDistribuidores ? esc(pre.pctDistribuidores) + ' %' : '—'}</td></tr>
+            <tr><td class="can-etq">% Venta Directa</td><td class="can-val">${pre.pctDirecta ? esc(pre.pctDirecta) + ' %' : '—'}</td></tr></table>
     </div>
+    <div class="i-cierre${hayImagen ? '' : ' i-crece'}"><b>Observaciones</b><div class="i-obs">${esc(pre.observaciones)}</div></div>
     <div class="i-firmas"><div>PRESIDENCIA</div><div>GERENCIA GENERAL</div><div>GERENCIA DE PRODUCTO</div></div>
     <div class="i-pie">${sinGuardar ? 'Borrador sin guardar.' : `${esc(nombre)} · registro #${esc(pre.id)}, versión ${esc(pre.version)} · guardada el ${esc(fmtFechaHora(pre.actualizado_en))} por ${esc(pre.actualizado_por)}.`} Impresa el ${esc(fmtFechaHora(new Date().toISOString()))} por ${esc(miCorreo)}.</div></div>` +
     (sims.length > 1 ? `<div class="i-anexo">${cabecera(`ANEXO · DETALLE SIMULADOR ${esc(nombre)}`)}<div class="i-anexo-cuadros">${sims.slice(1).map(s => `<div class="i-det">${htmlDetalle(s)}${htmlImagenes(s)}</div>`).join('')}</div></div>` : '');
@@ -1039,7 +1076,7 @@ $('campos').addEventListener('input', ev => {
         pintarCanales();
     }
     else if (el.dataset.confirma) pre.confirmaciones[el.dataset.confirma] = el.value;
-    else if (el.dataset.dato) { pre.lineas[+el.dataset.linea][el.dataset.dato] = el.value; if (el.dataset.dato === 'cantidad') pintarTotales(); }
+    else if (el.dataset.dato) { pre.lineas[+el.dataset.linea][el.dataset.dato] = el.value; if (['cantidad', 'referencia'].includes(el.dataset.dato)) pintarTotales(); }
     else return;
     marcarSucio();
 });

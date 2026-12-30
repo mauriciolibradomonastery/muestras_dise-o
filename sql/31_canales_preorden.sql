@@ -5,8 +5,8 @@
 --   Agrega preordenes.pct_distribuidores (0.3 = 30 %). Vacío = no se ha definido.
 -- POR QUÉ UNA SOLA COLUMNA
 --   % Venta directa es siempre 100 − distribuidores. Si se guardaran los dos, algún día podrían no sumar 100.
--- EL VALOR O.C CON IVA NO SE GUARDA: sale de valores que ya están congelados en la fila
---   (cantidad y precio en referencias, tasa de IVA en simuladores → parametros.params.iva).
+-- EL PRECIO DE COMPRA CON IVA NO SE GUARDA: sale de valores que ya están congelados en la fila
+--   (precio en referencias, tasa de IVA en simuladores → parametros.params.iva).
 -- NO CAMBIA datos existentes ni el trigger. Idempotente. Ejecutar ANTES de publicar preorden.html.
 -- =====================================================================
 begin;
